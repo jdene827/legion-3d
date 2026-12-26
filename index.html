@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Legion 3D - 떼싸움 프로토타입</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+        body, html {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background: #111;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: env(safe-area-inset-top, 12px) 16px env(safe-area-inset-bottom, 20px) 16px;
+        }
+        .interactive { pointer-events: auto; }
+        
+        /* Top HUD */
+        .hud-top {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(6px);
+            padding: 10px 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #fff;
+        }
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .bar-container {
+            flex: 1;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            margin: 0 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .bar-fill {
+            height: 100%;
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+        #leader-hp-fill { background: #2ecc71; }
+        #boss-hp-fill { background: #e74c3c; }
+        
+        .teams-count {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 800;
+            padding: 4px 0 0 0;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .ally-text { color: #3498db; }
+        .enemy-text { color: #e74c3c; }
+
+        /* Floating Damage Numbers */
+        #damage-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 3;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .dmg-num {
+            position: absolute;
+            font-weight: 900;
+            font-size: 16px;
+            text-shadow: 1px 1px 2px #000;
+            animation: floatUp 0.8s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-45px) scale(1.2); opacity: 0; }
+        }
+
+        /* Bottom Controls */
+        .hud-bottom {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+        }
+        .command-buttons {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            max-width: 400px;
+            justify-content: space-around;
+        }
+        .cmd-btn {
+            flex: 1;
+            min-height: 48px;
+            background: rgba(30, 30, 35, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 12px;
+            color: #fff;
+            font-weight: 800;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .cmd-btn:active, .cmd-btn.active {
+            transform: scale(0.95);
+            background: rgba(50, 50, 65, 0.95);
+            border-color: #f1c40f;
+        }
+        .cmd-btn.skill-btn {
+            border-color: #f39c12;
+            background: rgba(180, 90, 0, 0.6);
+        }
+        .cmd-btn.skill-btn.cooldown {
+            opacity: 0.5;
+            border-color: #7f8c8d;
+            background: rgba(50, 50, 50, 0.6);
+        }
+
+        /* Virtual Joystick */
+        #joystick-zone {
+            position: absolute;
+            bottom: 120px;
+            left: 0; width: 100%; height: 200px;
+            pointer-events: none;
+            z-index: 4;
+        }
+        .joystick-base {
+            position: absolute;
+            width: 100px; height: 100px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            display: none;
+            pointer-events: none;
+        }
+        .joystick-thumb {
+            position: absolute;
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            transform: translate(-50%, -50%);
+            display: none;
+            pointer-events: none;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 15, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            color: #fff;
+            text-align: center;
+        }
+        .overlay h1 {
+            font-size: 32px;
+            font-weight: 900;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #f1c40f, #e74c3c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .overlay p {
+            font-size: 15px;
+            color: #bdc3c7;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        .big-btn {
+            background: linear-gradient(135deg, #f39c12, #d35400);
+            color: #fff;
+            font-size: 18px;
+            font-weight: 900;
+            padding: 16px 40px;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(243, 156, 18, 0.4);
+            transition: transform 0.1s;
+        }
+        .big-btn:active { transform: scale(0.95); }
+        .stats-box {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            width: 100%;
+            max-width: 320px;
+            text-align: left;
+            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .stats-row { display: flex; justify-content: space-between; }
+        
+        #error-banner {
+            display: none;
+            position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #c0392b;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            z-index: 100;
+            text-align: center;
+            font-weight: bold;
+        }
+    </style>
+    <!-- Import Map for Three.js -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="error-banner">WebGL 초기화에 실패했습니다. 최신 브라우저를 사용해 주세요.</div>
+
+    <div id="damage-container"></div>
+
+    <div id="ui-layer">
+        <div class="hud-top interactive">
+            <div class="hud-row">
+                <span>리더 HP</span>
+                <div class="bar-container"><div id="leader-hp-fill" class="bar-fill"></div></div>
+                <span id="leader-hp-text">100/100</span>
+            </div>
+            <div class="hud-row" id="boss-hud-row" style="display:none;">
+                <span style="color:#e74c3c;">철퇴 대장</span>
+                <div class="bar-container"><div id="boss-hp-fill" class="bar-fill"></div></div>
+                <span id="boss-hp-text">500/500</span>
+            </div>
+            <div class="teams-count">
+                <span class="ally-text">아군: <span id="ally-count">14</span>명</span>
+                <span class="enemy-text">적군: <span id="enemy-count">25</span>명</span>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="command-buttons interactive">
+                <button class="cmd-btn" id="btn-charge">돌격<br><span style="font-size:10px;font-weight:400;">적진 향해 돌진</span></button>
+                <button class="cmd-btn active" id="btn-gather">집결<br><span style="font-size:10px;font-weight:400;">리더 주변 호위</span></button>
+                <button class="cmd-btn" id="btn-retreat">후퇴<br><span style="font-size:10px;font-weight:400;">안전거리 후퇴</span></button>
+                <button class="cmd-btn skill-btn" id="btn-skill">돌진검기<br><span id="skill-cd" style="font-size:10px;font-weight:400;">READY</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="joystick-zone">
+        <div class="joystick-base" id="js-base"></div>
+        <div class="joystick-thumb" id="js-thumb"></div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+        <h1>LEGION 3D</h1>
+        <p>세로 한 손 로우폴리 떼싸움<br>가상 조이스틱으로 리더를 조작하고<br>아군 부대와 함께 적군과 보스를 격파하세요!</p>
+        <button class="big-btn interactive" id="start-btn">전투 시작</button>
+    </div>
+
+    <!-- Result Overlay -->
+    <div id="result-overlay" class="overlay" style="display:none;">
+        <h1 id="result-title">승리!</h1>
+        <p id="result-desc">전장을 완벽하게 제압했습니다.</p>
+        <div class="stats-box">
+            <div class="stats-row"><span>클리어 시간:</span> <span id="res-time">0초</span></div>
+            <div class="stats-row"><span>생존 아군:</span> <span id="res-allies">0명</span></div>
+            <div class="stats-row"><span>최고 기록(속도):</span> <span id="res-best">-</span></div>
+        </div>
+        <button class="big-btn interactive" id="restart-btn">다시 싸우기</button>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- Game State & Variables ---
+        let scene, camera, renderer;
+        let clock = new THREE.Clock();
+        let gameStarted = false, gameOver = false;
+        let playTime = 0;
+
+        // Squad & Combat Parameters
+        const WORLD_SIZE = 70;
+        let currentCommand = 'gather'; // 'charge', 'gather', 'retreat'
+        let skillCooldown = 0;
+        const SKILL_MAX_CD = 6.0;
+
+        // Entities
+        let leader;
+        let allies = [];
+        let enemies = [];
+        let boss = null;
+        let arrows = [];
+        let bossProjectiles = [];
+
+        // Input / Joystick
+        let joystickActive = false;
+        let joystickTouchId = null;
+        let joystickOrigin = { x: 0, y: 0 };
+        let joystickVector = { x: 0, y: 0 };
+
+        // Screen Shake
+        let shakeTimer = 0;
+        let shakeIntensity = 0;
+
+        // DOM Elements
+        const damageContainer = document.getElementById('damage-container');
+        const allyCountEl = document.getElementById('ally-count');
+        const enemyCountEl = document.getElementById('enemy-count');
+        const leaderHpFill = document.getElementById('leader-hp-fill');
+        const leaderHpText = document.getElementById('leader-hp-text');
+        const bossHudRow = document.getElementById('boss-hud-row');
+        const bossHpFill = document.getElementById('boss-hp-fill');
+        const bossHpText = document.getElementById('boss-hp-text');
+        const skillCdEl = document.getElementById('skill-cd');
+        const btnSkill = document.getElementById('btn-skill');
+
+        // --- Helper: Low-poly unit mesh builder ---
+        function createUnitMesh(type, team) {
+            const group = new THREE.Group();
+            const colorPrimary = team === 'ally' ? 0x2980b9 : 0xc0392b;
+            const colorAccent = team === 'ally' ? 0xf1c40f : 0x7f8c8d;
+
+            // Shadow circle base
+            const shadowGeo = new THREE.CircleGeometry(0.5, 16);
+            const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 });
+            const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+            shadow.rotation.x = -Math.PI / 2;
+            shadow.position.y = 0.02;
+            group.add(shadow);
+
+            if (type === 'boss') {
+                // Boss: Iron Mace Warlord
+                const bodyMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+                const armorMat = new THREE.MeshLambertMaterial({ color: 0x8e44ad });
+                
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.9), armorMat);
+                torso.position.y = 1.4;
+                group.add(torso);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), bodyMat);
+                head.position.y = 2.7;
+                group.add(head);
+
+                // Horns/Crown
+                const hornMat = new THREE.MeshLambertMaterial({ color: 0xd35400 });
+                const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 4), hornMat);
+                hornL.position.set(-0.5, 3.3, 0);
+                hornL.rotation.z = -0.3;
+                group.add(hornL);
+                const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 4), hornMat);
+                hornR.position.set(0.5, 3.3, 0);
+                hornR.rotation.z = 0.3;
+                group.add(hornR);
+
+                // Giant Mace
+                const maceHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.5), new THREE.MeshLambertMaterial({ color: 0x8b4513 }));
+                maceHandle.position.set(1.1, 1.5, 0.5);
+                maceHandle.rotation.x = Math.PI / 4;
+                group.add(maceHandle);
+
+                const maceHead = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+                maceHead.position.set(1.4, 2.2, 1.0);
+                group.add(maceHead);
+
+                group.scale.set(2.2, 2.2, 2.2);
+            } else if (type === 'leader') {
+                // Leader: Blue cloak & Gold helmet
+                const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1b4f72 });
+                const cloakMat = new THREE.MeshLambertMaterial({ color: 0x2980b9 });
+                const armorMat = new THREE.MeshLambertMaterial({ color: 0xf1c40f });
+
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.4), bodyMat);
+                torso.position.y = 0.85;
+                group.add(torso);
+
+                const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.15), cloakMat);
+                cloak.position.set(0, 0.85, -0.2);
+                group.add(cloak);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), armorMat);
+                head.position.y = 1.6;
+                group.add(head);
+
+                // Sword
+                const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.05), new THREE.MeshLambertMaterial({ color: 0xecf0f1 }));
+                sword.position.set(0.5, 0.9, 0.2);
+                sword.rotation.x = -0.3;
+                group.add(sword);
+            } else if (type === 'shield') {
+                // Shield soldier
+                const bodyMat = new THREE.MeshLambertMaterial({ color: colorPrimary });
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.4), bodyMat);
+                torso.position.y = 0.75;
+                group.add(torso);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshLambertMaterial({ color: colorAccent }));
+                head.position.y = 1.4;
+                group.add(head);
+
+                const shield = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.15), new THREE.MeshLambertMaterial({ color: 0x7f8c8d }));
+                shield.position.set(0.4, 0.75, 0.2);
+                group.add(shield);
+            } else if (type === 'sword') {
+                // Sword soldier
+                const bodyMat = new THREE.MeshLambertMaterial({ color: colorPrimary });
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.35), bodyMat);
+                torso.position.y = 0.7);
+                group.add(torso);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), new THREE.MeshLambertMaterial({ color: colorAccent }));
+                head.position.y = 1.35;
+                group.add(head);
+
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.04), new THREE.MeshLambertMaterial({ color: 0xecf0f1 }));
+                blade.position.set(0.35, 0.7, 0.2);
+                group.add(blade);
+            } else if (type === 'archer') {
+                // Archer
+                const bodyMat = new THREE.MeshLambertMaterial({ color: colorPrimary });
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.8, 0.3), bodyMat);
+                torso.position.y = 0.65;
+                group.add(torso);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshLambertMaterial({ color: 0xdc7633 }));
+                head.position.y = 1.25;
+                group.add(head);
+
+                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 6, 12, Math.PI), new THREE.MeshLambertMaterial({ color: 0x8b4513 }));
+                bow.rotation.y = Math.PI / 2;
+                bow.position.set(0.3, 0.7, 0);
+                group.add(bow);
+            }
+
+            return group;
+        }
+
+        // --- Initialization ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0e0ff);
+            scene.fog = new THREE.FogExp2(0xa0e0ff, 0.015);
+
+            // Camera (3/4 Top-Down tracking portrait view)
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 200);
+            camera.position.set(0, 22, 16);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x445533, 0.7);
+            hemiLight.position.set(0, 50, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffaed, 0.9);
+            dirLight.position.set(30, 40, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 150;
+            const d = 35;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // Environment / Battlefield
+            buildBattlefield();
+
+            // Events
+            window.addEventListener('resize', onWindowResize);
+            setupInputs();
+            setupUI();
+
+            // Start loop
+            renderer.setAnimationLoop(animate);
+        }
+
+        // --- Build Battlefield Decor ---
+        function buildBattlefield() {
+            // Ground
+            const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2);
+            const groundMat = new THREE.MeshLambertMaterial({ color: 0x52be80 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Stone Road / Dirt path in middle
+            const roadGeo = new THREE.PlaneGeometry(8, WORLD_SIZE * 2);
+            const roadMat = new THREE.MeshLambertMaterial({ color: 0x95a5a6 });
+            const road = new THREE.Mesh(roadGeo, roadMat);
+            road.rotation.x = -Math.PI / 2;
+            road.position.y = 0.01;
+            scene.add(road);
+
+            // Scatter low-poly rocks and trees
+            const rockGeo = new THREE.DodecahedronGeometry(1.2);
+            const rockMat = new THREE.MeshLambertMaterial({ color: 0x7f8c8d });
+            for (let i = 0; i < 20; i++) {
+                const rock = new THREE.Mesh(rockGeo, rockMat);
+                const rx = (Math.random() - 0.5) * (WORLD_SIZE * 1.6);
+                const rz = (Math.random() - 0.5) * (WORLD_SIZE * 1.6);
+                if (Math.abs(rx) > 5) {
+                    rock.position.set(rx, 0.6, rz);
+                    rock.scale.set(1 + Math.random(), 0.8 + Math.random() * 0.8, 1 + Math.random());
+                    scene.add(rock);
+                }
+            }
+
+            // Low-poly pine trees
+            const treeLeavesMat = new THREE.MeshLambertMaterial({ color: 0x27ae60 });
+            const treeTrunkMat = new THREE.MeshLambertMaterial({ color: 0x78281f });
+            for (let i = 0; i < 25; i++) {
+                const treeGroup = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2), treeTrunkMat);
+                trunk.position.y = 1;
+                treeGroup.add(trunk);
+                const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 5), treeLeavesMat);
+                leaves.position.y = 3;
+                treeGroup.add(leaves);
+
+                const tx = (Math.random() - 0.5) * (WORLD_SIZE * 1.8);
+                const tz = (Math.random() - 0.5) * (WORLD_SIZE * 1.8);
+                if (Math.abs(tx) > 6) {
+                    treeGroup.position.set(tx, 0, tz);
+                    scene.add(treeGroup);
+                }
+            }
+        }
+
+        // --- Spawn Game Entities ---
+        function spawnGameUnits() {
+            // Clean up existing if any
+            if (leader && leader.mesh) scene.remove(leader.mesh);
+            allies.forEach(a => scene.remove(a.mesh));
+            enemies.forEach(e => scene.remove(e.mesh));
+            if (boss && boss.mesh) scene.remove(boss.mesh);
+            allies = [];
+            enemies = [];
+
+            // 1. Spawn Leader (Blue cloak & Gold helmet)
+            leader = {
+                mesh: createUnitMesh('leader', 'ally'),
+                pos: new THREE.Vector3(0, 0, 15),
+                hp: 100,
+                maxHp: 100,
+                speed: 12,
+                radius: 0.6,
+                attackRange: 2.5,
+                attackCooldown: 0,
+                damage: 25,
+                type: 'leader',
+                team: 'ally'
+            };
+            leader.mesh.position.copy(leader.pos);
+            scene.add(leader.mesh);
+
+            // 2. Spawn Allies (14 total: 5 shield, 5 sword, 4 archer)
+            const allyTypes = [
+                'shield','shield','shield','shield','shield',
+                'sword','sword','sword','sword','sword',
+                'archer','archer','archer','archer'
+            ];
+            allyTypes.forEach((type, idx) => {
+                const mesh = createUnitMesh(type, 'ally');
+                const offsetX = (idx % 5 - 2) * 1.8;
+                const offsetZ = Math.floor(idx / 5) * 1.8 + 2;
+                const pos = new THREE.Vector3(leader.pos.x + offsetX, 0, leader.pos.z + offsetZ);
+                mesh.position.copy(pos);
+                scene.add(mesh);
+
+                allies.push({
+                    mesh,
+                    pos,
+                    hp: type === 'shield' ? 80 : (type === 'sword' ? 60 : 40),
+                    maxHp: type === 'shield' ? 80 : (type === 'sword' ? 60 : 40),
+                    speed: 10,
+                    radius: 0.5,
+                    attackRange: type === 'archer' ? 12 : 2.0,
+                    attackCooldown: 0,
+                    damage: type === 'archer' ? 12 : (type === 'shield' ? 15 : 20),
+                    type,
+                    team: 'ally'
+                });
+            });
+
+            // 3. Spawn Enemies (24 total: melee 18, archer 6) + Boss
+            const enemyTypes = [];
+            for(let i=0; i<13; i++) enemyTypes.push('shield');
+            for(let i=0; i<5; i++) enemyTypes.push('sword');
+            for(let i=0; i<6; i++) enemyTypes.push('archer');
+
+            enemyTypes.forEach((type, idx) => {
+                const mesh = createUnitMesh(type, 'enemy');
+                const offsetX = (idx % 6 - 2.5) * 2.2;
+                const offsetZ = -20 - Math.floor(idx / 6) * 2.0;
+                const pos = new THREE.Vector3(offsetX, 0, offsetZ);
+                mesh.position.copy(pos);
+                scene.add(mesh);
+
+                enemies.push({
+                    mesh,
+                    pos,
+                    hp: type === 'shield' ? 70 : (type === 'sword' ? 50 : 35),
+                    maxHp: type === 'shield' ? 70 : (type === 'sword' ? 50 : 35),
+                    speed: 8.5,
+                    radius: 0.5,
+                    attackRange: type === 'archer' ? 12 : 2.0,
+                    attackCooldown: 0,
+                    damage: type === 'archer' ? 10 : 15,
+                    type,
+                    team: 'enemy'
+                });
+            });
+
+            // 4. Spawn Boss ('철퇴 대장')
+            const bossMesh = createUnitMesh('boss', 'enemy');
+            const bossPos = new THREE.Vector3(0, 0, -28);
+            bossMesh.position.copy(bossPos);
+            scene.add(bossMesh);
+
+            // Boss warning ring indicator
+            const ringGeo = new THREE.RingGeometry(3.5, 3.8, 32);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+            const warningRing = new THREE.Mesh(ringGeo, ringMat);
+            warningRing.rotation.x = -Math.PI / 2;
+            warningRing.position.y = 0.05;
+            bossMesh.add(warningRing);
+
+            boss = {
+                mesh: bossMesh,
+                pos: bossPos,
+                hp: 500,
+                maxHp: 500,
+                speed: 6,
+                radius: 1.5,
+                attackRange: 3.5,
+                attackCooldown: 0,
+                skillTimer: 3.0,
+                damage: 40,
+                type: 'boss',
+                team: 'enemy',
+                warningRing,
+                isSmashing: false
+            };
+        }
+
+        // --- Input & Controls Setup ---
+        function setupInputs() {
+            const zone = document.getElementById('joystick-zone');
+            const base = document.getElementById('js-base');
+            const thumb = document.getElementById('js-thumb');
+
+            zone.addEventListener('pointerdown', (e) => {
+                if (!gameStarted || gameOver) return;
+                joystickActive = true;
+                joystickTouchId = e.pointerId;
+                const rect = zone.getBoundingClientRect();
+                const x = e.clientX;
+                const y = e.clientY;
+                joystickOrigin = { x, y };
+                
+                base.style.display = 'block';
+                base.style.left = `${x - rect.left}px`;
+                base.style.top = `${y - rect.top}px`;
+
+                thumb.style.display = 'block';
+                thumb.style.left = `${x - rect.left}px`;
+                thumb.style.top = `${y - rect.top}px`;
+                zone.setPointerCapture(e.pointerId);
+            });
+
+            zone.addEventListener('pointermove', (e) => {
+                if (!joystickActive || e.pointerId !== joystickTouchId) return;
+                const rect = zone.getBoundingClientRect();
+                const dx = e.clientX - joystickOrigin.x;
+                const dy = e.clientY - joystickOrigin.y;
+                const dist = Math.hypot(dx, dy);
+                const maxDist = 45;
+
+                const angle = Math.atan2(dy, dx);
+                const clampedDist = Math.min(dist, maxDist);
+                
+                const nx = joystickOrigin.x + Math.cos(angle) * clampedDist - rect.left;
+                const ny = joystickOrigin.y + Math.sin(angle) * clampedDist - rect.top;
+                thumb.style.left = `${nx}px`;
+                thumb.style.top = `${ny}px`;
+
+                joystickVector.x = (Math.cos(angle) * clampedDist) / maxDist;
+                joystickVector.y = (Math.sin(angle) * clampedDist) / maxDist;
+            });
+
+            const endJoystick = (e) => {
+                if (e.pointerId === joystickTouchId) {
+                    joystickActive = false;
+                    joystickTouchId = null;
+                    joystickVector = { x: 0, y: 0 };
+                    base.style.display = 'none';
+                    thumb.style.display = 'none';
+                }
+            };
+            zone.addEventListener('pointerup', endJoystick);
+            zone.addEventListener('pointercancel', endJoystick);
+        }
+
+        // --- UI & Button Actions ---
+        function setupUI() {
+            document.getElementById('start-btn').addEventListener('click', () => {
+                document.getElementById('start-overlay').style.display = 'none';
+                spawnGameUnits();
+                gameStarted = true;
+                gameOver = false;
+                playTime = 0;
+                clock.start();
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                document.getElementById('result-overlay').style.display = 'none';
+                spawnGameUnits();
+                gameStarted = true;
+                gameOver = false;
+                playTime = 0;
+                clock.start();
+            });
+
+            const btnCharge = document.getElementById('btn-charge');
+            const btnGather = document.getElementById('btn-gather');
+            const btnRetreat = document.getElementById('btn-retreat');
+
+            [btnCharge, btnGather, btnRetreat].forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btnCharge.classList.remove('active');
+                    btnGather.classList.remove('active');
+                    btnRetreat.classList.remove('active');
+                    btn.classList.add('active');
+
+                    if (btn === btnCharge) currentCommand = 'charge';
+                    else if (btn === btnGather) currentCommand = 'gather';
+                    else if (btn === btnRetreat) currentCommand = 'retreat';
+                });
+            });
+
+            btnSkill.addEventListener('click', () => {
+                if (!gameStarted || gameOver || skillCooldown > 0) return;
+                triggerLeaderSkill();
+            });
+        }
+
+        // --- Leader Ultimate Skill: 돌진검기 ---
+        function triggerLeaderSkill() {
+            skillCooldown = SKILL_MAX_CD;
+            shakeTimer = 0.3;
+            shakeIntensity = 0.4;
+
+            // Visual skill effect (flash + ring)
+            const skillWave = new THREE.Mesh(
+                new THREE.RingGeometry(0.5, 4.0, 32),
+                new THREE.MeshBasicMaterial({ color: 0xf1c40f, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+            );
+            skillWave.rotation.x = -Math.PI / 2;
+            skillWave.position.copy(leader.pos);
+            skillWave.position.y = 0.1;
+            scene.add(skillWave);
+
+            let waveScale = 1;
+            const expandWave = () => {
+                waveScale += 0.3;
+                skillWave.scale.set(waveScale, waveScale, waveScale);
+                skillWave.material.opacity -= 0.1;
+                if (skillWave.material.opacity > 0) {
+                    requestAnimationFrame(expandWave);
+                } else {
+                    scene.remove(skillWave);
+                }
+            };
+            requestAnimationFrame(expandWave);
+
+            // AOE Knockback & Damage on all enemies & boss
+            const targets = [...enemies];
+            if (boss) targets.push(boss);
+
+            targets.forEach(t => {
+                const dist = t.pos.distanceTo(leader.pos);
+                if (dist < 6.5) {
+                    t.hp -= 80;
+                    showDamageNumber(t.pos, 80, '#f1c40f');
+                    // Knockback away from leader
+                    const kbDir = new THREE.Vector3().subVectors(t.pos, leader.pos).normalize();
+                    t.pos.addScaledVector(kbDir, 4.0);
+                    t.pos.clampScalar(-WORLD_SIZE + 2, WORLD_SIZE - 2);
+                }
+            });
+        }
+
+        // --- Floating Damage Number 3D->2D Projection ---
+        function showDamageNumber(pos, amount, color = '#e74c3c') {
+            const tempV = pos.clone();
+            tempV.y += 1.5;
+            tempV.project(camera);
+
+            const x = (tempV.x *  .5 + .5) * window.innerWidth;
+            const y = (tempV.y * -.5 + .5) * window.innerHeight;
+
+            const el = document.createElement('div');
+            el.className = 'dmg-num';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.color = color;
+            el.innerText = `-${Math.round(amount)}`;
+            damageContainer.appendChild(el);
+
+            setTimeout(() => el.remove(), 800);
+        }
+
+        // --- Game Logic Update Loop ---
+        function updateGame(dt) {
+            if (!gameStarted || gameOver) return;
+
+            playTime += dt;
+
+            // Skill Cooldown tick
+            if (skillCooldown > 0) {
+                skillCooldown -= dt;
+                if (skillCooldown <= 0) {
+                    skillCooldown = 0;
+                    skillCdEl.innerText = 'READY';
+                    btnSkill.classList.remove('cooldown');
+                } else {
+                    skillCdEl.innerText = `${skillCooldown.toFixed(1)}s`;
+                    btnSkill.classList.add('cooldown');
+                }
+            }
+
+            // 1. Move Leader
+            if (joystickActive && (joystickVector.x !== 0 || joystickVector.y !== 0)) {
+                // Camera orientation mapping: Z is down/up in 3D, X is left/right
+                const moveDir = new THREE.Vector3(joystickVector.x, 0, joystickVector.y);
+                leader.pos.addScaledVector(moveDir, leader.speed * dt);
+                leader.pos.clampScalar(-WORLD_SIZE + 3, WORLD_SIZE - 3);
+
+                // Rotate leader towards movement
+                const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+                leader.mesh.rotation.y = targetAngle;
+            }
+            leader.mesh.position.copy(leader.pos);
+
+            // 2. Camera Tracking (Smooth follow with offset)
+            const targetCamPos = new THREE.Vector3(leader.pos.x, 22, leader.pos.z + 16);
+            camera.position.lerp(targetCamPos, dt * 5);
+            camera.lookAt(leader.pos.x, 0, leader.pos.z - 2);
+
+            // 3. Update Allies
+            allies.forEach(ally => {
+                let targetPos = new THREE.Vector3();
+                const leaderOffset = new THREE.Vector3(
+                    (Math.random() - 0.5) * 4,
+                    0,
+                    (Math.random() - 0.5) * 4 + 3
+                );
+
+                if (currentCommand === 'gather') {
+                    targetPos.copy(leader.pos).add(leaderOffset);
+                } else if (currentCommand === 'charge') {
+                    // Find nearest enemy or advance forward
+                    let nearestEnemy = findNearest(ally.pos, [...enemies, boss].filter(Boolean));
+                    if (nearestEnemy) {
+                        targetPos.copy(nearestEnemy.pos);
+                    } else {
+                        targetPos.set(leader.pos.x, 0, leader.pos.z - 20);
+                    }
+                } else if (currentCommand === 'retreat') {
+                    targetPos.copy(leader.pos).add(new THREE.Vector3(0, 0, 8));
+                }
+
+                // Move ally towards target if far enough
+                const dist = ally.pos.distanceTo(targetPos);
+                if (dist > 1.5) {
+                    const dir = new THREE.Vector3().subVectors(targetPos, ally.pos).normalize();
+                    ally.pos.addScaledVector(dir, ally.speed * dt);
+                    ally.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+                }
+
+                // Combat for allies
+                ally.attackCooldown -= dt;
+                let target = findNearest(ally.pos, [...enemies, boss].filter(Boolean));
+                if (target && ally.pos.distanceTo(target.pos) <= ally.attackRange && ally.attackCooldown <= 0) {
+                    ally.attackCooldown = 1.0;
+                    if (ally.type === 'archer') {
+                        // Shoot arrow
+                        arrows.push({
+                            pos: ally.pos.clone(),
+                            targetPos: target.pos.clone(),
+                            vel: new THREE.Vector3().subVectors(target.pos, ally.pos).normalize().multiplyScalar(25),
+                            team: 'ally',
+                            damage: ally.damage
+                        });
+                    } else {
+                        target.hp -= ally.damage;
+                        showDamageNumber(target.pos, ally.damage, '#3498db');
+                    }
+                }
+                ally.mesh.position.copy(ally.pos);
+            });
+
+            // 4. Update Enemies & Boss
+            const allTargets = [leader, ...allies].filter(a => a.hp > 0);
+            
+            enemies.forEach(enemy => {
+                let target = findNearest(enemy.pos, allTargets);
+                if (target) {
+                    const dist = enemy.pos.distanceTo(target.pos);
+                    if (dist > enemy.attackRange) {
+                        const dir = new THREE.Vector3().subVectors(target.pos, enemy.pos).normalize();
+                        enemy.pos.addScaledVector(dir, enemy.speed * dt);
+                        enemy.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+                    }
+
+                    enemy.attackCooldown -= dt;
+                    if (dist <= enemy.attackRange && enemy.attackCooldown <= 0) {
+                        enemy.attackCooldown = 1.2;
+                        if (enemy.type === 'archer') {
+                            arrows.push({
+                                pos: enemy.pos.clone(),
+                                targetPos: target.pos.clone(),
+                                vel: new THREE.Vector3().subVectors(target.pos, enemy.pos).normalize().multiplyScalar(22),
+                                team: 'enemy',
+                                damage: enemy.damage
+                            });
+                        } else {
+                            target.hp -= enemy.damage;
+                            showDamageNumber(target.pos, enemy.damage, '#e74c3c');
+                        }
+                    }
+                }
+                enemy.mesh.position.copy(enemy.pos);
+            });
+
+            // 5. Boss AI & Mechanics ('철퇴 대장')
+            if (boss && boss.hp > 0) {
+                boss.skillTimer -= dt;
+                let target = findNearest(boss.pos, allTargets);
+                if (target) {
+                    const dist = boss.pos.distanceTo(target.pos);
+                    
+                    if (boss.skillTimer <= 0) {
+                        // Boss smash warning and attack
+                        boss.skillTimer = 5.0;
+                        boss.isSmashing = true;
+                        let pulseTime = 0;
+                        const smashInterval = setInterval(() => {
+                            pulseTime += 0.1;
+                            boss.warningRing.material.opacity = Math.abs(Math.sin(pulseTime * 10)) * 0.7;
+                            if (pulseTime >= 1.2) {
+                                clearInterval(smashInterval);
+                                boss.warningRing.material.opacity = 0;
+                                boss.isSmashing = false;
+                                
+                                // Heavy smash AOE
+                                [leader, ...allies].forEach(a => {
+                                    if (a.hp > 0 && a.pos.distanceTo(boss.pos) <= 5.0) {
+                                        a.hp -= 60;
+                                        showDamageNumber(a.pos, 60, '#e74c3c');
+                                        const kb = new THREE.Vector3().subVectors(a.pos, boss.pos).normalize();
+                                        a.pos.addScaledVector(kb, 3.5);
+                                    }
+                                });
+                                shakeTimer = 0.4;
+                                shakeIntensity = 0.6;
+                            }
+                        }, 100);
+                    }
+
+                    if (!boss.isSmashing && dist > boss.attackRange) {
+                        const dir = new THREE.Vector3().subVectors(target.pos, boss.pos).normalize();
+                        boss.pos.addScaledVector(dir, boss.speed * dt);
+                        boss.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+                    }
+
+                    boss.attackCooldown -= dt;
+                    if (!boss.isSmashing && dist <= boss.attackRange && boss.attackCooldown <= 0) {
+                        boss.attackCooldown = 1.5;
+                        target.hp -= boss.damage;
+                        showDamageNumber(target.pos, boss.damage, '#e74c3c');
+                    }
+                }
+                boss.mesh.position.copy(boss.pos);
+            }
+
+            // 6. Leader melee auto-attack
+            leader.attackCooldown -= dt;
+            let nearestEnemyToLeader = findNearest(leader.pos, [...enemies, boss].filter(b => b && b.hp > 0));
+            if (nearestEnemyToLeader && leader.pos.distanceTo(nearestEnemyToLeader.pos) <= leader.attackRange && leader.attackCooldown <= 0) {
+                leader.attackCooldown = 0.6;
+                nearestEnemyToLeader.hp -= leader.damage;
+                showDamageNumber(nearestEnemyToLeader.pos, leader.damage, '#f1c40f');
+            }
+
+            // 7. Update Projectiles / Arrows
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                const arr = arrows[i];
+                arr.pos.addScaledVector(arr.vel, dt);
+                // Simple arc height
+                
+                let hitTarget = false;
+                if (arr.team === 'ally') {
+                    for (let e of [...enemies, boss].filter(Boolean)) {
+                        if (e.hp > 0 && arr.pos.distanceTo(e.pos) < 1.0) {
+                            e.hp -= arr.damage;
+                            showDamageNumber(e.pos, arr.damage, '#3498db');
+                            hitTarget = true;
+                            break;
+                        }
+                    }
+                } else {
+                    for (let a of [leader, ...allies]) {
+                        if (a.hp > 0 && arr.pos.distanceTo(a.pos) < 1.0) {
+                            a.hp -= arr.damage;
+                            showDamageNumber(a.pos, arr.damage, '#e74c3c');
+                            hitTarget = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hitTarget || arr.pos.distanceTo(leader.pos) > 40) {
+                    arrows.splice(i, 1);
+                }
+            }
+
+            // 8. Clean up dead units
+            allies = allies.filter(a => {
+                if (a.hp <= 0) {
+                    scene.remove(a.mesh);
+                    return false;
+                }
+                return true;
+            });
+
+            enemies = enemies.filter(e => {
+                if (e.hp <= 0) {
+                    scene.remove(e.mesh);
+                    return false;
+                }
+                return true;
+            });
+
+            if (boss && boss.hp <= 0) {
+                scene.remove(boss.mesh);
+                boss = null;
+            }
+
+            // 9. Update UI HUD elements
+            allyCountEl.innerText = allies.length + 1; // + Leader
+            const totalEnemiesLeft = enemies.length + (boss ? 1 : 0);
+            enemyCountEl.innerText = totalEnemiesLeft;
+
+            const leaderHpPct = Math.max(0, (leader.hp / leader.maxHp) * 100);
+            leaderHpFill.style.width = `${leaderHpPct}%`;
+            leaderHpText.innerText = `${Math.max(0, Math.round(leader.hp))}/${leader.maxHp}`;
+
+            if (boss) {
+                bossHudRow.style.display = 'flex';
+                const bossHpPct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+                bossHpFill.style.width = `${bossHpPct}%`;
+                bossHpText.innerText = `${Math.max(0, Math.round(boss.hp))}/${boss.maxHp}`;
+            } else {
+                bossHudRow.style.display = 'none';
+            }
+
+            // 10. Check Win/Lose Conditions
+            if (leader.hp <= 0) {
+                triggerGameOver(false);
+            } else if (totalEnemiesLeft === 0) {
+                triggerGameOver(true);
+            }
+
+            // Screen shake handling
+            if (shakeTimer > 0) {
+                shakeTimer -= dt;
+                camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+                camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+            }
+        }
+
+        function findNearest(pos, list) {
+            let nearest = null;
+            let minDist = Infinity;
+            for (let item of list) {
+                if (!item || item.hp <= 0) continue;
+                const dist = pos.distanceTo(item.pos);
+                if (dist < minDist) {
+                    minDist = dist;
+                    nearest = item;
+                }
+            }
+            return nearest;
+        }
+
+        function triggerGameOver(isWin) {
+            gameOver = true;
+            const resultOverlay = document.getElementById('result-overlay');
+            const resultTitle = document.getElementById('result-title');
+            const resultDesc = document.getElementById('result-desc');
+            const resTime = document.getElementById('res-time');
+            const resAllies = document.getElementById('res-allies');
+            const resBest = document.getElementById('res-best');
+
+            resultOverlay.style.display = 'flex';
+            
+            const finalTime = Math.round(playTime);
+            resTime.innerText = `${finalTime}초`;
+            resAllies.innerText = `${allies.length + (leader.hp > 0 ? 1 : 0)}명`;
+
+            // LocalStorage best time management
+            let bestTime = localStorage.getItem('legion_3d_best_time');
+            if (isWin) {
+                resultTitle.innerText = '전투 승리!';
+                resultTitle.style.background = 'linear-gradient(135deg, #2ecc71, #f1c40f)';
+                resultTitle.style.webkitBackgroundClip = 'text';
+                resultDesc.innerText = '적의 부대와 거대 보스를 모두 격파했습니다!';
+
+                if (!bestTime || finalTime < parseInt(bestTime)) {
+                    bestTime = finalTime;
+                    localStorage.setItem('legion_3d_best_time', bestTime);
+                }
+            } else {
+                resultTitle.innerText = '전투 패배...';
+                resultTitle.style.background = 'linear-gradient(135deg, #e74c3c, #c0392b)';
+                resultTitle.style.webkitBackgroundClip = 'text';
+                resultDesc.innerText = '리더가 쓰러졌습니다. 다시 도전하세요!';
+            }
+            resBest.innerText = bestTime ? `${bestTime}초` : '-';
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            const dt = clock.getDelta();
+            updateGame(dt);
+            renderer.render(scene, camera);
+        }
+
+        // Initialize on load with error catch for WebGL
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                init();
+            } catch (e) {
+                console.error(e);
+                document.getElementById('error-banner').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
