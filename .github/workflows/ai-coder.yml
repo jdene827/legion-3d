@@ -1,0 +1,113 @@
+name: AI Coder (Gemini → 보조 AI)
+
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "테스트·재실행할 이슈 번호 (예: 1)"
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: ai-coder-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: true
+
+jobs:
+  ai-code:
+    if: |
+      (github.event_name == 'issues' && contains(github.event.issue.labels.*.name, 'ai-code')) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && startsWith(github.event.comment.body, '/ai')) ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+
+      - name: Git 설정
+        run: |
+          git config user.name "gemini-ai-coder[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: 이슈 정보 준비
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_ISSUE_NUMBER: ${{ github.event.issue.number }}
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
+          EVENT_ISSUE_TITLE: ${{ github.event.issue.title }}
+          EVENT_ISSUE_BODY: ${{ github.event.issue.body }}
+          EVENT_COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          set -euo pipefail
+          N="${EVENT_ISSUE_NUMBER:-${INPUT_ISSUE_NUMBER:-}}"
+          if [ -z "$N" ]; then
+            echo "이슈 번호를 찾을 수 없습니다." >&2
+            exit 1
+          fi
+          echo "issue_number=$N" >> "$GITHUB_OUTPUT"
+
+          if [ -n "${EVENT_ISSUE_TITLE:-}" ]; then
+            printf '%s' "$EVENT_ISSUE_TITLE"  > /tmp/issue_title.txt
+            printf '%s' "${EVENT_ISSUE_BODY:-}" > /tmp/issue_body.txt
+            printf '%s' "${EVENT_COMMENT_BODY:-}" > /tmp/comment_body.txt
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${N}" > /tmp/issue.json
+            jq -r '.title // ""' /tmp/issue.json > /tmp/issue_title.txt
+            jq -r '.body // ""'  /tmp/issue.json > /tmp/issue_body.txt
+            : > /tmp/comment_body.txt
+          fi
+          echo "이슈 #$N 처리 준비 완료"
+      - name: AI 호출 및 코드 수정 (Gemini → 보조 AI)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELS: "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite"
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          AI_FALLBACK_BASE_URL: ${{ secrets.AI_FALLBACK_BASE_URL }}
+          AI_FALLBACK_API_KEY: ${{ secrets.AI_FALLBACK_API_KEY }}
+          AI_FALLBACK_MODELS: ${{ secrets.AI_FALLBACK_MODELS }}
+          ISSUE_NUMBER: ${{ steps.meta.outputs.issue_number }}
+        run: python3 scripts/ai_coder.py
+
+      - name: 브랜치 푸시 · PR 생성
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ steps.meta.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          N="$ISSUE_NUMBER"
+          TITLE=$(head -c 120 /tmp/issue_title.txt)
+          SUMMARY=$(cat /tmp/ai_summary.txt)
+          MODEL=$(cat /tmp/ai_model.txt 2>/dev/null || echo "Gemini")
+          BRANCH="ai/issue-${N}"
+
+          git checkout -B "$BRANCH"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "커밋할 변경이 없습니다." >&2
+            exit 1
+          fi
+          git commit -m "ai: #${N} ${TITLE}"
+          git push -f origin "$BRANCH"
+
+          PR_URL=$(gh pr list --head="$BRANCH" --json url --jq '.[0].url // empty')
+          if [ -z "$PR_URL" ]; then
+            { printf 'Closes #%s\n\n%s\n' "$N" "$SUMMARY"; } > /tmp/pr_body.md
+            PR_URL=$(gh pr create --base main --head "$BRANCH" \
+              --title "ai: #${N} ${TITLE}" --body-file /tmp/pr_body.md)
+          fi
+
+          { printf '🤖 AI 작업 완료 (%s) → PR 생성: %s\n\n요약: %s\n' "$MODEL" "$PR_URL" "$SUMMARY"; } > /tmp/comment.md
+          gh issue comment "$N" --body-file /tmp/comment.md
+          echo "PR: $PR_URL"
