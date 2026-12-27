@@ -67,20 +67,22 @@
             100% { transform: translate(-50%, -250%) scale(1.0); opacity: 0; }
         }
 
-        /* Wave toast */
+        /* Wave toast — v8: 전장 중앙을 가리지 않도록 하단 스킬바 바로 위에 붙는 슬림 필 */
         #wave-toast {
-            position: absolute; left: 50%; top: 27%;
-            transform: translate(-50%, -50%) scale(0.82);
+            position: absolute; left: 50%; top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 124px);
+            transform: translate(-50%, 6px) scale(0.92);
             z-index: 6; pointer-events: none;
-            padding: 9px 20px; border-radius: 999px;
-            background: rgba(122, 16, 24, 0.9);
-            border: 2px solid #ff6b5e; color: #ffe9e6;
-            font-weight: 900; font-size: 14px; letter-spacing: 0.01em; white-space: nowrap;
-            opacity: 0; transition: opacity .22s ease, transform .22s cubic-bezier(.2,.9,.3,1.2);
-            box-shadow: 0 0 26px rgba(255, 66, 60, 0.55), 0 4px 14px rgba(0,0,0,0.45);
+            width: max-content; max-width: calc(100% - 24px);
+            padding: 5px 13px; border-radius: 999px;
+            background: rgba(106, 14, 22, 0.86);
+            border: 1.5px solid #ff6b5e; color: #ffe9e6;
+            font-weight: 900; font-size: 11.5px; letter-spacing: 0.01em; line-height: 1.3;
+            white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center;
+            opacity: 0; transition: opacity .2s ease, transform .2s cubic-bezier(.2,.9,.3,1.2);
+            box-shadow: 0 0 16px rgba(255, 66, 60, 0.35), 0 3px 10px rgba(0,0,0,0.4);
             text-shadow: 0 1px 3px rgba(0,0,0,0.7);
         }
-        #wave-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #wave-toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 
         /* ===== Joystick input zone: full-screen, above canvas, below UI ===== */
         #joystick-zone {
@@ -951,34 +953,41 @@
         .audio-toggle:active { transform: scale(0.93); }
         .audio-toggle.off { opacity: 0.55; border-color: rgba(160, 150, 190, 0.35); filter: grayscale(0.7); }
 
-        /* ===== v4: Dialogue cutscene banner ===== */
+        /* ===== v8: Dialogue cutscene banner — 슬림 비차단 필 (상단 HUD 바로 아래 고정) ===== */
         #dialogue-banner {
-            position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 150px);
-            margin: 0 auto; max-width: 440px; z-index: 32;
-            display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 10px;
-            border-radius: 14px; cursor: pointer; pointer-events: none;
-            background: linear-gradient(180deg, rgba(20, 14, 36, 0.93), rgba(8, 6, 16, 0.95));
-            border: 1.5px solid rgba(255, 205, 120, 0.55);
-            box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 18px rgba(255, 170, 60, 0.22);
-            opacity: 0; transform: translateY(-10px) scale(0.98);
-            transition: opacity .22s ease, transform .22s cubic-bezier(.2,.9,.3,1.15);
+            position: absolute; left: 50%; right: auto; top: 190px;
+            transform: translate(-50%, -6px) scale(0.98);
+            margin: 0; width: calc(100% - 20px); max-width: 430px; z-index: 32;
+            display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 6px;
+            border-radius: 13px; cursor: default; pointer-events: none;
+            background: rgba(14, 10, 26, 0.84);
+            border: 1px solid rgba(255, 205, 120, 0.55);
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
+            backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+            opacity: 0; transition: opacity .18s ease, transform .18s ease;
         }
-        #dialogue-banner.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
-        #dialogue-banner.boss { border-color: rgba(255, 110, 130, 0.7); box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 18px rgba(255, 80, 100, 0.28); }
-        #dialogue-banner.leader { border-color: rgba(140, 200, 255, 0.65); box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 18px rgba(110, 180, 255, 0.25); }
+        #dialogue-banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: none; }
+        #dialogue-banner.boss { border-color: rgba(255, 120, 138, 0.72); }
+        #dialogue-banner.leader { border-color: rgba(140, 200, 255, 0.68); }
         .db-portrait {
-            flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-            font-size: 24px; background: radial-gradient(circle at 36% 30%, #46386e, #171029 70%);
-            border: 2px solid rgba(255, 215, 130, 0.7); box-shadow: inset 0 0 10px rgba(255,220,130,0.2);
+            flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 15px; line-height: 1; overflow: hidden;
+            background: radial-gradient(circle at 36% 30%, #46386e, #171029 70%);
+            border: 1.5px solid rgba(255, 215, 130, 0.7);
         }
+        .db-portrait img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
         #dialogue-banner.boss .db-portrait { border-color: #ff7a8a; background: radial-gradient(circle at 36% 30%, #6a2438, #200a12 70%); }
         #dialogue-banner.leader .db-portrait { border-color: #8fc6ff; background: radial-gradient(circle at 36% 30%, #284a7a, #0e1c34 70%); }
-        .db-body { flex: 1; min-width: 0; text-align: left; }
-        .db-speaker { font-size: 11px; font-weight: 900; letter-spacing: 0.04em; color: #ffd98a; margin-bottom: 1px; }
+        .db-body { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 0; }
+        .db-speaker { font-size: 9px; font-weight: 900; line-height: 1.15; letter-spacing: 0.04em; color: #ffd98a; }
         #dialogue-banner.boss .db-speaker { color: #ff9a9a; }
         #dialogue-banner.leader .db-speaker { color: #9fd2ff; }
-        .db-text { font-size: 13px; font-weight: 800; color: #f5efe4; line-height: 1.32; word-break: keep-all; }
-        .db-dismiss { flex: 0 0 auto; font-size: 9.5px; font-weight: 800; color: #9c94b4; text-align: right; line-height: 1.2; }
+        .db-text {
+            font-size: 11px; font-weight: 800; color: #f5efe4; line-height: 1.28;
+            word-break: keep-all; overflow-wrap: anywhere;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .db-dismiss { display: none; }
 
         /* reward resource chips */
         .rs-chip.food { border-color: rgba(140, 230, 130, 0.45); } .rs-chip.food b { color: #a9f08a; }
@@ -1078,12 +1087,16 @@
         /* 가이드 1줄 바 슬롯 — 토스트도 이 자리에 겹쳐 뜬다(지도를 덮지 않음) */
         .world-guide-slot { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; background: #0a1016; }
         #world-toast {
-            left: 8px; right: 8px; top: 2px; bottom: 5px; max-width: none; width: auto;
+            left: 8px; right: 8px; top: 1px; bottom: 1px; max-width: none; width: auto; box-sizing: border-box;
             display: flex; align-items: center; justify-content: center;
-            transform: translateY(4px); padding: 0 10px; border-radius: 10px; font-size: 10.5px;
-            line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transform: translateY(3px); padding: 4px 10px; border-radius: 10px; font-size: 10.5px;
+            line-height: 1.3; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center;
+            overflow: visible; text-overflow: clip;
         }
         #world-toast.show { transform: translateY(0); }
+        /* 긴 지도 토스트가 2줄로 감기면 슬롯을 잠시 키워 가이드 바를 가리지 않는다 (지도는 ResizeObserver가 다시 맞춤) */
+        .world-guide-slot.toast-on { min-height: 46px; }
+        .world-guide-slot.toast-on #world-guide { visibility: hidden; }
         .world-toast {
             position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%) translateY(8px);
             max-width: 92%; background: rgba(14, 16, 26, 0.92); border: 1px solid rgba(255, 215, 130, 0.55);
@@ -1137,11 +1150,12 @@
            ============================================================ */
         /* --- 전술 가이드 스트립 (캔버스 위 인라인 1줄 — 지도를 가리지 않는다) --- */
         .world-guide {
-            position: static; flex: 0 0 auto; display: block; width: auto; margin: 3px 8px 4px;
-            text-align: left; padding: 6px 10px; border-radius: 10px; font-family: inherit;
-            font-size: 10.5px; font-weight: 900; letter-spacing: -0.01em; color: #ffe9b0;
+            position: static; flex: 0 0 auto; display: block; width: auto; max-width: 100%; box-sizing: border-box; margin: 3px 8px 4px;
+            text-align: center; padding: 5px 10px; border-radius: 10px; font-family: inherit;
+            font-size: 10.5px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.34; color: #ffe9b0;
             background: rgba(10, 14, 24, 0.88); border: 1.5px solid rgba(255, 215, 130, 0.55);
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+            overflow: visible; text-overflow: clip; min-height: 0;
             pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
         }
         .world-guide:active { transform: scale(0.985); }
@@ -1813,7 +1827,7 @@
         /* --- 🆕 최근 합류 골드 태그 --- */
         .tr-new { display: inline-block; padding: 0 5px; border-radius: 5px; font-size: 8.5px; font-weight: 900; color: #2a1600; background: linear-gradient(180deg, #ffe9a8, #ffc24a); border: 1px solid #fff0c0; white-space: nowrap; margin-right: 3px; }
 
-        /* --- 🏰 본진 광장 허브 (2×2) --- */
+        /* --- 🏰 본진 광장 — 인터랙티브 성 안뜰 (일러스트 광장 · 건물 직접 탭) --- */
         .hq-hero {
             display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 16px;
             background: linear-gradient(135deg, rgba(88, 58, 22, 0.95), rgba(40, 26, 52, 0.95) 60%, rgba(18, 14, 36, 0.96));
@@ -1823,25 +1837,75 @@
         .hq-hero-ico { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; background: radial-gradient(circle at 35% 30%, rgba(255, 226, 150, 0.35), rgba(60, 36, 12, 0.6)); border: 1px solid rgba(255, 220, 150, 0.55); }
         .hq-hero-t { font-size: 17px; font-weight: 900; color: #fff2cf; letter-spacing: -0.01em; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .hq-hero-s { font-size: 10.5px; font-weight: 800; color: #d9c9a4; line-height: 1.35; }
-        .hq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-        .hq-card {
-            position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 138px;
-            padding: 12px 11px 11px; border-radius: 17px; text-align: left; color: #fff; font-family: inherit; cursor: pointer;
-            overflow: hidden; -webkit-tap-highlight-color: transparent; transition: transform .08s;
-            box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.26), 0 4px 12px rgba(0, 0, 0, 0.42);
+        .hq-courtyard {
+            position: relative; width: 100%; aspect-ratio: 360 / 566; border-radius: 18px; overflow: hidden;
+            border: 1.5px solid rgba(255, 214, 130, 0.6); background: radial-gradient(circle at 50% 35%, #3a2440 0%, #1a1230 55%, #0d0918 100%); isolation: isolate;
+            box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.22), 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 22px rgba(255, 170, 70, 0.16);
         }
-        .hq-card:active { transform: scale(0.97); }
-        .hq-card.tavern { background: linear-gradient(160deg, rgba(124, 76, 20, 0.96) 0%, rgba(60, 36, 12, 0.97) 52%, rgba(24, 16, 14, 0.98) 100%); border: 1.5px solid rgba(255, 196, 90, 0.78); }
-        .hq-card.conscript { background: linear-gradient(160deg, rgba(30, 80, 132, 0.96) 0%, rgba(18, 44, 82, 0.97) 52%, rgba(10, 20, 40, 0.98) 100%); border: 1.5px solid rgba(130, 190, 255, 0.72); }
-        .hq-card.forge { background: linear-gradient(160deg, rgba(108, 40, 26, 0.96) 0%, rgba(56, 22, 18, 0.97) 52%, rgba(24, 12, 14, 0.98) 100%); border: 1.5px solid rgba(255, 140, 110, 0.72); }
-        .hq-card.shrine { background: linear-gradient(160deg, rgba(72, 42, 116, 0.96) 0%, rgba(38, 22, 66, 0.97) 52%, rgba(16, 10, 30, 0.98) 100%); border: 1.5px solid rgba(210, 170, 255, 0.72); }
-        .hq-card-ico { font-size: 30px; line-height: 1; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
-        .hq-card-title { font-size: 15.5px; font-weight: 900; color: #fff6dc; letter-spacing: -0.01em; }
-        .hq-card-sub { font-size: 10px; font-weight: 800; color: rgba(255, 255, 255, 0.74); }
-        .hq-card-badge { margin-top: auto; display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 900; color: #fff; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 255, 255, 0.28); line-height: 1.3; }
-        .hq-card-badge.hot { color: #2a1600; background: linear-gradient(180deg, #ffe28f, #ffc24a); border-color: #fff0c0; }
-        .hq-card-badge.danger { color: #fff; background: rgba(190, 36, 36, 0.92); border-color: #ff9a8a; }
-        .hq-card-arrow { position: absolute; right: 10px; top: 11px; font-size: 16px; font-weight: 900; color: rgba(255, 255, 255, 0.45); }
+        /* 🖼 @뮤즈 성 안뜰 일러스트(1080×1920, assets/art/castle-hub.png) — 원본 비율 그대로 두고 컨테이너가 세로만 잘라 보여준다.
+           핀 좌표(%)는 이미지 원본 기준이라 390×844·390×700 어느 높이에서도 실제 건물 위에 그대로 붙는다. */
+        .hq-art-stage {
+            position: absolute; left: 0; top: 50%; width: 100%; aspect-ratio: 1080 / 1920;
+            transform: translateY(-50%); z-index: 1; pointer-events: none;
+        }
+        .hq-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+        .hq-courtyard::after {
+            content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: 16px;
+            box-shadow: inset 0 0 0 1.5px rgba(255, 220, 150, 0.28), inset 0 0 46px rgba(6, 4, 14, 0.5), inset 0 26px 36px -22px rgba(6, 4, 14, 0.55), inset 0 -26px 36px -22px rgba(6, 4, 14, 0.55);
+        }
+        .hq-bldg {
+            --hq-accent: #ffb14a; --hq-accent-rgb: 255, 177, 74;
+            position: absolute; z-index: 2; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center; gap: 0;
+            padding: 6px 8px; border: 0; background: transparent; color: #fff; font-family: inherit;
+            cursor: pointer; -webkit-tap-highlight-color: transparent; pointer-events: auto; overflow: visible;
+            transition: transform .08s ease;
+        }
+        .hq-bldg:active { transform: translate(-50%, -50%) scale(0.93); }
+        .hq-bldg:focus-visible { outline: 2px solid #fff0c0; outline-offset: 2px; border-radius: 14px; }
+        /* 4개 실제 건물 좌표 (원본 이미지 기준 %) — 주점 · 병영 · 대장간 · 신전 */
+        .hq-bldg.bldg-tavern { left: 25%; top: 28%; --hq-accent: #ffb44a; --hq-accent-rgb: 255, 180, 74; }
+        .hq-bldg.bldg-barracks { left: 76%; top: 28%; --hq-accent: #6aa8ff; --hq-accent-rgb: 106, 168, 255; }
+        .hq-bldg.bldg-forge { left: 22%; top: 70%; --hq-accent: #ff7a4a; --hq-accent-rgb: 255, 122, 74; }
+        .hq-bldg.bldg-shrine { left: 76%; top: 73%; --hq-accent: #c99bff; --hq-accent-rgb: 201, 155, 255; }
+        .bldg-glow {
+            position: absolute; left: 50%; top: 46%; width: 150%; height: 170px; transform: translate(-50%, -50%);
+            border-radius: 50%; pointer-events: none; z-index: 0;
+            background: radial-gradient(ellipse at 50% 50%, rgba(var(--hq-accent-rgb), 0.34) 0%, rgba(var(--hq-accent-rgb), 0.12) 44%, rgba(var(--hq-accent-rgb), 0) 72%);
+            animation: hqPulse 2.8s ease-in-out infinite;
+        }
+        .hq-bldg.bldg-barracks .bldg-glow { animation-delay: .6s; }
+        .hq-bldg.bldg-forge .bldg-glow { animation-delay: 1.2s; }
+        .hq-bldg.bldg-shrine .bldg-glow { animation-delay: 1.8s; }
+        .bldg-pin {
+            position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+            padding: 3px 9px 3px 7px; border-radius: 999px; white-space: nowrap;
+            background: linear-gradient(180deg, #ffe9a8 0%, #efac42 48%, #a75f14 100%);
+            border: 1px solid #fff0c0; color: #2a1600;
+            font-size: 11.5px; font-weight: 900; line-height: 1.2; letter-spacing: -0.01em;
+            box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 12px rgba(var(--hq-accent-rgb), 0.55);
+            animation: hqPinGlow 2.8s ease-in-out infinite;
+        }
+        .hq-bldg.bldg-barracks .bldg-pin { animation-delay: .6s; }
+        .hq-bldg.bldg-forge .bldg-pin { animation-delay: 1.2s; }
+        .hq-bldg.bldg-shrine .bldg-pin { animation-delay: 1.8s; }
+        .bldg-pin-ico { font-size: 12px; line-height: 1; }
+        .bldg-pin-arrow { font-size: 11px; opacity: 0.65; margin-left: 1px; }
+        .hq-bldg-badge {
+            position: relative; z-index: 2; margin-top: 3px; max-width: 100%;
+            display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px;
+            font-size: 9.5px; font-weight: 900; line-height: 1.45; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            background: rgba(10, 8, 18, 0.82); border: 1px solid rgba(var(--hq-accent-rgb), 0.7);
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        }
+        .hq-bldg-badge.hot { color: #2a1600; background: linear-gradient(180deg, #ffe28f, #ffc24a); border-color: #fff0c0; text-shadow: none; }
+        .hq-bldg-badge.danger { color: #fff; background: rgba(190, 36, 36, 0.94); border-color: #ff9a8a; }
+        @keyframes hqPulse { 0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.92); } 50% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.06); } }
+        @keyframes hqPinGlow { 0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 8px rgba(var(--hq-accent-rgb), 0.4); } 50% { box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.8), 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 18px rgba(var(--hq-accent-rgb), 0.85); } }
+        /* 짧은 인앱 브라우저(≈390×700)에서도 스크롤 없이 한 화면에 들어오게 광장 높이를 줄인다 */
+        @media (max-height: 760px) {
+            .hq-courtyard { aspect-ratio: 360 / 440; }
+        }
         .hq-codex-strip { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 13px; border-radius: 14px; background: linear-gradient(180deg, rgba(54, 44, 82, 0.92), rgba(24, 20, 44, 0.95)); border: 1.5px solid rgba(226, 184, 104, 0.45); color: #ffe8b8; font-family: inherit; font-size: 13px; font-weight: 900; cursor: pointer; text-align: left; box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.14); }
         .hq-codex-strip:active { transform: scale(0.985); }
         .hq-codex-strip small { font-size: 9.5px; font-weight: 800; color: #b7add0; margin-left: auto; text-align: right; line-height: 1.3; }
@@ -1946,14 +2010,16 @@
 
         /* --- ⚡ 보스 2페이즈 폭주 --- */
         #enrage-callout {
-            position: absolute; left: 50%; top: 31%; transform: translate(-50%, -50%) scale(0.7); z-index: 7; pointer-events: none;
-            padding: 10px 22px; border-radius: 16px; background: linear-gradient(135deg, rgba(120, 10, 40, 0.94), rgba(60, 8, 80, 0.95));
-            border: 2px solid #ff5a8a; color: #fff0f6; font-weight: 900; font-size: 20px; letter-spacing: 0.02em; white-space: nowrap;
-            opacity: 0; text-shadow: 0 0 12px rgba(255, 60, 120, 0.9), 0 2px 4px rgba(0, 0, 0, 0.8);
-            box-shadow: 0 0 34px rgba(255, 40, 100, 0.75), 0 0 60px rgba(150, 40, 255, 0.45), inset 0 1px 0 rgba(255, 200, 230, 0.35);
-            transition: opacity .18s ease, transform .28s cubic-bezier(.2, .9, .3, 1.3);
+            position: absolute; left: 50%; top: 190px; transform: translate(-50%, -6px) scale(0.85); z-index: 7; pointer-events: none;
+            width: max-content; max-width: calc(100% - 24px);
+            padding: 5px 14px; border-radius: 999px; background: linear-gradient(135deg, rgba(120, 10, 40, 0.92), rgba(60, 8, 80, 0.93));
+            border: 1.5px solid #ff5a8a; color: #fff0f6; font-weight: 900; font-size: 14px; letter-spacing: 0.02em; line-height: 1.25;
+            white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center;
+            opacity: 0; text-shadow: 0 0 10px rgba(255, 60, 120, 0.85), 0 1px 3px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 0 20px rgba(255, 40, 100, 0.55), 0 0 36px rgba(150, 40, 255, 0.35), inset 0 1px 0 rgba(255, 200, 230, 0.35);
+            transition: opacity .18s ease, transform .24s cubic-bezier(.2, .9, .3, 1.3);
         }
-        #enrage-callout.show { opacity: 1; transform: translate(-50%, -50%) scale(1.06); animation: enragePulse 0.5s ease-in-out infinite; }
+        #enrage-callout.show { opacity: 1; transform: translate(-50%, 0) scale(1); animation: enragePulse 0.5s ease-in-out infinite; }
         @keyframes enragePulse { 0%, 100% { box-shadow: 0 0 30px rgba(255, 40, 100, 0.65), 0 0 56px rgba(150, 40, 255, 0.4); } 50% { box-shadow: 0 0 48px rgba(255, 40, 100, 0.95), 0 0 86px rgba(170, 50, 255, 0.65); } }
         #boss-hud-row.enraged #boss-name { color: #ff6b9a !important; text-shadow: 0 0 10px rgba(255, 60, 120, 0.85); animation: enragePulseText 0.7s ease-in-out infinite; }
         #boss-hud-row.enraged #boss-hp-fill { background: linear-gradient(90deg, #ff2a6d, #c026ff, #ff2a6d) !important; background-size: 200% 100% !important; animation: enrageFill 0.9s linear infinite; }
@@ -1979,7 +2045,7 @@
         .wh-diff-crest.diff-nightmare { color: #f6ecff; background: linear-gradient(180deg, #8a4be0, #3c1678 58%, #1c0a3c); border: 1.5px solid #d4b4ff; box-shadow: 0 0 16px rgba(160, 90, 255, 0.85), inset 0 1px 0 rgba(240, 220, 255, 0.4); }
         .wh-diff-crest.diff-hell { color: #2a0000; background: linear-gradient(180deg, #ffe28f, #ff5a3a 55%, #8a0d0d); border: 1.5px solid #ffe0b0; box-shadow: 0 0 18px rgba(255, 70, 50, 0.9), inset 0 1px 0 rgba(255, 240, 220, 0.55); }
         @keyframes crestGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
-        .world-ng-btn { flex: 0 0 auto; align-self: center; margin: 0 8px 5px; padding: 7px 14px; border-radius: 999px; border: 1.5px solid #fff0c0; background: linear-gradient(180deg, #ffe9a8 0%, #ff9d2e 48%, #c24a00 100%); color: #2a1200; font-family: inherit; font-size: 12px; font-weight: 900; box-shadow: 0 0 16px rgba(255, 160, 50, 0.7), inset 0 1px 0 rgba(255, 250, 230, 0.65); cursor: pointer; animation: ngGlow 1.8s ease-in-out infinite; }
+        .world-ng-btn { flex: 0 0 auto; align-self: center; margin: 0 8px 5px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 7px 14px; border-radius: 18px; border: 1.5px solid #fff0c0; background: linear-gradient(180deg, #ffe9a8 0%, #ff9d2e 48%, #c24a00 100%); color: #2a1200; font-family: inherit; font-size: 12px; font-weight: 900; line-height: 1.3; text-align: center; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; box-shadow: 0 0 16px rgba(255, 160, 50, 0.7), inset 0 1px 0 rgba(255, 250, 230, 0.65); cursor: pointer; animation: ngGlow 1.8s ease-in-out infinite; }
         .world-ng-btn:active { transform: scale(0.97); }
 
         /* ============================================================
@@ -2002,7 +2068,7 @@
         .prt-boss { border-color: #ff5a8a; box-shadow: 0 0 14px rgba(255, 50, 100, 0.7), 0 2px 8px rgba(0, 0, 0, 0.6); }
         .db-portrait { overflow: hidden; padding: 0; }
         .db-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        #enrage-callout img.enrage-prt { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #ff8fb0; box-shadow: 0 0 14px rgba(255, 60, 110, 0.95); vertical-align: middle; margin-right: 9px; }
+        #enrage-callout img.enrage-prt { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1.5px solid #ff8fb0; box-shadow: 0 0 10px rgba(255, 60, 110, 0.95); vertical-align: middle; margin-right: 6px; }
         .td-boss-prt { width: 42px; height: 42px; border-radius: 12px; object-fit: cover; border: 1.5px solid #ff5a8a; box-shadow: 0 0 10px rgba(255, 50, 110, 0.55); flex: 0 0 auto; }
         .cv-row .cv-prt { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1.5px solid #ffd75e; box-shadow: 0 0 10px rgba(255, 200, 80, 0.45); flex: 0 0 auto; }
         .hq-hero-prt { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 1.5px solid rgba(255, 215, 120, 0.78); box-shadow: 0 0 10px rgba(255, 180, 70, 0.35); }
@@ -2342,7 +2408,7 @@
         // Expanded battlefield: wide x, long march along z (ally start +z -> enemy camp -z)
         const ARENA = { xMin: -46, xMax: 46, zMin: -78, zMax: 38 };
         const ALLY_START = { x: 0, z: 21 };
-        const SKILL_MAX_CD = 6.0;     // 돌진검기
+        const SKILL_MAX_CD = 6.0;     // 리더 스킬 (무기/직업별: 돌진검기 · 관통 연사 · 화염 폭발)
         const HEAL_MAX_CD = 10.0;     // 치유함성
         const AURA_DURATION = 4.0;    // 치유함성 공속/공격력 증가 지속
         const HEAL_BASE_RADIUS = 11.0;
@@ -2526,6 +2592,7 @@
         let boss = null;
         let corpses = [];
         let projectiles = [];
+        let pierceShots = [];    // 🏹 관통 연사 — 경로 위의 적을 뚫는 화살
         // Combat telemetry (live verification): every ranged shot/hit/damage is counted by team & type
         const combatStats = { arrowFiredAlly: 0, arrowFiredEnemy: 0, boltFiredAlly: 0, boltFiredEnemy: 0, arrowHitAlly: 0, arrowDmgAlly: 0, boltHitAlly: 0, boltDmgAlly: 0, arrowHitEnemy: 0, arrowDmgEnemy: 0, boltHitEnemy: 0, boltDmgEnemy: 0 };
         function resetCombatStats() { Object.keys(combatStats).forEach(function (k) { combatStats[k] = 0; }); }
@@ -5134,6 +5201,8 @@
             leader = null; allies = []; enemies = []; boss = null; corpses = [];
             projectiles.forEach(function (p) { scene.remove(p.mesh); disposeObject(p.mesh); });
             projectiles = [];
+            pierceShots.forEach(function (s) { scene.remove(s.mesh); disposeObject(s.mesh); });
+            pierceShots = [];
             vfxList.forEach(function (v) { scene.remove(v.mesh); disposeObject(v.mesh); });
             vfxList = [];
             formationSlots = [];
@@ -6033,6 +6102,7 @@
                     projectiles.splice(i, 1);
                 }
             }
+            updatePierceShots(dt);
         }
 
         function updateEffects(dt) {
@@ -6077,14 +6147,223 @@
         }
 
         // ============================================================
-        //  Leader skills: 돌진검기 (dash slash) & 치유함성 (heal shout)
+        //  Leader skills — 리더의 무기/직업(전투 스타일)에 따라 달라진다
+        //   · 근접(검·방패·도끼·맨손) → ⚔ 돌진검기 (기존 돌진 베기)
+        //   · 궁수(활)               → 🏹 관통 연사 (부채꼴 5연발 관통 화살 · 대시 없음 · 근접 시 백스텝)
+        //   · 마법사(지팡이)          → ☄ 화염 폭발 (밀집 적에게 떨어지는 광역 폭발 · 대시 없음)
+        //   · 공통                   → ✚ 치유함성 (heal shout)
         // ============================================================
         const DASH_RANGE = 9.2;      // forward sweep reach
         const DASH_DIST = 9.0;       // dash distance
+        const LEADER_SKILLS = {
+            melee:  { icon: '⚔', name: '돌진검기' },
+            archer: { icon: '🏹', name: '관통 연사' },
+            mage:   { icon: '☄', name: '화염 폭발' }
+        };
+        function leaderSkillKind(u) {
+            u = u || leader;
+            if (!u) return 'melee';
+            const style = u.combatStyle || '';
+            if (u.isCaster || style === 'bolt' || style === 'magic') return 'mage';
+            if (style === 'arrow' || u.ranged) return 'archer';
+            return 'melee';
+        }
+        function updateLeaderSkillUI() {
+            if (!btnSkill) return;
+            const kind = leaderSkillKind();
+            const info = LEADER_SKILLS[kind] || LEADER_SKILLS.melee;
+            const ico = btnSkill.querySelector('.sk-ico');
+            const nameEl = btnSkill.querySelector('.sk-name');
+            if (ico) ico.textContent = info.icon;
+            if (nameEl) {
+                // <small id="skill-cd"> 는 유지하고 이름 텍스트 노드만 교체
+                let txt = null;
+                for (let i = 0; i < nameEl.childNodes.length; i++) {
+                    if (nameEl.childNodes[i].nodeType === 3) { txt = nameEl.childNodes[i]; break; }
+                }
+                if (txt) txt.nodeValue = info.name;
+                else if (nameEl.firstChild) nameEl.insertBefore(document.createTextNode(info.name), nameEl.firstChild);
+                else nameEl.textContent = info.name;
+            }
+            btnSkill.setAttribute('data-skill-kind', kind);
+            btnSkill.setAttribute('data-skill-name', info.name);
+        }
+
+        function nearestEnemyTo(pos, maxRange) {
+            const pool = collectEnemies();
+            let best = null, bd = maxRange || Infinity;
+            for (let i = 0; i < pool.length; i++) {
+                const e = pool[i];
+                if (!e || e.dead) continue;
+                const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
+                if (d < bd) { bd = d; best = e; }
+            }
+            return { enemy: best, dist: best ? bd : Infinity };
+        }
+
+        // 🏹 관통 화살 한 발 — 경로 위의 적을 여러 명 뚫고 지나간다
+        function spawnPierceArrow(origin, dir, dmg, maxDist, colorHex) {
+            const col = colorHex || 0xffe066;
+            const mesh = makeArrowMesh(col);
+            mesh.scale.setScalar(1.55);
+            const sy = 1.45 * leader.scale + 0.25;
+            mesh.position.set(origin.x, sy, origin.z);
+            mesh.lookAt(origin.x + dir.x, sy, origin.z + dir.z);
+            scene.add(mesh);
+            pierceShots.push({
+                mesh: mesh, x: origin.x, z: origin.z, y: sy,
+                dirX: dir.x, dirZ: dir.z, speed: 46, maxDist: maxDist, traveled: 0,
+                dmg: dmg, hit: []
+            });
+        }
+
+        function triggerArcherVolley(aimDir, baseDmg) {
+            const near = nearestEnemyTo(leader.pos, 48);
+            let aimX = aimDir.x, aimZ = aimDir.z;
+            if (near.enemy) {
+                const dx = near.enemy.pos.x - leader.pos.x, dz = near.enemy.pos.z - leader.pos.z;
+                const dl = Math.hypot(dx, dz) || 1;
+                aimX = dx / dl; aimZ = dz / dl;
+            }
+            // 원거리다운 느낌: 적이 4.5m 안으로 붙으면 뒤로 작게 백스텝 (앞으로 돌진 X · 조준 방향 유지)
+            if (near.enemy && near.dist <= 4.5) {
+                const step = near.dist <= 2.4 ? 3.0 : 2.2;
+                leader.skillDash = { t: 0, dur: 0.16, dist: step, dir: new THREE.Vector3(-aimX, 0, -aimZ), keepFacing: true };
+            }
+            leader.facing = Math.atan2(aimX, aimZ);
+            const rAct = leader.actions.ranged || (leader.actions.attacks && leader.actions.attacks[0]) || null;
+            const rDur = playOneShot(leader, rAct, false, 1.3);
+            leader.animLock = Math.max(0.28, Math.min(rDur * 0.8, 0.55));
+            AUDIO.play('bow', { vol: 0.9 });
+            AUDIO.play('dash', { vol: 0.3, pitch: 1.35 });
+            spawnShockwave(tmpV3.set(leader.pos.x, 0, leader.pos.z), 0xffe08a, 2.4, 0.26);
+            camKick = Math.max(camKick, 0.28);
+
+            // 부채꼴 5연발 황금 관통 화살
+            const N = 5;
+            const spread = 0.34;           // ±19.5°
+            const reach = Math.max(11, Math.min(17, leader.attackRange * 0.95));
+            const dmg = baseDmg * 0.62;
+            for (let i = 0; i < N; i++) {
+                const off = (i - (N - 1) / 2) * (spread * 2 / (N - 1));
+                const ca = Math.cos(off), sa = Math.sin(off);
+                const rx = aimX * ca - aimZ * sa;
+                const rz = aimX * sa + aimZ * ca;
+                const ox = leader.pos.x + aimX * 0.5 + rx * (i - 2) * 0.2;
+                const oz = leader.pos.z + aimZ * 0.5 + rz * (i - 2) * 0.2;
+                spawnPierceArrow({ x: ox, z: oz }, { x: rx, z: rz }, dmg, reach, 0xffe066);
+            }
+            combatStats.arrowFiredAlly += N;
+            spawnHitBurst(tmpV3.set(leader.pos.x + aimX * 0.9, 1.2, leader.pos.z + aimZ * 0.9), 0xffe066);
+        }
+
+        // ☄ 하늘에서 떨어지는 화염 운석 + 임팩트 화염 기둥/링/파편
+        function spawnMeteorBurst(x, z, aoe, colorHex) {
+            tempPos.set(x, 0, z);
+            spawnShockwave(tempPos, colorHex, aoe + 0.5, 0.52);
+            spawnShockwave(tempPos, 0xffe08a, aoe * 0.62, 0.34);
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            const pillarMat = new THREE.MeshBasicMaterial({ color: 0xffb14a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const pillar = new THREE.Mesh(getGeo('meteorPillar', function () { return new THREE.CylinderGeometry(0.35, 1.35, 9, 14, 1, true); }), pillarMat);
+            pillar.position.y = 4.5;
+            group.add(pillar);
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+            const core = new THREE.Mesh(getGeo('meteorCore', function () { return new THREE.SphereGeometry(0.55, 10, 10); }), coreMat);
+            const haloMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+            const halo = new THREE.Mesh(getGeo('meteorHalo', function () { return new THREE.SphereGeometry(1.15, 12, 12); }), haloMat);
+            core.position.set(0, 9, 0); halo.position.set(0, 9, 0);
+            group.add(halo); group.add(core);
+            const sparks = [];
+            const sGeo = getGeo('meteorSpark', function () { return new THREE.SphereGeometry(0.12, 6, 6); });
+            for (let i = 0; i < 14; i++) {
+                const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+                const rr = aoe * (0.25 + Math.random() * 0.6);
+                const sm = new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb14a : 0xfff0b8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+                const sp = new THREE.Mesh(sGeo, sm);
+                sp.position.set(Math.cos(a) * rr * 0.3, 0.3, Math.sin(a) * rr * 0.3);
+                sp.userData = { dx: Math.cos(a) * rr, dz: Math.sin(a) * rr, y0: 0.3 + Math.random() * 0.4 };
+                group.add(sp); sparks.push(sp);
+            }
+            addVfx(group, 0.72, function (m, k) {
+                const fall = Math.min(1, k / 0.22);
+                const ey = 9 - (9 - 0.55) * fall;
+                core.position.set((1 - fall) * 5.5, ey, (1 - fall) * -2.5);
+                halo.position.copy(core.position);
+                halo.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.9);
+                const ws = 0.6 + 0.7 * Math.min(1, k / 0.3);
+                pillar.scale.set(ws, 1, ws);
+                pillarMat.opacity = 0.85 * Math.pow(1 - k, 1.4);
+                coreMat.opacity = 1 - k;
+                haloMat.opacity = 0.75 * (1 - k);
+                const e = 1 - Math.pow(1 - k, 2);
+                for (let i = 0; i < sparks.length; i++) {
+                    const sp = sparks[i];
+                    sp.position.set(sp.userData.dx * e, sp.userData.y0 + 2.4 * e, sp.userData.dz * e);
+                    sp.material.opacity = 0.95 * (1 - k);
+                }
+            });
+            spawnHitBurst(tmpV3.set(x, 1.2, z), 0xffb14a);
+        }
+
+        function triggerMageBurst(aimDir, baseDmg) {
+            const range = Math.max(10.5, Math.min(16.5, leader.attackRange * 0.95));
+            const pool = collectEnemies();
+            const aoe = Math.max(3.4, Math.min(4.6, 3.2 + (leader.aoe || 2.7) * 0.35));
+            // 가장 밀집한 적 무리(동점이면 가까운 쪽) 선택
+            let best = null, bestScore = -Infinity;
+            for (let i = 0; i < pool.length; i++) {
+                const t = pool[i];
+                if (!t || t.dead) continue;
+                const d = Math.hypot(t.pos.x - leader.pos.x, t.pos.z - leader.pos.z);
+                if (d > range + (t.radius || 0)) continue;
+                let cluster = 0;
+                for (let k = 0; k < pool.length; k++) {
+                    const o = pool[k];
+                    if (!o || o.dead) continue;
+                    if (Math.hypot(o.pos.x - t.pos.x, o.pos.z - t.pos.z) <= aoe + (o.radius || 0)) cluster++;
+                }
+                const score = cluster * 2.2 - d * 0.12 + (t.isBoss ? 2.5 : 0);
+                if (score > bestScore) { bestScore = score; best = t; }
+            }
+            let tx, tz;
+            if (best) { tx = best.pos.x; tz = best.pos.z; }
+            else {
+                const fall = Math.min(8, range * 0.65);
+                tx = leader.pos.x + aimDir.x * fall; tz = leader.pos.z + aimDir.z * fall;
+            }
+            const adx = tx - leader.pos.x, adz = tz - leader.pos.z;
+            if (Math.hypot(adx, adz) > 0.05) leader.facing = Math.atan2(adx, adz);
+            const rAct = leader.actions.ranged || (leader.actions.attacks && leader.actions.attacks[0]) || null;
+            const rDur = playOneShot(leader, rAct, false, 1.35);
+            leader.animLock = Math.max(0.32, Math.min(rDur * 0.85, 0.65));
+            AUDIO.play('firecast', { vol: 0.9 });
+            addShake(0.42, 0.5);
+            camKick = Math.max(camKick, 0.55);
+            spawnMeteorBurst(tx, tz, aoe, 0xffa53a);
+            combatStats.boltFiredAlly++;
+            // 광역 피해 — 중심 100% · 외곽 70%
+            let hitCount = 0;
+            for (let i = 0; i < pool.length; i++) {
+                const t = pool[i];
+                if (!t || t.dead) continue;
+                const d = Math.hypot(t.pos.x - tx, t.pos.z - tz);
+                if (d > aoe + (t.radius || 0)) continue;
+                const mult = d <= aoe * 0.55 ? 1.25 : 0.85;
+                const dealt = damageUnit(t, baseDmg * 1.15 * mult, '#ffb057');
+                combatStats.boltHitAlly++;
+                combatStats.boltDmgAlly += dealt;
+                spawnHitBurst(t.pos, 0xff8a3a);
+                hitCount++;
+            }
+            AUDIO.play('fireboom', { vol: 0.85 });
+            console.log('[legion-3d] skill 화염 폭발 used; cd=' + skillCooldown.toFixed(2) + ' hit=' + hitCount + ' aoe=' + aoe.toFixed(1));
+        }
 
         function triggerLeaderSkill(forcedDir) {
             if (!gameStarted || gameOver || phase !== 'battle' || !leader || leader.dead || skillCooldown > 0) return;
             skillCooldown = SKILL_MAX_CD * cdrMul();
+            const kind = leaderSkillKind();
 
             // Direction: forced (AUTO AI) > current drag direction > facing
             let dir = tmpV1.set(0, 0, 0);
@@ -6098,34 +6377,34 @@
                 dir.set(Math.sin(leader.facing), 0, Math.cos(leader.facing));
             }
             const dashDir = new THREE.Vector3(dir.x, 0, dir.z);
-            const rangedLeader = !!leader.ranged;
-
-            if (!rangedLeader) {
-                // Arc VFX + shock (melee dash)
-                spawnSkillArc(leader.pos, dashDir);
-                AUDIO.play('dash');
-                addShake(0.34, 0.55);
-                camKick = 0.7;
-                // Dash
-                leader.skillDash = { t: 0, dur: 0.26, dist: DASH_DIST, dir: dashDir };
-                const act = leader.actions.attacks && leader.actions.attacks.length ? leader.actions.attacks[0] : null;
-                const dur = playOneShot(leader, act, false, 1.35);
-                leader.animLock = Math.max(0.3, Math.min(dur * 0.8, 0.55));
-            } else {
-                // 🏹 원거리 리더: 대시 대신 전방 부채꼴 일제 사격 (화살/마법탄 발사)
-                AUDIO.play('dash');
-                addShake(0.18, 0.3);
-                spawnShockwave(tmpV3.set(leader.pos.x, 0, leader.pos.z), 0xffe08a, 3.0, 0.32);
-                const rAct = leader.actions.ranged || (leader.actions.attacks && leader.actions.attacks[0]) || null;
-                const rDur = playOneShot(leader, rAct, false, 1.3);
-                leader.animLock = Math.max(0.3, Math.min(rDur * 0.8, 0.6));
-            }
             leader.auraTime = Math.max(leader.auraTime, 0);
-
-            // Generous forward sweep: 9.2m reach (melee) · 최대 3명 일제 사격 (ranged), ~190° front arc + full close circle
-            const targets = collectEnemies();
-            const R = rangedLeader ? Math.min(DASH_RANGE, Math.max(6.5, leader.attackRange * 0.55)) : DASH_RANGE;
             const baseDmg = 95 * (1 + (saveData.run.bonus.dmgMul || 0)) * (leader.auraTime > 0 ? 1.2 : 1);
+
+            // 🏹 궁수 리더 — 관통 연사 (대시 없음)
+            if (kind === 'archer') {
+                triggerArcherVolley(dashDir, baseDmg);
+                console.log('[legion-3d] skill 관통 연사 used; cd=' + skillCooldown.toFixed(2) + ' arrows=5 reach=' + Math.max(11, Math.min(17, leader.attackRange * 0.95)).toFixed(1));
+                return;
+            }
+            // ☄ 마법사 리더 — 화염 폭발 (대시 없음)
+            if (kind === 'mage') {
+                triggerMageBurst(dashDir, baseDmg);
+                return;
+            }
+
+            // ⚔ 근접 리더 — 기존 돌진검기 그대로
+            spawnSkillArc(leader.pos, dashDir);
+            AUDIO.play('dash');
+            addShake(0.34, 0.55);
+            camKick = 0.7;
+            leader.skillDash = { t: 0, dur: 0.26, dist: DASH_DIST, dir: dashDir };
+            const act = leader.actions.attacks && leader.actions.attacks.length ? leader.actions.attacks[0] : null;
+            const dur = playOneShot(leader, act, false, 1.35);
+            leader.animLock = Math.max(0.3, Math.min(dur * 0.8, 0.55));
+
+            // Generous forward sweep: 9.2m reach, ~190° front arc + full close circle
+            const targets = collectEnemies();
+            const R = DASH_RANGE;
             let hitCount = 0;
             for (let i = 0; i < targets.length; i++) {
                 const t = targets[i];
@@ -6135,12 +6414,6 @@
                 if (d > R + (t.radius || 0)) continue;
                 const dot = d > 0.01 ? (dx * dashDir.x + dz * dashDir.z) / d : 1;
                 if (dot < -0.25 && d > 4.5) continue;
-                if (rangedLeader) {
-                    if (hitCount >= 3) break;
-                    spawnProjectile(leader, t, baseDmg * 0.8);
-                    hitCount++;
-                    continue;
-                }
                 damageUnit(t, baseDmg, '#ffd700');
                 hitCount++;
                 if (!t.dead) {
@@ -6154,6 +6427,44 @@
                 spawnHitBurst(t.pos, 0xffd75e);
             }
             console.log('[legion-3d] skill 돌진검기 used; cd=' + skillCooldown.toFixed(2) + ' hit=' + hitCount);
+        }
+
+        // 관통 화살 비행 + 경로상 다중 적 타격
+        function updatePierceShots(dt) {
+            if (!pierceShots.length) return;
+            const pool = collectEnemies();
+            for (let i = pierceShots.length - 1; i >= 0; i--) {
+                const s = pierceShots[i];
+                const prevX = s.x, prevZ = s.z;
+                const step = s.speed * dt;
+                s.x += s.dirX * step;
+                s.z += s.dirZ * step;
+                s.traveled += step;
+                s.mesh.position.set(s.x, s.y, s.z);
+                s.mesh.lookAt(s.x + s.dirX, s.y, s.z + s.dirZ);
+                const vx = s.x - prevX, vz = s.z - prevZ;
+                const len2 = vx * vx + vz * vz || 1;
+                for (let k = 0; k < pool.length; k++) {
+                    const t = pool[k];
+                    if (!t || t.dead || s.hit.indexOf(t) !== -1) continue;
+                    const r = (t.radius || 0.8) + 1.1;
+                    const wx = t.pos.x - prevX, wz = t.pos.z - prevZ;
+                    const tt = Math.max(0, Math.min(1, (vx * wx + vz * wz) / len2));
+                    const dd = Math.hypot(t.pos.x - (prevX + vx * tt), t.pos.z - (prevZ + vz * tt));
+                    if (dd <= r) {
+                        s.hit.push(t);
+                        const dealt = damageUnit(t, s.dmg, '#ffe066');
+                        combatStats.arrowHitAlly++;
+                        combatStats.arrowDmgAlly += dealt;
+                        spawnHitBurst(t.pos, 0xffe066);
+                    }
+                }
+                if (s.traveled >= s.maxDist) {
+                    scene.remove(s.mesh);
+                    disposeObject(s.mesh);
+                    pierceShots.splice(i, 1);
+                }
+            }
         }
 
         function triggerHealShout() {
@@ -6283,10 +6594,13 @@
                 }
                 if (hpRatio < 0.55 || injured >= 2 || (injured >= 1 && hpRatio < 0.8 && nearAllies <= 4)) triggerHealShout();
             }
-            // 돌진검기: dense enemy cluster inside the sweep range (or an adjacent elite)
+            // 리더 스킬 AUTO 사용 — 무기/직업별
+            //  · 근접: 사거리 안에 몰린 적 무리(또는 붙은 정예)에 돌진검기 (보스 강타 중에는 돌진 금지)
+            //  · 궁수·마법사: 사거리 안에 적이 들어오면 제자리에서 원거리 스킬 발동 (근접으로 돌진하지 않음)
             if (skillCooldown <= 0 && enemyList.length) {
-                if (boss && !boss.dead && boss.isSmashing) return; // don't dash into the smash
-                const R = (leader.ranged ? 5.8 : DASH_RANGE) * 0.92;
+                const kind = leaderSkillKind();
+                if (kind === 'melee' && boss && !boss.dead && boss.isSmashing) return; // don't dash into the smash
+                const R = kind === 'melee' ? DASH_RANGE * 0.92 : leader.attackRange * 0.9;
                 let best = null, bestScore = 0, bx = 0, bz = 0;
                 for (let i = 0; i < enemyList.length; i++) {
                     const t = enemyList[i];
@@ -6303,9 +6617,10 @@
                     const score = cluster + (t.isBoss ? 1.5 : 0);
                     if (score > bestScore) { bestScore = score; best = t; bx = dx; bz = dz; }
                 }
-                if (best && (bestScore >= 2.5 || best.pos.distanceTo(leader.pos) <= leader.attackRange + 1.2)) {
-                    triggerLeaderSkill({ x: bx, z: bz });
-                }
+                const inRange = best && (kind === 'melee'
+                    ? (bestScore >= 2.5 || best.pos.distanceTo(leader.pos) <= leader.attackRange + 1.2)
+                    : best.pos.distanceTo(leader.pos) <= leader.attackRange);
+                if (inRange) triggerLeaderSkill({ x: bx, z: bz });
             }
         }
 
@@ -6322,7 +6637,7 @@
                 unit.pos.x += d.dir.x * step;
                 unit.pos.z += d.dir.z * step;
                 clampPos(unit.pos);
-                unit.facing = Math.atan2(d.dir.x, d.dir.z);
+                if (!d.keepFacing) unit.facing = Math.atan2(d.dir.x, d.dir.z);
                 moving = true;
                 if (d.t >= d.dur) unit.skillDash = null;
             } else if (hasInput) {
@@ -6781,9 +7096,10 @@
                 const title = (stageCfg && stageCfg.bossTitle) || '';
                 const isDemon = !title || title.indexOf('마왕') !== -1;
                 callout.innerHTML = '<img class="enrage-prt" src="' + DEMON_LORD_PORTRAIT + '" alt="">⚡ ' + (isDemon ? '마왕 폭주!' : (title + ' 폭주!'));
+                syncBattleBannerAnchors();
                 callout.classList.add('show');
                 if (enrageCalloutTimer) clearTimeout(enrageCalloutTimer);
-                enrageCalloutTimer = setTimeout(function () { callout.classList.remove('show'); enrageCalloutTimer = 0; }, 2400);
+                enrageCalloutTimer = setTimeout(function () { callout.classList.remove('show'); enrageCalloutTimer = 0; }, 2200);
             }
             if (bossHudRow) bossHudRow.classList.add('enraged');
             console.log('[legion-3d] boss enrage! title=' + ((stageCfg && stageCfg.bossTitle) || '') + ' hp=' + Math.round(boss.hp) + '/' + boss.maxHp);
@@ -6907,7 +7223,7 @@
             waveToastTimer = window.setTimeout(function () {
                 waveToastEl.classList.remove('show');
                 waveToastTimer = 0;
-            }, 2300);
+            }, 2200);
         }
 
         function updateRecordLine(el, withRun, runLabel) {
@@ -7244,7 +7560,7 @@
             if (aliveAllies !== lastAllyCount) { allyCountEl.innerText = String(aliveAllies); lastAllyCount = aliveAllies; }
             hudTick++;
             if (hudTick % 12 === 0) renderHudHeroes();
-            if (hudTick % 14 === 0) { syncBattleHp(); updateBattleSquadPills(); }
+            if (hudTick % 14 === 0) { syncBattleHp(); updateBattleSquadPills(); syncBattleBannerAnchors(); }
             const totalEnemiesLeft = enemies.length + (boss ? 1 : 0);
             if (totalEnemiesLeft !== lastEnemyCount) { enemyCountEl.innerText = String(totalEnemiesLeft); lastEnemyCount = totalEnemiesLeft; }
 
@@ -7285,7 +7601,7 @@
         function unitToast(text) {
             const now = performance.now();
             if (now < toastLockUntil) return;
-            toastLockUntil = now + 950;
+            toastLockUntil = now + 800;
             showWaveToast(text, true);
         }
 
@@ -7492,6 +7808,7 @@
             snapCameraToLeader();
             updateBattleSquadPills();
             updateFormationButton();
+            updateLeaderSkillUI();
             renderHudHeroes(true);
             const sq = ROSTER.getSquad(saveData, squadId);
             unitToast('🔄 ' + squadId + '부대' + (sq ? ' · ' + sq.name : '') + ' 지휘 전환!');
@@ -7919,7 +8236,8 @@
         }
 
         // ============================================================
-        //  v4: Dialogue cutscene banner (1–2 lines, tap / 3.5s auto)
+        //  v4: Dialogue cutscene banner (slim non-blocking pill · 2.4s auto)
+        //  v8: 상단 HUD 바로 아래에 고정 · pointer-events:none — 전장 중앙을 가리지 않는다
         // ============================================================
         const dialogueEl = document.getElementById('dialogue-banner');
         const dbPortrait = document.getElementById('db-portrait');
@@ -7929,6 +8247,25 @@
         let dialogueActive = false;
         let dialogueTimer = 0;
         let dialogueNow = null;
+
+        function syncBattleBannerAnchors() {
+            const ht = document.querySelector('.hud-top');
+            if (!ht) return;
+            const top = Math.round(ht.getBoundingClientRect().bottom + 5);
+            if (top <= 0) return;
+            const v = top + 'px';
+            const db = document.getElementById('dialogue-banner');
+            const ec = document.getElementById('enrage-callout');
+            if (db && db.style.top !== v) db.style.top = v;
+            if (ec && ec.style.top !== v) ec.style.top = v;
+        }
+        // 상단 HUD 높이가 바뀌면(보스 HP 줄 표시 등) 즉시 다시 아래에 고정
+        if (window.ResizeObserver) {
+            const hqHudTopEl = document.querySelector('.hud-top');
+            if (hqHudTopEl) {
+                new ResizeObserver(function () { syncBattleBannerAnchors(); }).observe(hqHudTopEl);
+            }
+        }
 
         function nextDialogue() {
             if (!dialogueQueue.length) {
@@ -7944,6 +8281,7 @@
                 dialogueEl.classList.toggle('boss', line.side === 'boss');
                 dialogueEl.classList.toggle('leader', line.side === 'leader');
                 dialogueEl.classList.add('show');
+                syncBattleBannerAnchors();
             }
             if (dbPortrait) {
                 // 🖼 심연의 마왕성 보스 대사 — 공식 마왕 초상
@@ -7953,7 +8291,7 @@
             if (dbSpeaker) dbSpeaker.textContent = line.speaker || '';
             if (dbText) dbText.textContent = line.text || '';
             if (dialogueTimer) clearTimeout(dialogueTimer);
-            dialogueTimer = setTimeout(finishDialogue, line.duration || 3500);
+            dialogueTimer = setTimeout(finishDialogue, line.duration || 2400);
         }
         function finishDialogue() {
             if (dialogueTimer) { clearTimeout(dialogueTimer); dialogueTimer = 0; }
@@ -8357,10 +8695,16 @@
         function worldToast(msg) {
             const el = document.getElementById('world-toast');
             if (!el) return;
+            const slot = document.getElementById('world-guide-slot');
             el.textContent = msg;
+            if (slot) slot.classList.add('toast-on');
             el.classList.add('show');
             if (worldToastTimer) clearTimeout(worldToastTimer);
-            worldToastTimer = setTimeout(function () { el.classList.remove('show'); worldToastTimer = 0; }, 2600);
+            worldToastTimer = setTimeout(function () {
+                el.classList.remove('show');
+                if (slot) slot.classList.remove('toast-on');
+                worldToastTimer = 0;
+            }, 2600);
         }
 
         // 🛡 편성 버튼 배지 — 대기 영웅이 있으면 빨간 숫자 배지(놓치지 않게), 일반 대기 병력만 있으면 은은한 배지
@@ -8974,18 +9318,32 @@
             return { cands: cands, affordable: affordable, stockSum: stockSum, stockCap: stockCap, craftable: craftable, ownedGear: ownedGear, fallen: fallen, injured: injured, populationFull: populationFull };
         }
 
+        // ============================================================
+        //  🏰 본진 광장 — 인터랙티브 성 안뜰 (🖼 castle-hub.png 배경 + 4개 건물 핀 직접 탭)
+        // ============================================================
+        function hqCourtyardHtml(st) {
+            const tavernBadge = st.cands.length ? ('후보 ' + st.cands.length + '명 · ' + (st.affordable > 0 ? '모집 가능' : '골드 부족')) : '후보 없음';
+            const tavernCls = st.affordable > 0 ? ' hot' : '';
+            const barracksBadge = st.populationFull ? ('인구 한도 ' + saveData.soldiers.length + '/' + FQ4.maxSoldiers) : ('예비병 ' + st.stockSum + '/' + st.stockCap);
+            const forgeBadge = (st.craftable > 0 ? ('제작 가능 ' + st.craftable + '종') : '제작 불가') + ' · 장비 ' + st.ownedGear + '개';
+            const shrineBadge = (st.fallen.length ? ('부활 ' + st.fallen.length + '명') : '모두 건강 ✓') + (st.injured ? ' · 부상 ' + st.injured : '');
+            let h = '<div class="hq-courtyard" id="hq-courtyard"><div class="hq-art-stage">';
+            h += '<img class="hq-art-img" src="assets/art/castle-hub.png" alt="" draggable="false">';
+            h += '<button type="button" class="hq-bldg bldg-tavern" data-r="go-tab" data-tab="tavern" aria-label="주점 — 영웅 모집"><span class="bldg-glow"></span><span class="bldg-pin"><span class="bldg-pin-ico">🍺</span>주점<span class="bldg-pin-arrow">›</span></span><span class="hq-bldg-badge' + tavernCls + '">' + tavernBadge + '</span></button>';
+            h += '<button type="button" class="hq-bldg bldg-barracks" data-r="go-tab" data-tab="conscript" aria-label="병영 — 징병"><span class="bldg-glow"></span><span class="bldg-pin"><span class="bldg-pin-ico">📯</span>병영<span class="bldg-pin-arrow">›</span></span><span class="hq-bldg-badge' + (st.populationFull ? ' danger' : '') + '">' + barracksBadge + '</span></button>';
+            h += '<button type="button" class="hq-bldg bldg-forge" data-r="go-tab" data-tab="forge" aria-label="대장간 — 장비 제작"><span class="bldg-glow"></span><span class="bldg-pin"><span class="bldg-pin-ico">🔨</span>대장간<span class="bldg-pin-arrow">›</span></span><span class="hq-bldg-badge' + (st.craftable > 0 ? ' hot' : '') + '">' + forgeBadge + '</span></button>';
+            h += '<button type="button" class="hq-bldg bldg-shrine" data-r="go-tab" data-tab="heroes" aria-label="신전 — 부활 · 치유"><span class="bldg-glow"></span><span class="bldg-pin"><span class="bldg-pin-ico">⛪</span>신전<span class="bldg-pin-arrow">›</span></span><span class="hq-bldg-badge' + (st.fallen.length ? ' danger' : '') + '">' + shrineBadge + '</span></button>';
+            h += '</div></div>';
+            return h;
+        }
+
         function renderRosterHub(body) {
             const st = hqHubStats();
             const cx = codexSummary();
             const diff = currentDifficulty();
             let html = '';
-            html += '<div class="hq-hero"><span class="hq-hero-ico">🏰</span><div style="flex:1;min-width:0"><div class="hq-hero-t">여명의 성채 광장' + (diff.level > 0 ? ' <span class="wh-diff-crest diff-' + diff.css + '">' + diff.icon + ' ' + diff.name + '</span>' : '') + '</div><div class="hq-hero-s">' + saveData.captured.length + ' / ' + TERRITORIES.length + ' 거점 확보 · 시설을 골라 원정을 준비하세요</div></div></div>';
-            html += '<div class="hq-grid">';
-            html += '<button type="button" class="hq-card tavern" data-r="go-tab" data-tab="tavern"><span class="hq-card-arrow">›</span><span class="hq-card-ico">🍺</span><span class="hq-card-title">주점</span><span class="hq-card-sub">영웅 모집 · ◆ 지휘관</span><span class="hq-card-badge' + (st.affordable > 0 ? ' hot' : '') + '">' + (st.cands.length ? ('모집 후보 ' + st.cands.length + '명') : '후보 없음') + ' · ' + (st.affordable > 0 ? '골드 가능' : '골드 부족') + '</span></button>';
-            html += '<button type="button" class="hq-card conscript" data-r="go-tab" data-tab="conscript"><span class="hq-card-arrow">›</span><span class="hq-card-ico">📯</span><span class="hq-card-title">병영</span><span class="hq-card-sub">징병 · 예비병 모집</span><span class="hq-card-badge' + (st.populationFull ? ' danger' : '') + '">' + (st.populationFull ? ('인구 한도 ' + saveData.soldiers.length + '/' + FQ4.maxSoldiers) : ('예비병 ' + st.stockSum + '/' + st.stockCap)) + '</span></button>';
-            html += '<button type="button" class="hq-card forge" data-r="go-tab" data-tab="forge"><span class="hq-card-arrow">›</span><span class="hq-card-ico">🔨</span><span class="hq-card-title">대장간</span><span class="hq-card-sub">장비 제작 · 무기·방어구</span><span class="hq-card-badge' + (st.craftable > 0 ? ' hot' : '') + '">' + (st.craftable > 0 ? ('제작 가능 ' + st.craftable + '종') : '제작 불가') + ' · 보유 장비 ' + st.ownedGear + '개</span></button>';
-            html += '<button type="button" class="hq-card shrine" data-r="go-tab" data-tab="heroes"><span class="hq-card-arrow">›</span><span class="hq-card-ico">⛪</span><span class="hq-card-title">신전</span><span class="hq-card-sub">부활 · 치유</span><span class="hq-card-badge' + (st.fallen.length ? ' danger' : '') + '">' + (st.fallen.length ? ('쓰러진 영웅 ' + st.fallen.length + '명') : '모두 건강 ✓') + (st.injured ? ' · 부상 ' + st.injured + '명' : '') + '</span></button>';
-            html += '</div>';
+            html += '<div class="hq-hero"><span class="hq-hero-ico">🏰</span><div style="flex:1;min-width:0"><div class="hq-hero-t">여명의 성채 광장' + (diff.level > 0 ? ' <span class="wh-diff-crest diff-' + diff.css + '">' + diff.icon + ' ' + diff.name + '</span>' : '') + '</div><div class="hq-hero-s">' + saveData.captured.length + ' / ' + TERRITORIES.length + ' 거점 확보 · 안뜰 건물을 탭해 시설로 들어가세요</div></div></div>';
+            html += hqCourtyardHtml(st);
             html += '<button type="button" class="hq-codex-strip" data-r="go-codex"><span>📜 원정 도감</span><small>영웅 ' + cx.heroesFound + '/' + HEROES.length + ' · 지휘관 ' + cx.cmdFound + '/5 · 장비 ' + (cx.wFound + cx.aFound) + '/' + (WEAPON_LIST.length + ARMOR_LIST.length) + ' · 거점 ' + cx.tFound + '/' + cx.townsTotal + ' (' + cx.pct + '%)</small><span class="hq-cs-arrow">›</span></button>';
             html += '<div class="hq-foot-note">🛡 편성에서 🏰 대기 영웅·병력을 부대로 배치 · 시설을 나가면 자동 저장됩니다</div>';
             body.innerHTML = html;
@@ -10359,6 +10717,7 @@
             updateBattleSquadPills();
             updateAutoButton();
             updateFormationButton();
+            updateLeaderSkillUI();
             updateGoldHud();
             updateAudioUI();
             AUDIO.unlock();
@@ -10394,6 +10753,7 @@
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
             placeJoystickIdle();
+            syncBattleBannerAnchors();
             if (worldMap) worldMap.resize();
         }
 
@@ -10627,9 +10987,13 @@
                 };
             },
             get skills() {
+                const kind = leaderSkillKind();
+                const info = LEADER_SKILLS[kind] || LEADER_SKILLS.melee;
                 return {
+                    kind: kind, name: info.name, icon: info.icon,
                     dashCd: Number(skillCooldown.toFixed(2)), healCd: Number(healCooldown.toFixed(2)),
                     dashMax: Number((SKILL_MAX_CD * cdrMul()).toFixed(2)), healMax: Number((HEAL_MAX_CD * cdrMul()).toFixed(2)),
+                    pierceShots: pierceShots.length,
                     aura: leader ? Number(leader.auraTime.toFixed(2)) : 0,
                     auraDur: auraDuration(), healRadius: healRadius(), healPct: healPercent()
                 };
@@ -10710,6 +11074,16 @@
                     units: list,
                     projectiles: projectiles.map(function (p) { return { team: p.team, bolt: p.bolt, shooter: p.shooterName || p.shooterKind, dmg: Number((p.damage || 0).toFixed(1)) }; })
                 };
+            },
+            get hostiles() {
+                const list = [];
+                const push = function (u) {
+                    if (!u) return;
+                    list.push({ name: u.displayName || u.kind, kind: u.kind, x: Number(u.pos.x.toFixed(2)), z: Number(u.pos.z.toFixed(2)), hp: Math.round(u.hp), maxHp: u.maxHp, dead: !!u.dead, isBoss: !!u.isBoss, isCaptain: !!u.isCaptain, radius: u.radius, attackRange: u.attackRange });
+                };
+                for (let i = 0; i < enemies.length; i++) push(enemies[i]);
+                push(boss);
+                return list;
             },
             get formation() {
                 const out = {};
