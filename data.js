@@ -7,7 +7,7 @@
 
 // ---------- Economy / pacing constants ----------
 export const ECON = {
-    saveVersion: 3,
+    saveVersion: 4,
     maxArmy: 40,
     harvestCapHours: 24,
     counterattackIntervalMs: 10 * 60 * 1000,   // 다음 적 반격 예고까지 (실시간 10분)
@@ -30,6 +30,7 @@ export const TERRAIN_PALETTES = {
     ruin:    { id: 'ruin',    name: '폐허',      sky: ['#1c1030', '#4a2d6b', '#9c6a9f', '#e0b48a'], fog: 0x8b6f9f, hemiSky: 0xe6d0ff, hemiGround: 0x2e2238, sun: 0xd8b4ff, groundTint: 0xbba6d8, accent: '#d2a8ff' },
     volcano: { id: 'volcano', name: '화산',      sky: ['#200a0c', '#5a1414', '#b8401e', '#f0a050'], fog: 0xa3402a, hemiSky: 0xffc4a0, hemiGround: 0x2e1610, sun: 0xff9a5c, groundTint: 0xe6a084, accent: '#ff9166' },
     citadel: { id: 'citadel', name: '성채',      sky: ['#10142a', '#2a3760', '#6f6f9e', '#c7b8d8'], fog: 0x6f7396, hemiSky: 0xd0dcff, hemiGround: 0x232838, sun: 0xb8c8ff, groundTint: 0xa8b6cc, accent: '#9fb8ff' }
+    ,mountain: { id: 'mountain', name: '산악',    sky: ['#1a1a26', '#3d4053', '#8b8fa3', '#d8d2c2'], fog: 0x8a8c9a, hemiSky: 0xe4e8f4, hemiGround: 0x2a2a30, sun: 0xdcdcd0, groundTint: 0xb0aca4, accent: '#ffd08a' }
 };
 
 // ---------- Enemy factions (Act 1 sub-warbands of the Undead Legion + Act 2/3 major factions) ----------
@@ -279,3 +280,314 @@ export const HERO_QUOTES = {
     lina: '폭풍이 부른다… 뒤로 물러나 있으세요.',
     brak: '피의 축제 시작이다! 하하하!'
 };
+
+// ============================================================
+//  v4 — FQ4 Real-Time Engine data (dynamic squads · persistent
+//  named soldiers · 6 real-time towns · races · crafting)
+// ============================================================
+export const FQ4 = {
+    saveVersion: 4,
+    maxSquads: 8,
+    maxSoldiers: 60,
+    maxLevel: 10,
+    offlineCapHours: 12,
+    garrisonOutputBonus: 0.25,      // 파견 부대가 있는 거점 산출 +25%
+    convertEliteChance: 0.30,       // 정예 포로 전향 확률 30%
+    convertCaptainChance: 0.32,     // 부대장 포로 전향 확률 32% (첫 부대장은 확정)
+    heroReviveBase: 250,            // ★ 전설 영웅 신전 부활: 250 + Lv×90
+    heroRevivePerLv: 90,
+    marchSpeed: 36,                 // 월드맵 행군 속도 (map units / sec at 1×)
+    enemySpeed: 12.5,
+    reinforceRadius: 78,            // 공성 시 이 반경 안의 아군 부대가 합류
+    engageAutoRange: 8,             // 적 부대와 이 거리 안이면 즉시 전투
+    engageShowRange: 20,            // 이 거리 안이면 ⚔ 전투 진입 버튼 표시
+    townRegenPctPerSec: 0.03,       // 아군 거점 휴식: 초당 최대 HP 3% 회복
+    dispatchExpBase: 0.05,          // 파견 훈련: 초당 경험치 (tier 보정 → tier1 0.085/s ≒ 306/h)
+    dispatchExpPerTier: 0.035,
+    invasionIntervalMs: 17000,      // 적 부대 침공 주기 (1× 기준)
+    patrolRadius: 34,
+    raidLossPct: 0.12,
+    conscriptCost: { gold: 42, food: 14 },
+    conscriptMax: 6,                // 거점 예비병 최대
+    conscriptRefillMs: 75000,       // 예비병 1명 재충원 주기
+    tavernRerollCost: 25,
+    tavernCount: 3,
+    tavernBaseCost: 220,
+    healAllCost: 60
+};
+
+// ---------- World map: spiderweb of 9 towns / castles (cross-routes · flanking loops) ----------
+export const WORLD_TOWNS = [
+    {
+        id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain',
+        recMin: 0, recMax: 0, x: 180, y: 440, links: ['forest', 'bridge', 'mine'], start: true, hq: true,
+        desc: '원정대의 본진 — 🔨 대장간 · ✝ 신전 · 🍺 주점 · 📯 징병이 있는 아군 성채',
+        output: { gold: 55, food: 40, iron: 15 }
+    },
+    {
+        id: 'forest', name: '엘프의 숲', icon: '🌲', tier: 1, difficulty: '쉬움', terrain: 'forest',
+        recMin: 1, recMax: 2, x: 70, y: 356, links: ['home', 'bridge', 'ruins', 'mine'],
+        desc: '숲 도적단 점거 — 점령 시 엘프 궁수대 합류!',
+        output: { gold: 40, food: 85, iron: 10 },
+        event: 'elf', siege: 0,
+        faction: 'bandit', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.9, mage: 0.1 },
+        enemyHpMul: 1.0, enemyDmgMul: 1.0, enemyTotal: 16, reserveN: 5, bossHp: 650, bossDmg: 18, bossScale: 2.05,
+        boss: { title: '그림자 도적왕', land: '엘프의 숲', tint: 0x8fd07a, emissive: 0x1d4a16, accent: '#aef09a', modelKey: 'SkeletonRogue' }
+    },
+    {
+        id: 'bridge', name: '황혼의 다리', icon: '🌉', tier: 1, difficulty: '쉬움~보통', terrain: 'bridge',
+        recMin: 1, recMax: 3, x: 178, y: 344, links: ['home', 'forest', 'mine', 'ruins', 'fortress'],
+        desc: '강 중앙 교차로 — 붉은 해골 통행세 · 동서남북으로 갈라지는 요충지',
+        output: { gold: 70, food: 20, iron: 15 },
+        event: 'none', siege: 0,
+        faction: 'crimson', enemyMix: { minion: 0.35, warrior: 0.65, rogue: 0.5, mage: 0.5 },
+        enemyHpMul: 1.45, enemyDmgMul: 1.2, enemyTotal: 18, reserveN: 6, bossHp: 900, bossDmg: 23, bossScale: 2.1,
+        boss: { title: '핏빛 기사', land: '황혼의 다리', tint: 0xff5b5b, emissive: 0x6e0d12, accent: '#ff8074', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'mine', name: '드워프 광산', icon: '⛰️', tier: 2, difficulty: '보통', terrain: 'mountain',
+        recMin: 3, recMax: 5, x: 298, y: 338, links: ['home', 'bridge', 'forest', 'fortress', 'temple'],
+        desc: '강철 수호병의 광산 — 점령 시 드워프 도끼대 합류 + 철 보너스',
+        output: { gold: 45, food: 15, iron: 120 },
+        event: 'dwarf', siege: 0,
+        faction: 'steel', enemyMix: { minion: 0.25, warrior: 0.75, rogue: 0.45, mage: 0.55 },
+        enemyHpMul: 2.65, enemyDmgMul: 1.95, enemyTotal: 23, reserveN: 8, bossHp: 2700, bossDmg: 36, bossScale: 2.2,
+        boss: { title: '강철 해골왕', land: '드워프 광산', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'ruins', name: '잊힌 폐허', icon: '🏛️', tier: 2, difficulty: '보통', terrain: 'ruin',
+        recMin: 2, recMax: 4, x: 72, y: 232, links: ['forest', 'bridge', 'fortress', 'canyon'],
+        desc: '폐허의 망령 마도사 — 국경 요새를 우회하는 서쪽 측면 루트',
+        output: { gold: 45, food: 10, iron: 70 },
+        event: 'none', siege: 0,
+        faction: 'wraith', enemyMix: { minion: 0.4, warrior: 0.6, rogue: 0.3, mage: 0.7 },
+        enemyHpMul: 2.1, enemyDmgMul: 1.7, enemyTotal: 21, reserveN: 7, bossHp: 2000, bossDmg: 30, bossScale: 2.25,
+        boss: { title: '폐허의 망령군주', land: '잊힌 폐허', tint: 0x7fe6e0, emissive: 0x0f4540, accent: '#8ff5ee', modelKey: 'SkeletonMage' }
+    },
+    {
+        id: 'fortress', name: '국경 요새', icon: '🛡️', tier: 3, difficulty: '어려움', terrain: 'citadel',
+        recMin: 4, recMax: 6, x: 180, y: 218, links: ['bridge', 'mine', 'ruins', 'canyon', 'temple', 'abyss'],
+        desc: '왕국 관문 — 점령 시 철벽 가렌 합류! 다중 부대 집결 권장',
+        output: { gold: 60, food: 20, iron: 70 },
+        event: 'garen', siege: 2,
+        faction: 'steel', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.45, mage: 0.55 },
+        enemyHpMul: 3.7, enemyDmgMul: 2.6, enemyTotal: 27, reserveN: 10, bossHp: 4800, bossDmg: 50, bossScale: 2.5,
+        boss: { title: '강철 해골왕', land: '국경 요새', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'temple', name: '불타는 신전', icon: '🔥', tier: 3, difficulty: '어려움', terrain: 'ruin',
+        recMin: 4, recMax: 6, x: 300, y: 190, links: ['mine', 'fortress', 'canyon', 'abyss'],
+        desc: '심연의 사제단 — 동쪽 우회 루트 · 골드 산지',
+        output: { gold: 100, food: 20, iron: 40 },
+        event: 'none', siege: 0,
+        faction: 'priest', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.2, mage: 0.8 },
+        enemyHpMul: 3.9, enemyDmgMul: 2.7, enemyTotal: 26, reserveN: 9, bossHp: 5100, bossDmg: 52, bossScale: 2.55,
+        boss: { title: '잿빛 학살자', land: '불타는 신전', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866', modelKey: 'SkeletonMage' }
+    },
+    {
+        id: 'canyon', name: '핏빛 협곡', icon: '🩸', tier: 4, difficulty: '매우 어려움', terrain: 'volcano',
+        recMin: 6, recMax: 8, x: 84, y: 118, links: ['ruins', 'fortress', 'temple', 'abyss'],
+        desc: '용암 지대 — 점령 시 광전사 브락 · 폭풍 리나 합류! 다중 부대 집결 권장',
+        output: { gold: 95, food: 20, iron: 90 },
+        event: 'canyon', siege: 3,
+        faction: 'crimson', enemyMix: { minion: 0.55, warrior: 0.45, rogue: 0.5, mage: 0.5 },
+        enemyHpMul: 5.2, enemyDmgMul: 3.3, enemyTotal: 31, reserveN: 12, bossHp: 7600, bossDmg: 70, bossScale: 2.7,
+        boss: { title: '심연의 해골대왕', land: '핏빛 협곡', tint: 0xff3355, emissive: 0x5a0a1e, accent: '#ff6b84', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'abyss', name: '심연의 마왕성', icon: '👑', tier: 5, difficulty: '최종 결전', terrain: 'citadel',
+        recMin: 8, recMax: 10, x: 262, y: 56, links: ['fortress', 'temple', 'canyon'], final: true,
+        desc: '대륙 통일의 최후 결전 — 4개 부대 이상 집결 필수!',
+        output: { gold: 180, food: 40, iron: 95 },
+        event: 'none', siege: 4,
+        faction: 'abyss', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.5, mage: 0.5 },
+        enemyHpMul: 7.2, enemyDmgMul: 4.2, enemyTotal: 36, reserveN: 14, bossHp: 11000, bossDmg: 92, bossScale: 2.95,
+        boss: { title: '심연의 마왕', land: '심연의 마왕성', tint: 0xff3b8e, emissive: 0x520a4a, accent: '#ff7dc4', modelKey: 'Skeleton' }
+    }
+];
+
+export const WORLD_SIZE = { w: 360, h: 500 };
+
+// Enemy roaming squads per hostile town
+export const ENEMY_SQUAD_DEFS = {
+    forest:   { name: '숲 도적 순찰대', icon: '🏹', race: 'bandit' },
+    bridge:   { name: '붉은 해골 통행세조', icon: '🌉', race: 'crimson' },
+    mine:     { name: '강철 해골 채굴대', icon: '⚙️', race: 'steel' },
+    ruins:    { name: '폐허의 망령 순찰대', icon: '🪄', race: 'wraith' },
+    fortress: { name: '요새 강철 수비대', icon: '🛡️', race: 'steel' },
+    temple:   { name: '심연의 사제단', icon: '🔥', race: 'priest' },
+    canyon:   { name: '붉은 해골 약탈대', icon: '👹', race: 'crimson' },
+    abyss:    { name: '심연 친왕 친위대', icon: '💀', race: 'abyss' }
+};
+
+// ---------- Races (race tinting + stat mods) ----------
+export const RACES = {
+    '인간':       { name: '인간', badge: '[인간]', color: '#9fd0ff', hpMul: 1.00, atkMul: 1.00, rangeMul: 1.00, defAdd: 0, tint: null, tintEm: null },
+    '엘프':       { name: '엘프', badge: '[엘프]', color: '#8ef0a0', hpMul: 0.95, atkMul: 1.06, rangeMul: 1.12, defAdd: 0, tint: 0x74d66a, tintEm: 0x1b4a1f },
+    '드워프':     { name: '드워프', badge: '[드워프]', color: '#f0b070', hpMul: 1.18, atkMul: 1.00, rangeMul: 0.95, defAdd: 2, tint: 0xd98a44, tintEm: 0x4a2a10 },
+    '오크':       { name: '오크', badge: '[오크]', color: '#b8d060', hpMul: 1.12, atkMul: 1.16, rangeMul: 1.00, defAdd: 1, tint: 0x7f9a3a, tintEm: 0x4a1010 },
+    '언데드전향': { name: '언데드전향', badge: '[언데드전향]', color: '#c79bff', hpMul: 1.00, atkMul: 1.10, rangeMul: 1.05, defAdd: 0, tint: 0x9a6bff, tintEm: 0x0f5a6a }
+};
+
+// ---------- Soldier classes (regular · ◆ commander · ★ legend) ----------
+export const SOLDIER_CLASSES = {
+    shield:     { name: '방패 기사', icon: '🛡️', role: '전열 수호', modelKey: 'Knight', variant: 'shield',    hp: 165, atk: 15, def: 7,  range: 3.7,  interval: 0.90, speed: 12.0, scale: 1.05, radius: 0.85, cleaveMax: 2, cleaveCos: 0.30, cleaveRatio: 0.55, ranged: false, defWeapon: 'iron_sword', defArmor: 'leather' },
+    sword:      { name: '검 기사',   icon: '⚔️', role: '근접 딜러', modelKey: 'Knight', variant: 'sword',     hp: 120, atk: 21, def: 4,  range: 3.5,  interval: 0.80, speed: 12.8, scale: 1.00, radius: 0.80, cleaveMax: 2, cleaveCos: 0.40, cleaveRatio: 0.50, ranged: false, defWeapon: 'iron_sword', defArmor: 'leather' },
+    archer:     { name: '궁수',      icon: '🏹', role: '원거리',   modelKey: 'Rogue',  variant: 'archer',    hp: 78,  atk: 14, def: 1,  range: 16.0, interval: 0.95, speed: 11.6, scale: 0.98, radius: 0.72, ranged: true,  defWeapon: 'elf_bow', defArmor: 'leather' },
+    barbarian:  { name: '바바리안',  icon: '🪓', role: '돌격 광역', modelKey: 'Barbarian', variant: 'barbarian', hp: 220, atk: 31, def: 3, range: 3.9, interval: 1.05, speed: 12.5, scale: 1.22, radius: 0.95, cleaveMax: 4, cleaveCos: 0.05, cleaveRatio: 0.75, ranged: false, defWeapon: 'hand_axe', defArmor: 'leather' },
+    mage:       { name: '마법사',    icon: '🔥', role: '광역 마법', modelKey: 'Mage',   variant: 'mage',      hp: 86,  atk: 27, def: 1,  range: 14.5, interval: 1.65, speed: 11.0, scale: 1.02, radius: 0.75, ranged: true, isCaster: true, aoe: 2.7, defWeapon: 'oak_staff', defArmor: 'leather' },
+    // ◆ 일반 영웅 (지휘관) — 주점 모집 · 랜덤 스탯 + 성장 등급(C/B/A/S) + 지휘 오라 +8%
+    cap_shield: { name: '방패 대장', icon: '🛡️', role: '◆ 지휘관 · 수호', modelKey: 'Knight', variant: 'shield',    hp: 330, atk: 28, def: 12, range: 3.9,  interval: 0.95, speed: 12.0, scale: 1.18, radius: 0.95, cleaveMax: 3, cleaveCos: 0.15, cleaveRatio: 0.60, ranged: false, isCommander: true, aura: 0.08, defWeapon: 'iron_sword', defArmor: 'leather' },
+    cap_sword:  { name: '검 대장',   icon: '⚔️', role: '◆ 지휘관 · 근접', modelKey: 'Knight', variant: 'leader',   hp: 275, atk: 36, def: 7,  range: 3.8,  interval: 0.78, speed: 12.6, scale: 1.16, radius: 0.92, cleaveMax: 3, cleaveCos: 0.10, cleaveRatio: 0.60, ranged: false, isCommander: true, aura: 0.08, defWeapon: 'iron_sword', defArmor: 'leather' },
+    cap_archer: { name: '궁수 대장', icon: '🏹', role: '◆ 지휘관 · 사격', modelKey: 'Rogue',  variant: 'archer',   hp: 200, atk: 27, def: 3,  range: 17.0, interval: 0.90, speed: 12.0, scale: 1.12, radius: 0.80, ranged: true, isCommander: true, aura: 0.08, defWeapon: 'elf_bow', defArmor: 'leather' },
+    cap_mage:   { name: '마법 대장', icon: '🔥', role: '◆ 지휘관 · 마법', modelKey: 'Mage',   variant: 'mage',     hp: 190, atk: 42, def: 2,  range: 15.0, interval: 1.55, speed: 11.2, scale: 1.12, radius: 0.80, ranged: true, isCaster: true, aoe: 3.0, isCommander: true, aura: 0.08, defWeapon: 'oak_staff', defArmor: 'leather' },
+    cap_axe:    { name: '도끼 대장', icon: '🪓', role: '◆ 지휘관 · 돌격', modelKey: 'Barbarian', variant: 'barbarian', hp: 380, atk: 40, def: 5, range: 4.1, interval: 1.00, speed: 12.8, scale: 1.24, radius: 1.00, cleaveMax: 4, cleaveCos: 0.00, cleaveRatio: 0.75, ranged: false, isCommander: true, aura: 0.08, defWeapon: 'hand_axe', defArmor: 'leather' },
+    // ★ 전설 영웅 (영토 점령/이벤트 전용 · 신전 부활)
+    hero_garen: { name: '철벽 가렌',   icon: '🛡️', role: '★ 전설 · 수호', modelKey: 'Knight', variant: 'hero_garen', hp: 560, atk: 36, def: 14, range: 4.5,  interval: 1.20, speed: 11.0, scale: 1.38, radius: 1.10, cleaveMax: 5, cleaveCos: 0.00, cleaveRatio: 0.70, ranged: false, isHero: true, heroId: 'garen', defWeapon: 'steel_blade', defArmor: 'iron_plate' },
+    hero_lina:  { name: '폭풍 리나',   icon: '🌩️', role: '★ 전설 · 마법', modelKey: 'Mage', variant: 'hero_lina', hp: 260, atk: 48, def: 3,  range: 14.5, interval: 1.55, speed: 10.6, scale: 1.32, radius: 0.85, ranged: true, isCaster: true, aoe: 3.6, isHero: true, heroId: 'lina', defWeapon: 'flame_staff', defArmor: 'leather' },
+    hero_brock: { name: '광전사 브락', icon: '🪓', role: '★ 전설 · 파괴', modelKey: 'Barbarian', variant: 'hero_brak', hp: 400, atk: 54, def: 6, range: 4.8, interval: 0.95, speed: 12.4, scale: 1.40, radius: 1.20, cleaveMax: 6, cleaveCos: -0.15, cleaveRatio: 0.80, ranged: false, isHero: true, heroId: 'brak', defWeapon: 'rune_axe', defArmor: 'iron_plate' }
+};
+
+// Commander growth grades: base stat roll + per-level random growth ranges
+export const GROWTH_GRADES = {
+    C: { key: 'C', name: 'C급', color: '#9aa4b2', mul: 1.00, hpAdd: [12, 20], atkAdd: [2, 4], defAdd: [1, 2] },
+    B: { key: 'B', name: 'B급', color: '#6fd0ff', mul: 1.06, hpAdd: [16, 24], atkAdd: [3, 5], defAdd: [1, 3] },
+    A: { key: 'A', name: 'A급', color: '#c48bff', mul: 1.13, hpAdd: [20, 30], atkAdd: [4, 6], defAdd: [2, 4] },
+    S: { key: 'S', name: 'S급', color: '#ffd75e', mul: 1.22, hpAdd: [24, 34], atkAdd: [5, 8], defAdd: [3, 5] }
+};
+
+// ---------- Weapons & armor (crafted at 🔨 대장간 using iron + gold) ----------
+export const WEAPON_LIST = [
+    { id: 'hand_axe',    name: '전투 도끼',     icon: '🪓', atk: 4,  cost: { gold: 55,  iron: 9 },  tier: 1 },
+    { id: 'iron_sword',  name: '강철 검',       icon: '🗡️', atk: 4,  cost: { gold: 60,  iron: 10 }, tier: 1 },
+    { id: 'oak_staff',   name: '참나무 지팡이', icon: '🪄', atk: 5,  cost: { gold: 70,  iron: 10 }, tier: 1 },
+    { id: 'elf_bow',     name: '엘프 활',       icon: '🏹', atk: 6,  cost: { gold: 90,  iron: 12 }, tier: 1 },
+    { id: 'steel_blade', name: '정예 대검',     icon: '⚔️', atk: 9,  cost: { gold: 140, iron: 28 }, tier: 2 },
+    { id: 'rune_axe',    name: '룬 도끼',       icon: '🪓', atk: 11, cost: { gold: 170, iron: 34 }, tier: 2 },
+    { id: 'mithril_bow', name: '미스릴 활',     icon: '🏹', atk: 12, cost: { gold: 180, iron: 36 }, tier: 2 },
+    { id: 'flame_staff', name: '화염 지팡이',   icon: '🔥', atk: 12, cost: { gold: 190, iron: 38 }, tier: 2 },
+    { id: 'warlord_axe', name: '전장의 도끼',   icon: '🪓', atk: 16, cost: { gold: 280, iron: 55 }, tier: 3 }
+];
+export const ARMOR_LIST = [
+    { id: 'leather',     name: '가죽 갑옷',   icon: '🧥', def: 3,  hp: 12,  cost: { gold: 50,  iron: 8 },  tier: 1 },
+    { id: 'iron_plate',  name: '철판 갑옷',   icon: '🛡️', def: 7,  hp: 34,  cost: { gold: 130, iron: 26 }, tier: 2 },
+    { id: 'mithril_mail', name: '미스릴 메일', icon: '🛡️', def: 11, hp: 62,  cost: { gold: 230, iron: 48 }, tier: 3 },
+    { id: 'dragonscale', name: '용비늘 갑주', icon: '🐉', def: 16, hp: 100, cost: { gold: 360, iron: 78 }, tier: 4 }
+];
+
+// ---------- Curated fantasy name pool ----------
+export const NAME_POOL = [
+    '레이', '카렌', '에단', '토린', '실비아', '그롬', '마르코', '루나', '리엘', '아렌',
+    '브로크', '베인', '가웨인', '린', '소라', '에릭', '다리우스', '미라', '카일', '세라',
+    '하노', '오르크', '타리스', '노아', '벨', '리브', '드간', '에르윈', '진', '하루',
+    '페르', '셀린', '무르', '그리프', '에일린', '라온', '토르', '아이린', '브란', '카이',
+    '유리', '하젤', '데이먼', '시온', '발렌', '엘리', '로웬', '가론', '네이브', '솔',
+    '미르', '타이', '레오', '핀', '리사', '켄', '아스', '벨라', '코난', '루시아',
+    '테오', '이안', '베르크', '다프', '오웬', '세드릭', '한나', '밀라', '그렌', '카스'
+];
+
+// ---------- Town join events (race squads / ★ legend heroes) ----------
+export const TOWN_EVENTS = {
+    elf: {
+        kicker: '🌲 엘프의 숲 합류 이벤트', title: '엘프 궁수대 합류!', squadPref: 2,
+        note: '실비아 · 리엘 · 아렌 — 2부대 · 숲의 순찰대 합류',
+        bonus: { food: 120 },
+        joiners: [
+            { name: '실비아', race: '엘프', cls: 'archer', weapon: 'elf_bow', armor: 'leather', level: 2 },
+            { name: '리엘', race: '엘프', cls: 'archer', weapon: 'elf_bow', armor: 'leather', level: 2 },
+            { name: '아렌', race: '엘프', cls: 'archer', weapon: 'elf_bow', armor: 'leather', level: 2 }
+        ]
+    },
+    dwarf: {
+        kicker: '⛰️ 드워프 광산 합류 이벤트', title: '드워프 도끼대 합류!', squadPref: 3,
+        note: '토린 · 브로크 — 3부대 · 자유 용병대 합류 · 철 +300',
+        bonus: { iron: 300 },
+        joiners: [
+            { name: '토린', race: '드워프', cls: 'barbarian', weapon: 'rune_axe', armor: 'iron_plate', level: 3 },
+            { name: '브로크', race: '드워프', cls: 'shield', weapon: 'iron_sword', armor: 'iron_plate', level: 3 }
+        ]
+    },
+    garen: {
+        kicker: '🛡️ 국경 요새 합류 이벤트', title: '★ 철벽 가렌 합류!', squadPref: 1,
+        note: '★ 전설 영웅 — 1부대 · 여명 기사단 합류 · 신전 부활 가능',
+        bonus: {},
+        joiners: [
+            { name: '가렌', race: '인간', cls: 'hero_garen', weapon: 'steel_blade', armor: 'iron_plate', level: 3 }
+        ]
+    },
+    canyon: {
+        kicker: '🩸 핏빛 협곡 합류 이벤트', title: '★ 광전사 브락 · 폭풍 리나 합류!', squadPref: 3,
+        note: '★ 전설 영웅 2인 — 3부대 · 자유 용병대 합류 · 신전 부활 가능',
+        bonus: { gold: 150 },
+        joiners: [
+            { name: '브락', race: '인간', cls: 'hero_brock', weapon: 'rune_axe', armor: 'iron_plate', level: 4 },
+            { name: '리나', race: '인간', cls: 'hero_lina', weapon: 'flame_staff', armor: 'leather', level: 4 }
+        ]
+    }
+};
+
+// ---------- Convert (포로/전향) pools ----------
+export const CONVERT_POOLS = {
+    '오크': [
+        { name: '그롬', title: '오크 전사', race: '오크', cls: 'barbarian', weapon: 'rune_axe', armor: 'leather' },
+        { name: '우르가', title: '오크 방패병', race: '오크', cls: 'shield', weapon: 'iron_sword', armor: 'iron_plate' },
+        { name: '드록', title: '오크 도끼병', race: '오크', cls: 'barbarian', weapon: 'hand_axe', armor: 'leather' }
+    ],
+    '언데드전향': [
+        { name: '베인', title: '해골 마도사', race: '언데드전향', cls: 'mage', weapon: 'flame_staff', armor: 'leather' },
+        { name: '모르', title: '해골 궁수', race: '언데드전향', cls: 'archer', weapon: 'mithril_bow', armor: 'leather' },
+        { name: '카스', title: '해골 검사', race: '언데드전향', cls: 'sword', weapon: 'steel_blade', armor: 'iron_plate' }
+    ]
+};
+
+// ---------- Conscription (📯 징병) pools per town ----------
+export const CONSCRIPT_POOLS = {
+    home:     [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'shield' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'mage' }],
+    bridge:   [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'shield' }],
+    ruins:    [{ race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }, { race: '인간', cls: 'sword' }],
+    temple:   [{ race: '인간', cls: 'mage' }, { race: '인간', cls: 'shield' }, { race: '드워프', cls: 'shield' }],
+    forest:   [{ race: '엘프', cls: 'archer' }, { race: '엘프', cls: 'archer' }, { race: '엘프', cls: 'sword' }],
+    mine:     [{ race: '드워프', cls: 'barbarian' }, { race: '드워프', cls: 'shield' }, { race: '드워프', cls: 'barbarian' }],
+    fortress: [{ race: '인간', cls: 'shield' }, { race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }],
+    canyon:   [{ race: '인간', cls: 'barbarian' }, { race: '오크', cls: 'barbarian' }, { race: '인간', cls: 'mage' }],
+    abyss:    [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }]
+};
+
+export const SQUAD_DEFAULT_NAMES = { 1: '여명 기사단', 2: '숲의 순찰대', 3: '자유 용병대', 4: '수비대', 5: '선발대', 6: '정찰대', 7: '강습대', 8: '후위대' };
+
+// Starting squads + soldiers (1부대 여명 기사단 · 2부대 숲의 순찰대 · 3부대 자유 용병대)
+export const STARTER_SQUADS = [
+    {
+        id: 1, name: '여명 기사단', offset: { x: -30, y: 26 },
+        soldiers: [
+            { name: '레이',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '가웨인', race: '인간', cls: 'shield',  level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '에단',  race: '인간', cls: 'shield',   level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '다리우스', race: '인간', cls: 'shield', level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '하노',  race: '인간', cls: 'shield',   level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '린',    race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '에릭',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '카일',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '노아',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' }
+        ]
+    },
+    {
+        id: 2, name: '숲의 순찰대', offset: { x: 30, y: 26 },
+        soldiers: [
+            { name: '카렌', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
+            { name: '미라', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
+            { name: '세라', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
+            { name: '핀',   race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
+            { name: '루나', race: '인간', cls: 'mage',   level: 1, weapon: 'oak_staff', armor: 'leather' },
+            { name: '토르', race: '인간', cls: 'shield', level: 1, weapon: 'iron_sword', armor: 'leather' }
+        ]
+    },
+    {
+        id: 3, name: '자유 용병대', offset: { x: 0, y: 46 },
+        soldiers: [
+            { name: '마르코', race: '인간', cls: 'barbarian', level: 1, weapon: 'hand_axe', armor: 'leather' },
+            { name: '그리프', race: '인간', cls: 'barbarian', level: 1, weapon: 'hand_axe', armor: 'leather' },
+            { name: '벨',     race: '인간', cls: 'mage',      level: 1, weapon: 'oak_staff', armor: 'leather' }
+        ]
+    }
+];
