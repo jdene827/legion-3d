@@ -477,22 +477,22 @@
         // Formation slots (gather) — wedge behind the leader (+Z is behind; forward is -Z)
         const FORMATION = [
             // 5 shields flank the leader
-            new THREE.Vector3(-2.5, 0, 0.8),
-            new THREE.Vector3(2.5, 0, 0.8),
-            new THREE.Vector3(-2.5, 0, 2.5),
-            new THREE.Vector3(2.5, 0, 2.5),
-            new THREE.Vector3(0, 0, 1.9),
+            new THREE.Vector3(-3.2, 0, 0.6),
+            new THREE.Vector3(3.2, 0, 0.6),
+            new THREE.Vector3(-3.2, 0, 2.7),
+            new THREE.Vector3(3.2, 0, 2.7),
+            new THREE.Vector3(0, 0, 2.1),
             // 5 swords
-            new THREE.Vector3(-1.25, 0, 3.4),
-            new THREE.Vector3(1.25, 0, 3.4),
-            new THREE.Vector3(-2.5, 0, 4.2),
-            new THREE.Vector3(2.5, 0, 4.2),
-            new THREE.Vector3(0, 0, 4.9),
+            new THREE.Vector3(-1.6, 0, 4.2),
+            new THREE.Vector3(1.6, 0, 4.2),
+            new THREE.Vector3(-3.2, 0, 5.0),
+            new THREE.Vector3(3.2, 0, 5.0),
+            new THREE.Vector3(0, 0, 5.9),
             // 4 archers in the rear
-            new THREE.Vector3(-1.3, 0, 6.0),
-            new THREE.Vector3(1.3, 0, 6.0),
-            new THREE.Vector3(-2.6, 0, 7.0),
-            new THREE.Vector3(2.6, 0, 7.0)
+            new THREE.Vector3(-1.7, 0, 7.3),
+            new THREE.Vector3(1.7, 0, 7.3),
+            new THREE.Vector3(-3.3, 0, 8.3),
+            new THREE.Vector3(3.3, 0, 8.3)
         ];
 
         // Temp vectors
@@ -1229,8 +1229,8 @@
                 const m = unit.materials[i];
                 if (!m.emissive) continue;
                 if (on) {
-                    m.emissive.setHex(0xff8a3c);
-                    m.emissiveIntensity = 1.5;
+                    m.emissive.setHex(0xff3608);
+                    m.emissiveIntensity = 1.05;
                 } else {
                     m.emissive.setHex(m.userData.baseEmissive || 0);
                     m.emissiveIntensity = m.userData.baseEmissiveIntensity !== undefined ? m.userData.baseEmissiveIntensity : 1;
@@ -1318,7 +1318,7 @@
             if (unit.isBoss) {
                 ring = makeRingMesh(2.3, 3.0, 0xc06bff, 0.95);
                 const inner = makeRingMesh(1.58, 1.82, 0xff4060, 0.9);
-                const discMat = new THREE.MeshBasicMaterial({ color: 0x7a2bd6, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+                const discMat = new THREE.MeshBasicMaterial({ color: 0x7a2bd6, transparent: true, opacity: 0.11, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
                 const disc = new THREE.Mesh(new THREE.CircleGeometry(2.75, 40), discMat);
                 disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; disc.renderOrder = 1;
                 root.add(ring); root.add(inner); root.add(disc);
@@ -1342,7 +1342,7 @@
                 ring = makeRingMesh(r, r + 0.19, color, unit.isLeader ? 0.9 : 0.78);
                 root.add(ring);
                 if (unit.isLeader) {
-                    const outer = makeRingMesh(1.46, 1.58, 0xffe08a, 0.42);
+                    const outer = makeRingMesh(1.46, 1.58, 0xffe08a, 0.6);
                     root.add(outer);
                     unit.leaderOuterRing = outer;
                     const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0xffc44a, transparent: true, opacity: 0.24, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
@@ -1350,6 +1350,16 @@
                     asp.scale.set(3.6, 3.6, 1); asp.position.set(0, 0.22, 0); asp.renderOrder = 1;
                     root.add(asp);
                     unit.auraSprite = asp;
+                    // floating golden halo above the leader's helm for instant readability
+                    const halo = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.34, 0.045, 8, 24),
+                        new THREE.MeshBasicMaterial({ color: 0xffdc6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+                    );
+                    halo.rotation.x = Math.PI / 2;
+                    halo.position.y = 2.55;
+                    halo.renderOrder = 6;
+                    holder.add(halo);
+                    unit.halo = halo;
                 }
             }
             unit.ring = ring;
@@ -1454,20 +1464,20 @@
 
             // 2. Allies: 5 shield knights, 5 sword knights, 4 hooded crossbow rogues
             const allyPlan = [
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 }
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 }
             ];
             allyPlan.forEach(function (p, idx) {
                 const slot = FORMATION[idx];
@@ -1490,7 +1500,7 @@
                 enemies.push(buildUnit({
                     team: 'enemy', kind: 'skel_melee', modelKey: 'Skeleton', variant: 'minion',
                     scale: 1.05, pos: pos, facing: 0,
-                    hp: 55, speed: 8.8, radius: 0.62, attackRange: 2.3,
+                    hp: 55, speed: 8.8, radius: 0.78, attackRange: 2.3,
                     damage: 7, attackInterval: 1.2
                 }));
             }
@@ -1499,7 +1509,7 @@
                 enemies.push(buildUnit({
                     team: 'enemy', kind: 'skel_caster', modelKey: 'Skeleton', variant: 'caster',
                     scale: 1.0, pos: pos, facing: 0,
-                    hp: 45, speed: 8.0, radius: 0.58, attackRange: 12.5,
+                    hp: 45, speed: 8.0, radius: 0.72, attackRange: 12.5,
                     damage: 6, attackInterval: 2.0, ranged: true, isCaster: true
                 }));
             }
@@ -1508,7 +1518,7 @@
             boss = buildUnit({
                 team: 'enemy', kind: 'boss', modelKey: 'Skeleton', variant: 'boss',
                 scale: 2.0, pos: new THREE.Vector3(0, 0, -19), facing: 0,
-                hp: 700, speed: 6.2, radius: 2.0, attackRange: 4.2,
+                hp: 700, speed: 6.2, radius: 2.2, attackRange: 4.2,
                 damage: 28, attackInterval: 1.8, isBoss: true, attackCooldown: 1.0
             });
             boss.smashTimer = 7.5;
@@ -1781,6 +1791,10 @@
             if (leader && !leader.dead) {
                 if (leader.leaderOuterRing) leader.leaderOuterRing.scale.setScalar(1 + Math.sin(t * 3.2) * 0.05);
                 if (leader.auraSprite) leader.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.0) * 0.06;
+                if (leader.halo) {
+                    leader.halo.position.y = 2.55 + Math.sin(t * 3.0) * 0.07;
+                    leader.halo.material.opacity = 0.75 + Math.sin(t * 4.5) * 0.2;
+                }
             }
             if (boss && !boss.dead) {
                 if (boss.ring) boss.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
