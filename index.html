@@ -7323,15 +7323,18 @@
             if (worldMap) worldMap.resize();
         }
 
+        let debugPaused = false;
         function animate() {
             const dt = Math.min(clock.getDelta(), 0.05);
-            updateGame(dt);
-            updateEffects(dt);
-            if (worldMap && worldMap.state.visible) {
-                worldMap.update(dt);
-                worldMap.draw();
-            } else if (!gameStarted) {
-                updatePreviewCamera(dt);
+            if (!debugPaused) {
+                updateGame(dt);
+                updateEffects(dt);
+                if (worldMap && worldMap.state.visible) {
+                    worldMap.update(dt);
+                    worldMap.draw();
+                } else if (!gameStarted) {
+                    updatePreviewCamera(dt);
+                }
             }
             renderer.render(scene, camera);
         }
@@ -7801,6 +7804,7 @@
                 },
                 projectileInfo: function () { return projectiles.map(function (p) { return { aoe: p.aoe, bolt: p.bolt, team: p.team, shooter: p.shooterName || p.shooterKind }; }); },
                 combatStats: function () { return Object.assign({}, combatStats); },
+                pause: function (p) { debugPaused = !!p; return debugPaused; },
                 resetCombatStats: function () { resetCombatStats(); return true; },
                 setCommand: function (c) { setCommand(c); return currentCommand; },
                 setFormation: function (squadId, fid) { return changeSquadFormation(squadId, fid, true); },
