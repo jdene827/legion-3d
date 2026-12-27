@@ -29,6 +29,9 @@ const ROAD_LIST = (function () {
 
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+// 지도가 작게 그려질 때(거점 드로어 열림 · 짧은 인앱 브라우저) 거점 그림도 같은 비율로 살짝 줄여
+// 이산 거점 이름·배지가 서로 겹치지 않게 한다. (0.7배 아래로는 줄이지 않아 가독성 유지)
+function glyphK(sc) { return clamp(sc / 0.62, 0.7, 1); }
 
 // spiderweb route graph: adjacency list + Dijkstra shortest town path
 const ADJ = {};
@@ -113,8 +116,9 @@ export function createWorldMap(opts) {
             const availW = Math.max(80, cw - padX * 2);
             const availH = Math.max(80, ch - padTop - padBottom);
             sc = Math.min(availW / W, availH / H);
-            const nextTop = Math.max(6, Math.ceil(41 - TOWN_MIN_Y * sc));
-            const nextBottom = Math.max(6, Math.ceil(42 - (H - TOWN_MAX_Y) * sc));
+            const gk = glyphK(sc);
+            const nextTop = Math.max(6, Math.ceil(38 * gk + 3 - TOWN_MIN_Y * sc));
+            const nextBottom = Math.max(6, Math.ceil(39 * gk + 2 - (H - TOWN_MAX_Y) * sc));
             if (nextTop === padTop && nextBottom === padBottom) break;
             padTop = nextTop; padBottom = nextBottom;
         }
@@ -1056,12 +1060,14 @@ export function createWorldMap(opts) {
         });
 
         // --- towns ---
+        const gk = glyphK();
+        const townRad = 21 * gk;
         WORLD_TOWNS.forEach(function (t) {
             const p = toScreen(t.x, t.y);
             const cap = save.captured.indexOf(t.id) !== -1;
             const inv = state.enemies.find(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId === t.id; });
             const selected = state.selectedTownId === t.id;
-            const rad = 21;
+            const rad = townRad;
             if (inv) {
                 const pu = 0.5 + 0.5 * Math.sin(now * 0.014);
                 ctx.strokeStyle = 'rgba(255, 70, 60, ' + (0.4 + 0.6 * pu) + ')';
@@ -1089,15 +1095,15 @@ export function createWorldMap(opts) {
             ctx.strokeStyle = cap ? 'rgba(140, 240, 190, 0.9)' : (t.final ? 'rgba(255, 140, 220, 0.9)' : 'rgba(255, 130, 110, 0.9)');
             ctx.stroke();
             // icon
-            ctx.font = '20px "Noto Color Emoji", "Noto Sans KR", sans-serif';
+            ctx.font = Math.round(20 * gk) + 'px "Noto Color Emoji", "Noto Sans KR", sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(t.icon, p.x, p.y + 1);
             // name
-            ctx.font = '900 11px "Noto Sans KR", sans-serif';
+            ctx.font = '900 ' + (11 * gk).toFixed(1) + 'px "Noto Sans KR", sans-serif';
             ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6, 8, 14, 0.92)';
-            ctx.strokeText(t.name, p.x, p.y + rad + 13);
+            ctx.strokeText(t.name, p.x, p.y + rad + 13 * gk);
             ctx.fillStyle = cap ? '#d9ffe9' : '#ffe1d6';
-            ctx.fillText(t.name, p.x, p.y + rad + 13);
+            ctx.fillText(t.name, p.x, p.y + rad + 13 * gk);
             // status badge (지도가 작게 그려질 때는 이웃 거점 배지와 겹치지 않게 짧은 문구)
             let badge = null, badgeCol = '#ffd75e', badgeBg = 'rgba(20,16,10,0.86)';
             const compactBadge = state.scale < 0.62;
@@ -1119,7 +1125,7 @@ export function createWorldMap(opts) {
                 const pu = 0.5 + 0.5 * Math.sin(now * 0.016);
                 ctx.globalAlpha = 0.55 + 0.45 * pu;
             }
-            drawBadge(badge, p.x, p.y - rad - 10, badgeCol, badgeBg);
+            drawBadge(badge, p.x, p.y - rad - 10 * gk, badgeCol, badgeBg, gk);
             ctx.globalAlpha = 1;
         });
 
@@ -1190,12 +1196,14 @@ export function createWorldMap(opts) {
         }
     }
 
-    function drawBadge(text, cx, cy, fg, bg) {
-        ctx.font = '800 9px "Noto Sans KR", sans-serif';
-        const w = ctx.measureText(text).width + 10;
+    function drawBadge(text, cx, cy, fg, bg, k) {
+        k = k || 1;
+        ctx.font = '800 ' + (9 * k).toFixed(1) + 'px "Noto Sans KR", sans-serif';
+        const w = ctx.measureText(text).width + 10 * k;
+        const h = 14 * k;
         const x = cx - w / 2;
         ctx.fillStyle = bg;
-        roundRect(ctx, x, cy - 7, w, 14, 7);
+        roundRect(ctx, x, cy - h / 2, w, h, h / 2);
         ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.28)';
         ctx.lineWidth = 1;
