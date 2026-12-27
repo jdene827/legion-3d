@@ -31,7 +31,7 @@ function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 // 지도가 작게 그려질 때(거점 드로어 열림 · 짧은 인앱 브라우저) 거점 그림도 같은 비율로 살짝 줄여
 // 이산 거점 이름·배지가 서로 겹치지 않게 한다. (0.7배 아래로는 줄이지 않아 가독성 유지)
-function glyphK(sc) { return clamp(sc / 0.62, 0.7, 1); }
+function glyphK(sc) { return clamp((isFinite(sc) ? sc : 1) / 0.62, 0.7, 1); }
 
 // spiderweb route graph: adjacency list + Dijkstra shortest town path
 const ADJ = {};
@@ -1060,7 +1060,7 @@ export function createWorldMap(opts) {
         });
 
         // --- towns ---
-        const gk = glyphK();
+        const gk = glyphK(state.scale);
         const townRad = 21 * gk;
         WORLD_TOWNS.forEach(function (t) {
             const p = toScreen(t.x, t.y);
