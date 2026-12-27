@@ -304,7 +304,15 @@ export const FQ4 = {
     townRegenPctPerSec: 0.03,       // 아군 거점 휴식: 초당 최대 HP 3% 회복
     dispatchExpBase: 0.05,          // 파견 훈련: 초당 경험치 (tier 보정 → tier1 0.085/s ≒ 306/h)
     dispatchExpPerTier: 0.035,
-    invasionIntervalMs: 17000,      // 적 부대 침공 주기 (1× 기준)
+    invasionIntervalMs: 75000,      // 적 부대 침공 쿨다운 기준 (1× 기준 75~95초)
+    invasionCooldownMinMs: 75000,   // 침공과 다음 침공 사이 최소 쿨다운
+    invasionCooldownMaxMs: 95000,   // 침공과 다음 침공 사이 최대 쿨다운
+    invasionRetryMs: 6000,          // 동시 침공 1부대 제한에 막혔을 때 재시도 간격
+    invasionMaxActive: 1,           // 동시 침공 최대 부대 수 (숨 돌릴 여유)
+    invasionGraceMinMs: 90000,      // 초반 유예: 점령 2곳 이상 + 지도 시간 90초 이후부터 침공 가능
+    invasionGraceMinCaptured: 2,    // 초반 유예: 최소 점령 거점 수
+    invasionGraceMaxMs: 150000,     // 초반 유예: 지도 시간 150초가 지나면 무조건 침공 가능
+    invasionEnemySpeedMul: 0.65,    // 침공 행군 속도 배율 (천천히 접근)
     patrolRadius: 34,
     raidLossPct: 0.12,
     conscriptCost: { gold: 42, food: 14 },

@@ -1396,6 +1396,128 @@
         }
         .dmg-num.hero-fall { animation: lvUpFloat 1.8s cubic-bezier(.2,.8,.3,1) forwards; font-size: 22px !important; }
 
+        /* ============================================================
+           v5.1 — 🛡 편성 ⇄ 부대 이동 (First Queen 4식 2열 편성) · 자동 정지 표시
+           ============================================================ */
+        .auto-pause-hint {
+            flex: 0 0 auto; margin-left: auto; padding: 3px 8px; border-radius: 999px;
+            font-size: 9.5px; font-weight: 900; color: #cfe6ff; white-space: nowrap;
+            background: rgba(20, 44, 76, 0.9); border: 1px solid rgba(120, 190, 255, 0.55);
+        }
+        .squads-head .ghost-btn, .roster-head .ghost-btn { margin-left: 6px; }
+        .world-autopause {
+            position: absolute; left: 8px; bottom: 8px; z-index: 4;
+            padding: 4px 9px; border-radius: 999px; font-size: 10px; font-weight: 900;
+            color: #cfe6ff; background: rgba(12, 26, 48, 0.92); border: 1px solid rgba(120, 190, 255, 0.6);
+            pointer-events: none;
+        }
+        .squads-body.tr-mode { overflow: hidden; padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 8px); gap: 6px; }
+        .sq-actions .sq-act-btn { padding: 8px 4px; font-size: 11.5px; white-space: nowrap; }
+        .tr-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+        .tr-topline { display: flex; align-items: center; gap: 6px; }
+        .tr-topline .sq-back { padding: 5px 8px; font-size: 11px; }
+        .tr-hint { font-size: 10px; font-weight: 800; color: #9aa4b2; margin-left: auto; white-space: nowrap; }
+        .tr-pick-row { display: grid; grid-template-columns: 1fr 34px 1fr; align-items: start; gap: 4px; }
+        .tr-pick { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .tr-pick select {
+            width: 100%; min-width: 0; height: 32px; padding: 2px 4px; border-radius: 9px;
+            background: rgba(22, 24, 48, 0.96); color: #fff; border: 1.5px solid rgba(150, 190, 255, 0.45);
+            font-family: inherit; font-size: 11px; font-weight: 900;
+        }
+        .tr-pick.left select { border-color: rgba(120, 210, 255, 0.65); }
+        .tr-pick.right select { border-color: rgba(255, 205, 120, 0.65); }
+        .tr-sum { display: flex; flex-wrap: wrap; gap: 3px 5px; align-items: center; font-size: 9.5px; font-weight: 900; color: #cfd8ea; line-height: 1.35; }
+        .tr-sum .trs-comp { color: #ffe6a8; }
+        .tr-sum .trs-ok { color: #8ff0b4; }
+        .tr-sum .trs-no { padding: 0 5px; border-radius: 999px; background: #ffc24a; color: #1a0f00; }
+        .tr-swap {
+            align-self: start; margin-top: 2px; height: 32px; width: 34px; border-radius: 10px;
+            border: 1.5px solid rgba(255, 220, 150, 0.6); background: linear-gradient(180deg, #3a3268, #201a3e);
+            color: #ffe08a; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer;
+        }
+        .tr-swap:active { transform: scale(0.95); }
+        .tr-filter { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+        .tr-filter::-webkit-scrollbar { display: none; }
+        .tr-fpill {
+            flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; font-family: inherit; font-size: 11px; font-weight: 900;
+            background: rgba(255, 255, 255, 0.06); color: #d6ccbc; border: 1px solid rgba(255, 220, 160, 0.28); cursor: pointer; white-space: nowrap;
+        }
+        .tr-fpill.active { background: linear-gradient(180deg, #ffb238, #d35400); color: #fff; border-color: #ffd08a; }
+        .tr-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .tr-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+        .tr-leader {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 5px; width: 100%; min-height: 46px;
+            padding: 5px 6px; border-radius: 11px; text-align: left; font-family: inherit; cursor: pointer;
+            border: 1.5px solid rgba(255, 215, 110, 0.85);
+            background: linear-gradient(180deg, rgba(92, 66, 18, 0.92), rgba(40, 28, 12, 0.95));
+            box-shadow: 0 0 12px rgba(255, 200, 90, 0.28); color: #fff;
+        }
+        .tr-leader:active { transform: scale(0.98); }
+        .tr-leader-empty {
+            cursor: default; border: 1.5px dashed rgba(255, 150, 120, 0.8);
+            background: rgba(64, 24, 18, 0.75); box-shadow: none; color: #ffd2c2;
+        }
+        .tr-leader-reserve {
+            cursor: default; border: 1.5px dashed rgba(140, 190, 255, 0.6);
+            background: rgba(20, 34, 60, 0.85); box-shadow: none; color: #d6ecff;
+        }
+        .trl-k { flex: 0 0 auto; font-size: 15px; line-height: 1; }
+        .trl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+        .trl-name { font-size: 11.5px; font-weight: 900; color: #fff4d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tr-leader-empty .trl-name { color: #ffd2c2; font-size: 10.5px; }
+        .tr-leader-reserve .trl-name { color: #e3f1ff; }
+        .trl-badge { font-size: 8.5px; font-weight: 900; padding: 0 4px; border-radius: 999px; background: rgba(255, 215, 94, 0.2); color: #ffe08a; border: 1px solid rgba(255, 215, 94, 0.55); }
+        .trl-sub { font-size: 9px; font-weight: 800; color: #d9c9a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tr-leader-empty .trl-sub { color: #f0b3a0; }
+        .tr-leader-reserve .trl-sub { color: #a9c6e8; }
+        .tr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 4px; padding-right: 1px; }
+        .tr-list::-webkit-scrollbar { width: 3px; }
+        .tr-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        .tr-card {
+            flex: 0 0 auto; display: flex; align-items: stretch; gap: 0; border-radius: 9px;
+            background: rgba(30, 28, 58, 0.92); border: 1.5px solid rgba(160, 180, 240, 0.28); overflow: hidden;
+        }
+        .tr-card.hero { border-color: rgba(255, 215, 94, 0.75); background: linear-gradient(180deg, rgba(62, 46, 20, 0.92), rgba(30, 22, 38, 0.94)); }
+        .tr-card.dead { opacity: 0.55; }
+        .tr-card.flash { animation: trFlash 0.55s ease-out; }
+        @keyframes trFlash { 0% { background: #ffd75e; box-shadow: 0 0 0 2px #fff3c0; } 100% { } }
+        .tr-card-main {
+            flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 5px 5px 5px 6px;
+            background: transparent; border: 0; color: #fff; font-family: inherit; text-align: left; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tr-card-main:active { background: rgba(255, 255, 255, 0.08); }
+        .tr-ico { flex: 0 0 auto; font-size: 15px; line-height: 1; }
+        .tr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .tr-name { font-size: 11px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 3px; }
+        .trb { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; padding: 0 3px; border-radius: 5px; }
+        .trb-star { background: #ffd75e; color: #3a2500; }
+        .trb-dia { background: rgba(200, 150, 255, 0.25); color: #e2c4ff; border: 1px solid rgba(200, 150, 255, 0.6); }
+        .tr-sub { font-size: 9px; font-weight: 800; color: #bfb6d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tr-hpbar { height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+        .tr-hpbar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        .tr-dir { flex: 0 0 auto; font-size: 13px; font-weight: 900; color: #9fe8ff; padding-right: 3px; align-self: center; }
+        .tr-col[data-side="right"] .tr-dir { color: #ffcf7a; }
+        .tr-crown {
+            flex: 0 0 auto; width: 26px; border: 0; border-left: 1px solid rgba(255, 215, 94, 0.35);
+            background: rgba(96, 70, 26, 0.65); color: #ffe08a; font-size: 13px; cursor: pointer; padding: 0;
+        }
+        .tr-crown:active { background: rgba(255, 215, 94, 0.35); }
+        .tr-empty { padding: 12px 4px; text-align: center; font-size: 10px; font-weight: 800; color: #7f7a95; }
+        .tr-foot { flex: 0 0 auto; display: flex; gap: 6px; }
+        .tr-foot button {
+            flex: 1; padding: 6px 4px; border-radius: 9px; font-family: inherit; font-size: 10px; font-weight: 900;
+            background: rgba(255, 255, 255, 0.06); color: #cfd8ea; border: 1px solid rgba(255, 220, 150, 0.28); cursor: pointer;
+        }
+        .tr-foot button:active { transform: scale(0.97); }
+        .sqd-head-row { display: flex; align-items: center; gap: 8px; }
+        .sqd-head-row .sqd-name { flex: 1; min-width: 0; }
+        .sq-move-btn {
+            flex: 0 0 auto; padding: 6px 9px; border-radius: 10px; border: 1.5px solid rgba(140, 215, 255, 0.75);
+            background: linear-gradient(180deg, #2f6fc0, #163860); color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
+        }
+        .sq-move-btn:active { transform: scale(0.96); }
+
     </style>
     <!-- Import Map for Three.js + addons -->
     <script type="importmap">
@@ -1568,6 +1690,7 @@
                 <button type="button" class="world-guide" id="world-guide" aria-live="polite"></button>
                 <div class="world-invasion" id="world-invasion-banner" style="display:none;">⚠ 침공 중!</div>
                 <div class="world-toast" id="world-toast"></div>
+                <div class="world-autopause" id="world-autopause-pill" style="display:none;">⏸ 정비 중 자동 정지</div>
             </div>
             <div class="world-squad-pills" id="world-squad-pills" aria-label="부대 목록"></div>
             <div class="town-drawer" id="town-drawer"></div>
@@ -1584,6 +1707,7 @@
         <div class="squads-wrap">
             <div class="squads-head">
                 <div><span class="sqh-title" id="squads-title">🛡 편성</span><span class="sqh-sub" id="squads-sub"></span></div>
+                <span class="auto-pause-hint" id="squads-pause-hint" style="display:none;">⏸ 정비 중 자동 정지</span>
                 <button class="ghost-btn" id="squads-close-btn" type="button">✕</button>
             </div>
             <div class="squads-body" id="squads-body"></div>
@@ -1597,6 +1721,7 @@
             <div class="roster-head">
                 <div class="rh-title">🏰 본진 시설</div>
                 <div class="rh-res" id="roster-res"></div>
+                <span class="auto-pause-hint" id="roster-pause-hint" style="display:none;">⏸ 정비 중 자동 정지</span>
                 <button class="ghost-btn" id="roster-close-btn" type="button">✕</button>
             </div>
             <div class="roster-tabs" id="roster-tabs">
@@ -1945,12 +2070,18 @@
         let rosterTab = 'tavern';
         let rosterSquadFilter = 0;           // 0 = auto (map 선택 부대)
         let rosterSelectedSoldier = null;
-        // 🛡 편성 오버레이 3단계 상태 (목록 → 부대 → 병사)
+        // 🛡 편성 오버레이 3단계 상태 (목록 → 부대 → 병사) + ⇄ 부대 이동 (FQ4 2열)
         let squadOpen = false;
         let squadStep = 'list';
         let squadViewId = null;
         let squadSoldierId = null;
         let squadMenuOpen = false;
+        let transferLeftId = 0;          // 0 = 🏰 본진 대기 병력
+        let transferRightId = null;      // null = ＋ 새 부대 대기
+        let transferFilter = 'all';      // all | shield | sword | barbarian | archer | mage | hero
+        let transferFlash = null;        // { id, side } 방금 이동한 카드 강조
+        let transferScroll = { left: 0, right: 0 };
+        let battleHeroDisband = null;    // 전투 후 영영 없는 부대 해산 요약
         let worldTickAcc = 0;
         let worldToastTimer = 0;
 
@@ -5799,7 +5930,21 @@
             });
             battleCasualties = fallen;
             ROSTER.syncHeroes(saveData);
+            // 🆚 First Queen 4 규칙: 영웅(★/◆)이 전사해 영웅이 없어진 부대는 즉시 해산 —
+            // 생존 병사는 전원 🏰 본진 대기 병력(squadId 0)으로 복귀한다 (병사 유실 없음).
+            battleHeroDisband = ROSTER.cleanupHerolessSquads(saveData);
             return fallen;
+        }
+
+        // 전투 후 영웅 전사로 해산된 부대 안내 문구
+        function heroDisbandNoteHtml(res, mode) {
+            if (!res || !res.squads || !res.squads.length) return '';
+            const names = res.squads.map(function (q) { return q.id + '부대'; }).join(', ');
+            if (!res.totalMoved) return '🔄 <b>영웅 전사로 ' + res.squads.length + '부대(' + names + ') 해산</b>';
+            if (mode === 'defeat') {
+                return '🔄 <b>영웅 전사로 ' + res.squads.length + '부대(' + names + ') 해산</b> — 생존 병사 ' + res.aliveMoved + '명 본진 대기 병력으로 복귀<br>여명의 성채 🍺 본진 주점에서 영웅을 모집하거나 🛡 편성에서 대기 병력을 새 부대로 편성하세요.';
+            }
+            return '🔄 <b>영웅 전사로 ' + res.squads.length + '부대(' + names + ') 해산</b> — 생존 병사 ' + res.aliveMoved + '명 본진 대기 병력으로 복귀<br>🛡 편성에서 대기 병력을 다른 부대에 배치하거나 새 부대를 만들 수 있습니다.';
         }
 
         function renderCasualtyBox(el, fallen) {
@@ -5904,7 +6049,7 @@
 
         function convertTargetSquad() {
             if (ROSTER.getSquad(saveData, 3)) return 3;
-            return (saveData.squads && saveData.squads[0] && saveData.squads[0].id) || 1;
+            return (saveData.squads && saveData.squads[0] && saveData.squads[0].id) || 0;
         }
 
         function triggerDefeat() {
@@ -5917,13 +6062,12 @@
             AUDIO.play('defeat');
             syncBattleHp();
             const fallen = finalizeBattleCasualties();
-            // no soft-lock: if the whole army perished, the castle raises 3 fresh defenders
+            // no soft-lock: if the whole army perished, the castle raises 3 fresh defenders (🏰 본진 대기 병력으로 복귀)
             const aliveList = saveData.soldiers.filter(function (x) { return x.alive && x.hp > 0; });
             let rebuilt = false;
             if (!aliveList.length) {
                 saveData.soldiers = saveData.soldiers.filter(function (x) { return x.isHero; });
-                const sq = ROSTER.getSquad(saveData, 1) || ROSTER.createSquad(saveData, '여명 기사단');
-                for (let i = 0; i < 3; i++) ROSTER.addSoldier(saveData, { race: '인간', cls: i === 0 ? 'sword' : (i === 1 ? 'shield' : 'archer'), level: 1, origin: 'rebuild' }, sq ? sq.id : 1);
+                for (let i = 0; i < 3; i++) ROSTER.addSoldier(saveData, { race: '인간', cls: i === 0 ? 'sword' : (i === 1 ? 'shield' : 'archer'), level: 1, origin: 'rebuild' }, ROSTER.RESERVE_ID);
                 rebuilt = true;
             }
             persistSave();
@@ -5936,13 +6080,13 @@
             document.getElementById('fail-best').innerText = saveData.captured.length + ' / ' + TERRITORIES.length;
             document.getElementById('fail-gold').innerText = saveData.gold + ' 💰';
             renderCasualtyBox(document.getElementById('fail-casualties'), fallen);
-            // ⚠ 영웅이 없어진 생존 부대 안내 (영웅 필수 전투 규칙)
+            // 🔄 영웅 전사로 해산된 부대 안내 (영웅 필수 + 영웅 없는 부대 자동 해산 규칙)
             const noHeroNote = document.getElementById('fail-hero-note');
             if (noHeroNote) {
-                const lost = ROSTER.herolessAliveSquads(saveData);
-                if (lost.length) {
+                const noteHtml = heroDisbandNoteHtml(battleHeroDisband, 'defeat');
+                if (noteHtml) {
                     noHeroNote.style.display = 'block';
-                    noHeroNote.innerHTML = '⚠ <b>' + lost.map(function (q) { return q.id + '부대 · ' + q.name; }).join(', ') + '</b> — 생존 병사는 있지만 영웅이 없어 다시 전투할 수 없습니다.<br>여명의 성채 🍺 본진 주점에서 영웅을 모집하거나 🛡 편성에서 영웅이 있는 부대로 배치하세요.';
+                    noHeroNote.innerHTML = noteHtml;
                 } else {
                     noHeroNote.style.display = 'none';
                     noHeroNote.innerHTML = '';
@@ -6010,7 +6154,7 @@
                                 squad: (ji.squad ? ji.squad.id + '부대 · ' + ji.squad.name : '')
                             };
                         }),
-                        note: (ji.ev.note || '') + (ji.squad ? ' · ' + ji.squad.id + '부대 · ' + ji.squad.name + ' 합류' : '')
+                        note: (ji.ev.note || '') + (ji.squad ? ' · ' + ji.squad.id + '부대 · ' + ji.squad.name + ' 합류' : ' · 🏰 본진 대기 병력 합류')
                     });
                 }
             }
@@ -6029,7 +6173,7 @@
                         icon: cls.icon || '⚔️', name: sj.name + ' (' + (sj.title || cls.name) + ')',
                         badges: [RACES[sj.race].badge, '[포로 전향]'],
                         desc: RACES[sj.race].name + ' · ' + (cls.name || sj.class) + ' · Lv.' + sj.level + ' · 무기 ' + wname,
-                        squad: sj.squadId + '부대 합류'
+                        squad: (sj.squadId === 0 ? '🏰 본진 대기 병력 합류' : sj.squadId + '부대 합류')
                     });
                 });
                 if (convertRows.length) {
@@ -6038,7 +6182,7 @@
                         kicker: '🤝 전향 요청! · 포로 합류',
                         title: convertRows.length + '명이 전향했습니다!',
                         rows: convertRows,
-                        note: '전향자들은 ' + cSquad + '부대' + (cSq ? ' · ' + cSq.name : '') + '로 합류합니다'
+                        note: cSquad === 0 ? '전향자들은 🏰 본진 대기 병력으로 합류합니다 (🛡 편성에서 배치)' : ('전향자들은 ' + cSquad + '부대' + (cSq ? ' · ' + cSq.name : '') + '로 합류합니다')
                     });
                 }
             }
@@ -6057,13 +6201,13 @@
             const ri = document.getElementById('res-iron'); if (ri) ri.innerText = '+' + instIron;
             document.getElementById('res-kills').innerText = String(battleKills);
             renderCasualtyBox(document.getElementById('battle-casualties'), fallen);
-            // ⚠ 전투 후 영웅이 없어진 생존 부대 안내
+            // 🔄 영웅 전사로 해산된 부대 안내
             const rewardHeroNote = document.getElementById('reward-hero-note');
             if (rewardHeroNote) {
-                const lost = ROSTER.herolessAliveSquads(saveData);
-                if (lost.length) {
+                const noteHtml = heroDisbandNoteHtml(battleHeroDisband, 'reward');
+                if (noteHtml) {
                     rewardHeroNote.style.display = 'block';
-                    rewardHeroNote.innerHTML = '⚠ <b>' + lost.map(function (q) { return q.id + '부대 · ' + q.name; }).join(', ') + '</b> — 영웅이 없어 다음 전투에 출전할 수 없습니다. 본진 🍺 주점에서 영웅을 모집·배치하세요.';
+                    rewardHeroNote.innerHTML = noteHtml;
                 } else {
                     rewardHeroNote.style.display = 'none';
                     rewardHeroNote.innerHTML = '';
@@ -6565,7 +6709,10 @@
             const so = document.getElementById('shop-overlay'); if (so) so.style.display = 'none';
             const ho = document.getElementById('hero-overlay'); if (ho) ho.style.display = 'none';
             const vo = document.getElementById('victory-overlay'); if (vo) vo.style.display = 'none';
+            const sb = document.getElementById('squads-body'); if (sb) sb.classList.remove('tr-mode');
             shopOpen = false; rosterOpen = false; squadOpen = false;
+            if (worldMap) worldMap.setAutoPause(false);
+            updatePauseHints();
         }
         function formatDuration(sec) {
             const s = Math.max(0, Math.round(sec));
@@ -6742,11 +6889,13 @@
             set('w-gold', saveData.gold);
             set('w-food', saveData.resources.food);
             set('w-iron', saveData.resources.iron);
-            const spd = worldMap.speed;
+            const autoPaused = !!(worldMap.state && worldMap.state.autoPaused);
+            const spd = autoPaused ? 0 : worldMap.speed;
             ['spd-0', 'spd-1', 'spd-2'].forEach(function (id, i) {
                 const b = document.getElementById(id);
                 if (b) b.classList.toggle('active', i === spd);
             });
+            updatePauseHints();
             const p = computePending();
             const hb = document.getElementById('world-harvest-btn');
             if (hb) {
@@ -6824,6 +6973,15 @@
                         worldMap.selectTown(inv.invTownId);
                         worldToast(best ? ('🛡 ' + best.id + '부대 선택 완료 — [🚩 파견·주둔]으로 ' + (t.name || '') + ' 방어 대기!') : '영웅이 있는 대기 부대가 없습니다 — 🏰 본진 주점에서 영웅을 모집하세요');
                     }
+                };
+            }
+            // 1.5) 부대가 하나도 없고 🏰 대기 병력이 있으면 → 🛡 편성에서 새 부대
+            const resAlive = ROSTER.reserveAlive(saveData);
+            if (!aliveSqs.length && resAlive.length) {
+                return {
+                    key: 'reserve|' + resAlive.length, tone: 'warn',
+                    text: '🏰 대기 병력 ' + resAlive.length + '명 — 탭해서 🛡 편성에서 새 부대 만들기',
+                    run: function () { openSquads({ step: 'transfer' }); }
                 };
             }
             // 2) 영웅 없는 부대
@@ -7052,7 +7210,7 @@
             persistSave();
             AUDIO.play('recruit');
             const cls = SOLDIER_CLASSES[s.class] || {};
-            worldToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + s.squadId + '부대');
+            worldToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + squadText(s.squadId));
             if (rosterOpen) renderRoster();
             if (phase === 'map') renderWorldUI();
             return s;
@@ -7107,15 +7265,54 @@
             el._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
         }
 
+        // 🏰 편성/본진 모달이 열린 동안 지도 시간을 자동으로 정지하고, 닫으면 이전 속도를 복원한다
+        function setWorldAutoPause(on) {
+            if (worldMap && phase === 'map') worldMap.setAutoPause(!!on);
+            updatePauseHints();
+        }
+        function updatePauseHints() {
+            const ap = !!(worldMap && worldMap.state && worldMap.state.autoPaused);
+            ['world-autopause-pill', 'squads-pause-hint', 'roster-pause-hint'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) el.style.display = ap ? '' : 'none';
+            });
+        }
+        function squadText(sid) {
+            if (sid === 0) return '🏰 본진 대기 병력';
+            const q = ROSTER.getSquad(saveData, sid);
+            return q ? (q.id + '부대 · ' + q.name) : (sid + '부대');
+        }
+        function heroCleanupMessage(res, mode) {
+            if (!res || !res.squads || !res.squads.length) return '';
+            const n = res.squads.length;
+            const names = res.squads.map(function (q) { return q.id + '부대'; }).join(', ');
+            if (!res.totalMoved) return '🔄 영웅 없는 ' + n + '부대(' + names + ') 해산 — 빈 부대 삭제';
+            if (mode === 'battle') return '🔄 영웅 전사로 ' + n + '부대(' + names + ') 해산 — 생존 병사 ' + res.aliveMoved + '명 본진 대기 병력으로 복귀';
+            return '🔄 영웅 없는 ' + n + '부대(' + names + ') 해산 — 병사 ' + res.aliveMoved + '명이 본진 대기 병력으로 복귀했습니다';
+        }
+        // 편성을 떠나는 순간(닫기 · 본진 전환) 영웅 없는 부대를 정리해 🏰 본진 대기 병력으로 복귀시키고 부대를 삭제
+        function flushHerolessSquadsOnClose() {
+            if (!saveData) return null;
+            const res = ROSTER.cleanupHerolessSquads(saveData);
+            if (!res.squads.length) return null;
+            persistSave();
+            const msg = heroCleanupMessage(res, 'squads');
+            if (rosterOpen) rosterToast(msg); else if (squadOpen) squadsToast(msg); else worldToast(msg);
+            return res;
+        }
+
         // 🏰 본진 시설 전용 오버레이 (📯 징병 · 🔨 대장간 · 🍺 주점 · ✝ 신전)
         function openHq(tab) {
             if (!saveData) return;
+            const wasSquads = squadOpen;
             rosterOpen = true; squadOpen = false;
             const so = document.getElementById('squads-overlay'); if (so) so.style.display = 'none';
+            if (wasSquads) flushHerolessSquadsOnClose();
             if (tab && ['conscript', 'forge', 'tavern', 'heroes'].indexOf(tab) !== -1) rosterTab = tab;
             if (['conscript', 'forge', 'tavern', 'heroes'].indexOf(rosterTab) === -1) rosterTab = 'tavern';
             if (!ROSTER.getSquad(saveData, rosterSquadFilter)) rosterSquadFilter = 0;
             document.getElementById('roster-overlay').style.display = 'flex';
+            setWorldAutoPause(true);
             renderRoster();
         }
         // legacy 진입점: 'soldiers' → 🛡 편성, 나머지 → 🏰 본진 시설
@@ -7124,9 +7321,13 @@
             openHq(tab || 'tavern');
         }
         function closeRoster() {
+            const wasSquads = squadOpen;
             rosterOpen = false; squadOpen = false;
             const ro = document.getElementById('roster-overlay'); if (ro) ro.style.display = 'none';
             const so = document.getElementById('squads-overlay'); if (so) so.style.display = 'none';
+            const body = document.getElementById('squads-body'); if (body) body.classList.remove('tr-mode');
+            if (wasSquads) flushHerolessSquadsOnClose();
+            setWorldAutoPause(false);
             persistSave();
             if (phase === 'map') renderWorldUI();
         }
@@ -7136,11 +7337,12 @@
             if (worldMap && worldMap.selectedSquadId && ROSTER.getSquad(saveData, worldMap.selectedSquadId)) return worldMap.selectedSquadId;
             if (activeSquadId && ROSTER.getSquad(saveData, activeSquadId)) return activeSquadId;
             const ls = ROSTER.leaderSquadOf(saveData);
-            return ls ? ls.id : 1;
+            return ls ? ls.id : 0;
         }
         function hqTargetRow() {
             const cur = hqTargetSquad();
             let opts = '';
+            if (!(saveData.squads || []).length) opts += '<option value="0" selected>🏰 본진 대기 병력</option>';
             (saveData.squads || []).forEach(function (q) {
                 const has = ROSTER.squadHasHero(saveData, q.id);
                 opts += '<option value="' + q.id + '"' + (q.id === cur ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + (has ? '' : ' (⚠ 영웅없음)') + '</option>';
@@ -7150,6 +7352,7 @@
 
         function renderRoster() {
             if (!saveData) return;
+            updatePauseHints();
             const res = document.getElementById('roster-res');
             if (res) res.innerHTML = '<span>💰 <b>' + saveData.gold + '</b></span><span>🌾 <b>' + saveData.resources.food + '</b></span><span>⚙ <b>' + saveData.resources.iron + '</b></span>';
             const tabs = document.querySelectorAll('#roster-tabs .rtab');
@@ -7170,15 +7373,163 @@
             if (!saveData) return;
             squadOpen = true; rosterOpen = false;
             const ro = document.getElementById('roster-overlay'); if (ro) ro.style.display = 'none';
-            squadStep = 'list'; squadViewId = null; squadSoldierId = null; squadMenuOpen = false;
+            document.getElementById('squads-overlay').style.display = 'flex';
+            setWorldAutoPause(true);
+            squadSoldierId = null; squadMenuOpen = false;
+            if (opts && (opts.step === 'transfer' || opts.transfer)) { openTransfer(opts); return; }
+            squadStep = 'list'; squadViewId = null;
             if (opts && opts.squadId) {
                 squadViewId = opts.squadId;
                 squadStep = opts.step || 'squad';
                 if (opts.soldierId) { squadSoldierId = opts.soldierId; squadStep = opts.step || 'soldier'; }
             }
-            document.getElementById('squads-overlay').style.display = 'flex';
             const body = document.getElementById('squads-body'); if (body) body._key = '';
             renderSquads();
+        }
+
+        // ⇄ 부대 이동 (First Queen 4식 2열 편성) — 1탭으로 왼쪽↔오른쪽 부대 이동
+        function openTransfer(opts) {
+            if (!saveData) return;
+            squadStep = 'transfer'; squadSoldierId = null; squadMenuOpen = false;
+            const squads = saveData.squads || [];
+            const reserveHas = ROSTER.reserveSoldiers(saveData).length > 0;
+            let left = (opts && opts.left !== undefined) ? opts.left : undefined;
+            if (left === undefined) left = reserveHas ? 0 : (squads[0] ? squads[0].id : 0);
+            let right = (opts && opts.right !== undefined) ? opts.right : undefined;
+            if (right === undefined) {
+                const cand = squads.find(function (q) { return q.id !== left; });
+                if (cand && cand.id !== left) right = cand.id;
+                else if (left !== 0) right = 0;
+                else right = null;   // ＋ 새 부대 대기
+            }
+            transferLeftId = left;
+            transferRightId = right;
+            if (!(opts && opts.keepFilter)) transferFilter = 'all';
+            transferScroll = { left: 0, right: 0 };
+            transferFlash = null;
+            normalizeTransferState();
+            const body = document.getElementById('squads-body'); if (body) body._key = '';
+            renderSquads();
+        }
+        function normalizeTransferState() {
+            const squads = saveData.squads || [];
+            if (transferLeftId !== 0 && !ROSTER.getSquad(saveData, transferLeftId)) transferLeftId = 0;
+            if (transferRightId !== null && transferRightId !== 0 && !ROSTER.getSquad(saveData, transferRightId)) transferRightId = null;
+            if (transferRightId === transferLeftId) {
+                const other = squads.find(function (q) { return q.id !== transferLeftId; });
+                transferRightId = other ? other.id : (transferLeftId === 0 ? null : 0);
+            }
+        }
+        function transferSquadOptions(cur, side) {
+            const squads = saveData.squads || [];
+            let html = '';
+            squads.forEach(function (q) {
+                const alive = ROSTER.squadAlive(saveData, q.id).length;
+                const total = ROSTER.squadSoldiers(saveData, q.id).length;
+                const hasHero = ROSTER.squadHasHero(saveData, q.id);
+                html += '<option value="' + q.id + '"' + (cur === q.id ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + ' (' + alive + '/' + total + ')' + (hasHero ? '' : ' ⚠') + '</option>';
+            });
+            const rAlive = ROSTER.reserveAlive(saveData).length;
+            const rTotal = ROSTER.reserveSoldiers(saveData).length;
+            html += '<option value="0"' + (cur === 0 ? ' selected' : '') + '>🏰 대기 병력 (' + rAlive + (rTotal !== rAlive ? '/' + rTotal : '') + ')</option>';
+            if (side === 'right' && squads.length < FQ4.maxSquads) {
+                html += '<option value="new"' + (cur === null ? ' selected' : '') + '>＋ 새 부대 만들기</option>';
+            }
+            return html;
+        }
+        function transferSummaryHtml(id) {
+            if (id === null) return '<span class="tr-sum"><span class="trs-comp">＋ 새 부대</span></span>';
+            const alive = id === 0 ? ROSTER.reserveAlive(saveData).length : ROSTER.squadAlive(saveData, id).length;
+            const total = id === 0 ? ROSTER.reserveSoldiers(saveData).length : ROSTER.squadSoldiers(saveData, id).length;
+            const comp = squadComp(id, true);
+            const hasHero = ROSTER.squadHasHero(saveData, id);
+            const heroTxt = hasHero ? '<span class="trs-ok">영웅 ✔</span>' : (id === 0 ? '<span>영웅 없음</span>' : '<span class="trs-no">⚠ 영웅없음</span>');
+            return '<span class="tr-sum"><span class="trs-comp">' + (comp || '병사 없음') + '</span><span>' + alive + '/' + total + '명</span>' + heroTxt + '</span>';
+        }
+        function transferCardHtml(s, side, squadId) {
+            const cls = SOLDIER_CLASSES[s.class] || {};
+            const alive = s.alive && s.hp > 0;
+            const hpPct = s.maxHp ? Math.max(0, Math.min(100, Math.round((s.hp / s.maxHp) * 100))) : 0;
+            const isHeroUnit = !!(s.isHero || s.isCommander);
+            const badge = s.isHero ? '<span class="trb trb-star">★</span>' : (s.isCommander ? '<span class="trb trb-dia">◆' + (s.grade || 'C') + '</span>' : '');
+            const flash = (transferFlash && transferFlash.id === s.id && transferFlash.side === side) ? ' flash' : '';
+            const dir = side === 'left' ? '→' : '←';
+            const crown = (alive && isHeroUnit && squadId !== 0) ? '<button type="button" class="tr-crown" data-tr-lead="' + s.id + '" aria-label="대장으로 임명" title="👑 이 부대의 대장(영웅)으로 임명">👑</button>' : '';
+            return '<div class="tr-card' + (isHeroUnit ? ' hero' : '') + (alive ? '' : ' dead') + flash + '">' +
+                '<button type="button" class="tr-card-main" data-tr-move="' + s.id + '" data-side="' + side + '">' +
+                '<span class="tr-ico">' + (cls.icon || '⚔️') + '</span>' +
+                '<span class="tr-main"><span class="tr-name">' + s.name + badge + '</span>' +
+                '<span class="tr-sub">Lv.' + (s.level || 1) + ' · HP ' + hpPct + '%' + (alive ? '' : ' · ✝') + '</span>' +
+                '<span class="tr-hpbar"><i style="width:' + hpPct + '%"></i></span></span>' +
+                '<span class="tr-dir">' + dir + '</span></button>' + crown + '</div>';
+        }
+        function transferColHtml(side, id) {
+            const dir = side === 'left' ? '→' : '←';
+            const isReserve = id === 0;
+            let leaderHtml = '', leaderId = null;
+            if (isReserve) {
+                const heroes = ROSTER.reserveAlive(saveData).filter(ROSTER.isLeaderHero);
+                leaderHtml = '<div class="tr-leader tr-leader-reserve"><span class="trl-k">🏰</span><span class="trl-main"><span class="trl-name">여명의 성채 대기</span><span class="trl-sub">' + (heroes.length ? ('영웅 대기 ' + heroes.length + '명 — 탭해서 부대로 배치') : '병사를 탭하면 반대쪽 부대로') + '</span></span></div>';
+            } else if (id === null) {
+                leaderHtml = '<div class="tr-leader tr-leader-empty"><span class="trl-k">＋</span><span class="trl-main"><span class="trl-name">새 부대 없음</span><span class="trl-sub">새 부대를 만들거나 왼쪽 병사를 탭</span></span></div>';
+            } else {
+                const lh = ROSTER.squadLeaderHero(saveData, id);
+                if (lh) {
+                    leaderId = lh.id;
+                    const cls = SOLDIER_CLASSES[lh.class] || {};
+                    const badge = lh.isHero ? '★ 특수' : ('◆ ' + (lh.grade || 'C') + '급');
+                    leaderHtml = '<button type="button" class="tr-leader tr-leader-ok" data-tr-move="' + lh.id + '" data-side="' + side + '">' +
+                        '<span class="trl-k">👑</span><span class="trl-main"><span class="trl-name">' + lh.name + ' <span class="trl-badge">' + badge + '</span></span>' +
+                        '<span class="trl-sub">' + (cls.name || lh.class) + ' · Lv.' + (lh.level || 1) + ' · 대장(영웅)</span></span><span class="tr-dir">' + dir + '</span></button>';
+                } else {
+                    leaderHtml = '<div class="tr-leader tr-leader-empty"><span class="trl-k">⚠</span><span class="trl-main"><span class="trl-name">대장(영웅) 비어 있음</span><span class="trl-sub">전투 불가 — 영웅을 넣으세요</span></span></div>';
+                }
+            }
+            let list = [];
+            if (id !== null) {
+                list = (id === 0 ? ROSTER.reserveSoldiers(saveData) : ROSTER.squadSoldiers(saveData, id)).filter(function (s) { return s.alive || s.isHero; });
+                if (leaderId) list = list.filter(function (s) { return s.id !== leaderId; });
+                list = list.filter(function (s) {
+                    if (transferFilter === 'all') return true;
+                    if (transferFilter === 'hero') return !!(s.isHero || s.isCommander);
+                    if (!s.alive) return false;
+                    return classBucket(s.class) === transferFilter;
+                });
+                list.sort(function (a, b) {
+                    const aa = (a.alive && a.hp > 0) ? 1 : 0, bb = (b.alive && b.hp > 0) ? 1 : 0;
+                    if (aa !== bb) return bb - aa;
+                    const ha = (a.isHero || a.isCommander) ? 1 : 0, hb = (b.isHero || b.isCommander) ? 1 : 0;
+                    if (ha !== hb) return hb - ha;
+                    return (b.level || 1) - (a.level || 1);
+                });
+            }
+            let cards = '';
+            if (id === null) {
+                cards = '<button type="button" class="tr-leader tr-leader-ok" data-sq-act="tr-newright" style="justify-content:center"><span class="trl-name">＋ 새 부대 만들기</span></button>';
+            } else {
+                list.forEach(function (s) { cards += transferCardHtml(s, side, id); });
+                if (!list.length) cards = '<div class="tr-empty">' + (transferFilter === 'all' ? (isReserve ? '대기 병력 없음' : '이 부대에 병사 없음') : '이 병과 병사 없음') + '</div>';
+            }
+            return '<div class="tr-col" data-side="' + side + '">' + leaderHtml + '<div class="tr-list" data-tr-list="' + side + '">' + cards + '</div></div>';
+        }
+        function squadTransferHtml() {
+            const filterDefs = [['all', '전체'], ['shield', '🛡'], ['sword', '⚔'], ['barbarian', '🪓'], ['archer', '🏹'], ['mage', '🔮'], ['hero', '★영웅']];
+            let fpills = '';
+            filterDefs.forEach(function (f) {
+                fpills += '<button type="button" class="tr-fpill' + (transferFilter === f[0] ? ' active' : '') + '" data-sq-act="tr-filter" data-f="' + f[0] + '">' + f[1] + '</button>';
+            });
+            let html = '<div class="tr-root">';
+            html += '<div class="tr-topline"><button type="button" class="sq-back" data-sq-act="back-list">← 편성</button><span class="tr-hint">탭 한 번으로 반대쪽 부대 이동</span></div>';
+            html += '<div class="tr-pick-row">';
+            html += '<div class="tr-pick left"><select id="tr-sel-left" aria-label="왼쪽 부대">' + transferSquadOptions(transferLeftId, 'left') + '</select>' + transferSummaryHtml(transferLeftId) + '</div>';
+            html += '<button type="button" class="tr-swap" data-sq-act="tr-swap" aria-label="좌우 바꾸기">⇄</button>';
+            html += '<div class="tr-pick right"><select id="tr-sel-right" aria-label="오른쪽 부대">' + transferSquadOptions(transferRightId, 'right') + '</select>' + transferSummaryHtml(transferRightId) + '</div>';
+            html += '</div>';
+            html += '<div class="tr-filter">' + fpills + '</div>';
+            html += '<div class="tr-cols">' + transferColHtml('left', transferLeftId) + transferColHtml('right', transferRightId) + '</div>';
+            html += '<div class="tr-foot"><button type="button" data-sq-act="tr-soldiers-right">병사만 →</button><button type="button" data-sq-act="tr-soldiers-left">← 병사만</button></div>';
+            html += '</div>';
+            return html;
         }
 
         function renderSquads() {
@@ -7190,19 +7541,38 @@
             const squads = saveData.squads || [];
             const aliveSqs = squads.filter(function (q) { return ROSTER.squadAlive(saveData, q.id).length > 0; });
             const battleReady = aliveSqs.filter(function (q) { return ROSTER.squadHasHero(saveData, q.id); }).length;
-            if (squadStep === 'squad' && !ROSTER.getSquad(saveData, squadViewId)) { squadStep = 'list'; squadViewId = null; }
+            if (squadStep === 'transfer') normalizeTransferState();
+            else if (squadStep === 'squad' && !ROSTER.getSquad(saveData, squadViewId)) { squadStep = 'list'; squadViewId = null; }
             if (squadStep === 'soldier' && !(saveData.soldiers || []).some(function (s) { return s.id === squadSoldierId; })) { squadStep = squadViewId ? 'squad' : 'list'; squadSoldierId = null; }
-            if (titleEl) titleEl.textContent = squadStep === 'list' ? '🛡 편성' : (squadStep === 'squad' ? '🛡 부대 상세' : '🛡 병사 상세');
-            if (subEl) subEl.textContent = '전투 가능 ' + battleReady + ' / ' + squads.length + '부대';
-            const key = squadStep + '|' + (squadViewId || '') + '|' + (squadSoldierId || '');
+            if (titleEl) titleEl.textContent = squadStep === 'list' ? '🛡 편성' : (squadStep === 'squad' ? '🛡 부대 상세' : (squadStep === 'transfer' ? '⇄ 부대 이동' : '🛡 병사 상세'));
+            if (subEl) subEl.textContent = squadStep === 'transfer' ? 'First Queen 4식 2열 편성' : ('전투 가능 ' + battleReady + ' / ' + squads.length + '부대');
+            const key = squadStep === 'transfer'
+                ? ('transfer|' + transferLeftId + '|' + transferRightId + '|' + transferFilter)
+                : (squadStep + '|' + (squadViewId || '') + '|' + (squadSoldierId || ''));
             const keepScroll = body._key === key ? body.scrollTop : 0;
             body._key = key;
+            if (squadStep === 'transfer') {
+                const ll = body.querySelector('.tr-list[data-tr-list="left"]');
+                const rr = body.querySelector('.tr-list[data-tr-list="right"]');
+                if (ll) transferScroll.left = ll.scrollTop;
+                if (rr) transferScroll.right = rr.scrollTop;
+            }
+            body.classList.toggle('tr-mode', squadStep === 'transfer');
             let html = '';
             if (squadStep === 'list') html = squadsListHtml();
             else if (squadStep === 'squad') html = squadDetailHtml(squadViewId);
+            else if (squadStep === 'transfer') html = squadTransferHtml();
             else html = soldierSheetHtml(squadSoldierId);
             body.innerHTML = html;
             body.scrollTop = keepScroll;
+            if (squadStep === 'transfer') {
+                const ll2 = body.querySelector('.tr-list[data-tr-list="left"]');
+                const rr2 = body.querySelector('.tr-list[data-tr-list="right"]');
+                if (ll2) ll2.scrollTop = transferScroll.left;
+                if (rr2) rr2.scrollTop = transferScroll.right;
+                transferFlash = null;
+            }
+            updatePauseHints();
         }
 
         function squadsListHtml() {
@@ -7225,6 +7595,7 @@
             html += '</div>';
             html += '<div class="sq-actions">' +
                 '<button type="button" class="sq-act-btn primary" data-sq-act="new"' + ((saveData.squads || []).length >= FQ4.maxSquads ? ' disabled' : '') + '>＋ 새 부대</button>' +
+                '<button type="button" class="sq-act-btn" data-sq-act="open-transfer" style="border-color:rgba(140,215,255,0.75);background:linear-gradient(180deg,#2f6fc0,#163860)">⇄ 부대 이동</button>' +
                 '<button type="button" class="sq-act-btn" data-sq-act="toggle-menu">⚡ 자동정리 ' + (squadMenuOpen ? '▴' : '▾') + '</button></div>';
             if (squadMenuOpen) {
                 const healCost = ROSTER.healAllCost(saveData);
@@ -7248,7 +7619,8 @@
             const formId = ROSTER.squadFormationId(sq);
             const st = squadStatusInfo(sq);
             let html = '<button type="button" class="sq-back" data-sq-act="back-list">← 부대 목록</button>';
-            html += '<div class="sqd-head"><div class="sqd-name">' + sq.id + '부대 · ' + sq.name + '</div>' +
+            html += '<div class="sqd-head"><div class="sqd-head-row"><div class="sqd-name">' + sq.id + '부대 · ' + sq.name + '</div>' +
+                '<button type="button" class="sq-move-btn" data-sq-act="open-transfer" data-sq-preset="' + sq.id + '">⇄ 이동</button></div>' +
                 '<div class="sqd-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive.length + '/' + total + '명 · 전투력 <b>' + ROSTER.squadPower(saveData, squadId) + '</b> · <span class="sqc-status st-' + st.cls + '">' + st.text + '</span></div></div>';
             let fbtns = '';
             ROSTER.FORMATION_IDS.forEach(function (fid) {
@@ -7317,7 +7689,7 @@
                 '<div class="ss-name-row"><span class="ss-title">' + s.name + '</span><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' +
                 (s.isHero ? '<span class="grade-badge g-S">★ 전설</span>' : (s.isCommander ? '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '급</span>' : '')) + '</div>' +
                 '<div class="ss-line">' + (cls.name || s.class) + (cls.role ? ' · ' + cls.role : '') + ' · <b>Lv.' + (s.level || 1) + '</b>' + (ROSTER.isSquadCaptain(saveData, s) ? ' · 👑 부대장' : '') + '</div>' +
-                '<div class="ss-line">' + (s.isHero ? '★ 특수 영웅 — 신전 부활 가능' : (s.isCommander ? '◆ 일반 영웅' : '일반 병사')) + (sq ? ' · ' + sq.id + '부대 ' + sq.name : '') + '</div></div></div>';
+                '<div class="ss-line">' + (s.isHero ? '★ 특수 영웅 — 신전 부활 가능' : (s.isCommander ? '◆ 일반 영웅' : '일반 병사')) + (sq ? ' · ' + sq.id + '부대 ' + sq.name : ' · 🏰 본진 대기 병력') + '</div></div></div>';
             html += '<div class="ss-bar-row"><b>HP</b><div class="ss-bar hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></div><span>' + Math.round(s.hp) + '/' + s.maxHp + '</span></div>';
             html += '<div class="ss-bar-row"><b>EXP</b><div class="ss-bar exp"><i style="width:' + Math.round(expR * 100) + '%"></i></div><span>' + Math.round(s.exp || 0) + '/' + (((s.level || 1) >= FQ4.maxLevel) ? 'MAX' : expNeed) + '</span></div>';
             html += '<div class="sd-stats"><div class="sd-stat">ATK<b>' + st.atk + '</b></div><div class="sd-stat">DEF<b>' + st.def + '</b></div><div class="sd-stat">MAX HP<b>' + st.maxHp + '</b></div></div>';
@@ -7342,11 +7714,13 @@
             (saveData.squads || []).forEach(function (q) {
                 html += '<button type="button" class="eq-chip' + (s.squadId === q.id ? ' on' : '') + '" data-movesquad="' + q.id + '"><b>' + q.id + '부대' + (s.squadId === q.id ? ' ✓' : '') + '</b>' + q.name + '</button>';
             });
+            html += '<button type="button" class="eq-chip' + (s.squadId === 0 ? ' on' : '') + '" data-movesquad="0"><b>🏰 대기' + (s.squadId === 0 ? ' ✓' : '') + '</b>본진 대기 병력</button>';
             if ((saveData.squads || []).length < FQ4.maxSquads) html += '<button type="button" class="eq-chip" data-sq-act="newsquad-for"><b>＋ 새 부대</b>이 병사를 새 부대로</button>';
             html += '</div>';
             html += '<div class="ss-actions">';
-            if (s.alive && !ROSTER.isSquadCaptain(saveData, s)) html += '<button type="button" class="ss-big-btn" data-sq-act="setcaptain">👑 ' + (sq ? sq.id + '부대' : '') + ' 부대장 임명</button>';
-            else if (s.alive) html += '<div class="ss-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
+            if (s.alive && sq && !ROSTER.isSquadCaptain(saveData, s)) html += '<button type="button" class="ss-big-btn" data-sq-act="setcaptain">👑 ' + sq.id + '부대 부대장 임명</button>';
+            else if (s.alive && sq) html += '<div class="ss-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
+            else if (s.alive) html += '<div class="ss-note">🏰 본진 대기 병력 — ⇄ 부대 이동에서 부대로 배치하면 그 부대의 대장(영웅)이 됩니다.</div>';
             if (!s.alive && s.isHero) {
                 const c = ROSTER.heroReviveCost(s);
                 const can = ROSTER.canReviveHero(saveData, s);
@@ -7358,8 +7732,63 @@
             return html;
         }
 
+        // ⇄ 부대 이동 보조 — 1탭 이동/대장 임명/병사만 일괄 이동
+        function transferTargetId(side) {
+            if (side === 'left') {
+                if (transferRightId === null) {
+                    const ns = ROSTER.createSquad(saveData);
+                    if (!ns) return null;
+                    transferRightId = ns.id;
+                    return ns.id;
+                }
+                return transferRightId;
+            }
+            return transferLeftId;
+        }
+        function transferMoveSoldier(soldierId, fromSide) {
+            const s = (saveData.soldiers || []).find(function (x) { return x.id === soldierId; });
+            if (!s) return false;
+            const src = fromSide === 'left' ? transferLeftId : transferRightId;
+            const dest = transferTargetId(fromSide);
+            if (dest === null) { squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.'); return false; }
+            if (src === dest) return false;
+            if (!ROSTER.moveSoldier(saveData, s.id, dest)) return false;
+            persistSave();
+            transferFlash = { id: s.id, side: fromSide === 'left' ? 'right' : 'left' };
+            squadsToast('🔄 ' + s.name + ' → ' + squadText(dest) + ((s.isHero || s.isCommander) ? ' (영웅)' : ''));
+            return true;
+        }
+        function transferBulk(side) {
+            const srcId = side === 'left' ? transferLeftId : transferRightId;
+            if (srcId === null) return;
+            const dest = transferTargetId(side);
+            if (dest === null) { squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.'); return; }
+            if (srcId === dest) return;
+            const list = ROSTER.squadSoldiers(saveData, srcId).filter(function (s) { return s.alive && s.hp > 0 && !(s.isHero || s.isCommander); });
+            let n = 0;
+            list.forEach(function (s) { if (ROSTER.moveSoldier(saveData, s.id, dest)) n++; });
+            if (n) { persistSave(); squadsToast('🔄 병사 ' + n + '명 → ' + squadText(dest)); }
+            else squadsToast('이동할 일반 병사가 없습니다.');
+        }
+
         function onSquadsClick(t) {
             if (!saveData) return;
+            const trMove = t.getAttribute('data-tr-move');
+            if (trMove) {
+                if (transferMoveSoldier(trMove, t.getAttribute('data-side') === 'right' ? 'right' : 'left')) renderSquads();
+                return;
+            }
+            const trLead = t.getAttribute('data-tr-lead');
+            if (trLead) {
+                const hs = (saveData.soldiers || []).find(function (x) { return x.id === trLead; });
+                if (hs && hs.squadId !== 0 && ROSTER.getSquad(saveData, hs.squadId) && hs.alive && (hs.isHero || hs.isCommander)) {
+                    ROSTER.setCaptain(saveData, hs.id);
+                    persistSave(); AUDIO.play('levelup');
+                    squadsToast('👑 ' + hs.name + ' — ' + squadText(hs.squadId) + ' 대장(영웅) 임명!');
+                    transferFlash = null;
+                }
+                renderSquads(); return;
+            }
             const openId = t.getAttribute('data-sq-open');
             if (openId) { squadViewId = parseInt(openId, 10); squadStep = 'squad'; squadSoldierId = null; renderSquads(); return; }
             const soldId = t.getAttribute('data-sq-sold');
@@ -7390,20 +7819,40 @@
             const act = t.getAttribute('data-sq-act');
             if (!act) return;
             if (act === 'close') { closeRoster(); return; }
+            if (act === 'open-transfer') {
+                const preset = t.getAttribute('data-sq-preset');
+                if (preset) openTransfer({ left: parseInt(preset, 10) });
+                else openTransfer({});
+                return;
+            }
+            if (act === 'tr-swap') {
+                if (transferRightId === null) return;
+                const swp = transferLeftId; transferLeftId = transferRightId; transferRightId = swp;
+                transferScroll = { left: 0, right: 0 };
+                renderSquads(); return;
+            }
+            if (act === 'tr-newright') {
+                const ns = ROSTER.createSquad(saveData);
+                if (ns) { persistSave(); transferRightId = ns.id; squadsToast('🚩 ' + ns.id + '부대 · ' + ns.name + ' 창설!'); }
+                else squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.');
+                renderSquads(); return;
+            }
+            if (act === 'tr-filter') { transferFilter = t.getAttribute('data-f') || 'all'; transferScroll = { left: 0, right: 0 }; renderSquads(); return; }
+            if (act === 'tr-soldiers-right') { transferBulk('left'); renderSquads(); return; }
+            if (act === 'tr-soldiers-left') { transferBulk('right'); renderSquads(); return; }
             if (act === 'back-list') { squadStep = 'list'; squadViewId = null; squadSoldierId = null; renderSquads(); return; }
             if (act === 'back-squad') { squadStep = squadViewId ? 'squad' : 'list'; squadSoldierId = null; renderSquads(); return; }
             if (act === 'go-tavern') { rosterSquadFilter = squadViewId || 0; openHq('tavern'); return; }
             if (act === 'toggle-menu') { squadMenuOpen = !squadMenuOpen; renderSquads(); return; }
             if (act === 'new') {
                 const nq = ROSTER.createSquad(saveData);
-                if (nq) { persistSave(); squadsToast('🚩 ' + nq.id + '부대 · ' + nq.name + ' 창설! 병사 상세에서 이 부대로 이동할 수 있습니다.'); renderSquads(); }
+                if (nq) { persistSave(); squadsToast('🚩 ' + nq.id + '부대 · ' + nq.name + ' 창설! ⇄ 부대 이동에서 병사를 넣을 수 있습니다.'); renderSquads(); }
                 else squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.');
                 return;
             }
             if (act === 'restinjured') {
                 const r = ROSTER.returnInjuredToBase(saveData); persistSave();
-                if (r.reason === 'no_slot') squadsToast('부대 정원(8개)이 꽉 차 본진에 둘 휴양 부대가 없습니다.');
-                else if (r.moved > 0) squadsToast('🚑 부상병 ' + r.moved + '명 → ' + r.squad.id + '부대 · ' + r.squad.name);
+                if (r.moved > 0) squadsToast('🚑 부상병 ' + r.moved + '명 → 🏰 본진 대기 병력 복귀 (여명의 성채에서 회복)');
                 else squadsToast('HP 50% 미만 부상병이 없습니다.');
                 renderSquads(); return;
             }
@@ -7456,7 +7905,7 @@
             else if (s.isCommander) badge = '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '</span>';
             return '<button type="button" class="sold-card' + (s.isHero ? ' hero' : (s.isCommander ? ' commander' : '')) + (s.alive ? '' : ' dead') + (rosterSelectedSoldier === s.id ? ' selected' : '') + '" data-sold="' + s.id + '">' +
                 '<span class="sc-top"><span class="sc-ico2">' + (cls.icon || '⚔️') + '</span><span class="sc-name2">' + s.name + '</span><span class="sc-lv">Lv.' + (s.level || 1) + '</span></span>' +
-                '<span class="sc-line"><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' + badge + (ROSTER.isSquadCaptain(saveData, s) ? '<span style="color:#ffd75e">👑 부대장</span>' : '') + '<span>' + (sq ? sq.id + '부대' : '') + '</span></span>' +
+                '<span class="sc-line"><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' + badge + (ROSTER.isSquadCaptain(saveData, s) && sq ? '<span style="color:#ffd75e">👑 부대장</span>' : '') + '<span>' + (sq ? sq.id + '부대' : (s.squadId === 0 ? '🏰 대기' : '')) + '</span></span>' +
                 '<span class="sc-line">' + (cls.name || s.class) + ' · ' + (s.alive ? ('HP ' + Math.round(s.hp) + '/' + s.maxHp) : '✝ 전사') + '</span>' +
                 '<span class="mini-hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></span>' +
                 (s.alive ? '<span class="mini-exp"><i style="width:' + Math.round(expR * 100) + '%"></i></span>' : '') +
@@ -7475,7 +7924,7 @@
             const a = s.armor ? ROSTER.ARMOR_MAP[s.armor] : null;
             let html = '<div class="sold-detail">';
             html += '<div class="sd-head"><span style="font-size:28px">' + (cls.icon || '⚔️') + '</span><div style="flex:1;min-width:0"><div class="sd-name">' + s.name + ' <span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span> ' + (s.isHero ? '<span class="grade-badge g-S">★ 전설</span>' : (s.isCommander ? '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '급</span>' : '')) + '</div>' +
-                '<div class="sd-sub">' + (cls.name || s.class) + ' · ' + (cls.role || '') + ' · ' + (sq ? sq.id + '부대 ' + sq.name : '') + '</div>' +
+                '<div class="sd-sub">' + (cls.name || s.class) + ' · ' + (cls.role || '') + ' · ' + (sq ? sq.id + '부대 ' + sq.name : (s.squadId === 0 ? '🏰 본진 대기 병력' : '')) + '</div>' +
                 '<div class="sd-sub">' + (s.isHero ? '★ 전설 영웅 — 신전 부활 가능 · 사망 시 장비 소실' : (s.isCommander ? '◆ 일반 영웅 — 영구 사망 · 장비 소실' : '일반 병사 — 영구 사망 · 장비 소실')) + '</div></div><button class="td-x" data-r="unselect" type="button">✕</button></div>';
             html += '<div class="sd-sub">Lv.<b>' + (s.level || 1) + '</b> · EXP ' + Math.round(s.exp || 0) + ' / ' + ((s.level || 1) >= FQ4.maxLevel ? 'MAX' : expNeed) + '</div><div class="mini-exp"><i style="width:' + Math.round(expR * 100) + '%"></i></div>';
             html += '<div class="sd-sub">HP <b>' + Math.round(s.hp) + ' / ' + s.maxHp + '</b></div><div class="mini-hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></div>';
@@ -7497,12 +7946,13 @@
                 invA.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="armor" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.def + '·HP' + it.def.hp + '</b>보유 ' + it.count + '</button>'; });
                 html += '</div>';
             }
-            if (s.alive && !ROSTER.isSquadCaptain(saveData, s)) html += '<div class="sd-sec">지휘</div><button type="button" class="sc-btn2 green" data-r="setcaptain" data-sold="' + s.id + '">👑 이 부대의 부대장으로 임명 (조이스틱 지휘)</button>';
-            else if (s.alive) html += '<div class="roster-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
+            if (s.alive && sq && !ROSTER.isSquadCaptain(saveData, s)) html += '<div class="sd-sec">지휘</div><button type="button" class="sc-btn2 green" data-r="setcaptain" data-sold="' + s.id + '">👑 이 부대의 부대장으로 임명 (조이스틱 지휘)</button>';
+            else if (s.alive && sq) html += '<div class="roster-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
             html += '<div class="sd-sec">부대 이동</div><div class="equip-row">';
             (saveData.squads || []).forEach(function (q) {
                 html += '<button type="button" class="eq-chip' + (s.squadId === q.id ? ' on' : '') + '" data-movesquad="' + q.id + '"><b>' + q.id + '부대' + (s.squadId === q.id ? ' ✓' : '') + '</b>' + q.name + '</button>';
             });
+            html += '<button type="button" class="eq-chip' + (s.squadId === 0 ? ' on' : '') + '" data-movesquad="0"><b>🏰 대기' + (s.squadId === 0 ? ' ✓' : '') + '</b>본진 대기 병력</button>';
             if ((saveData.squads || []).length < FQ4.maxSquads) html += '<button type="button" class="eq-chip" data-r="newsquad-for"><b>＋ 새 부대 창설</b>이 병사를 새 부대로</button>';
             html += '</div>';
             if (!s.alive && s.isHero) {
@@ -7562,7 +8012,7 @@
             const now = Date.now();
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
             let html = hqTargetRow();
-            html += '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '1부대') + '</b>. 예비병은 시간이 지나면 다시 채워집니다.</div>';
+            html += '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '🏰 본진 대기 병력') + '</b>. 예비병은 시간이 지나면 다시 채워집니다.</div>';
             TERRITORIES.forEach(function (t) {
                 if (saveData.captured.indexOf(t.id) === -1) return;
                 const stock = ROSTER.refillConscript(saveData, t.id, now);
@@ -7604,7 +8054,7 @@
             const tv = saveData.tavern;
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
             let html = hqTargetRow();
-            html += '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 영웅이 없는 부대는 전투할 수 없으니 모집 후 <b>' + (tgt ? tgt.id + '부대' : '대상 부대') + '</b>에 꼭 배치하세요. (사망 시 영구 소멸 · 장비 소실)</div>';
+            html += '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 영웅이 없는 부대는 전투할 수 없으니 모집 후 <b>' + (tgt ? tgt.id + '부대' : '새 부대') + '</b>에 배치하세요. (사망 시 영구 소멸 · 장비 소실)</div>';
             if (ROSTER.canEmergencyHero(saveData)) {
                 html += '<div class="td-hero-block"><b>🚨 긴급 신병 대장 무료 임명</b><small>생존 영웅 0명 · 골드 부족 상태입니다. 여명의 성채 전용 — ◆ 일반 영웅 1명을 무료로 임명합니다.</small><button type="button" class="sc-btn2" data-r="emergency" style="align-self:flex-start">🚨 무료 임명</button></div>';
             }
@@ -7701,7 +8151,7 @@
             body.querySelectorAll('[data-movesquad]').forEach(function (btn) { btn.addEventListener('click', function () {
                 const sold = (saveData.soldiers || []).find(function (x) { return x.id === rosterSelectedSoldier; });
                 const sid = parseInt(btn.getAttribute('data-movesquad'), 10);
-                if (sold && ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); rosterToast(sold.name + ' → ' + sid + '부대 이동!'); renderRoster(); }
+                if (sold && ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); rosterToast(sold.name + ' → ' + squadText(sid) + ' 이동!'); renderRoster(); }
             }); });
             body.querySelectorAll('[data-formation]').forEach(function (btn) { btn.addEventListener('click', function () {
                 if (rosterSquadFilter) { changeSquadFormation(rosterSquadFilter, btn.getAttribute('data-formation')); renderRoster(); }
@@ -7713,7 +8163,7 @@
             const sold = (saveData.soldiers || []).find(function (x) { return x.id === rosterSelectedSoldier; });
             if (act === 'emergency') {
                 const s = ROSTER.emergencyCommander(saveData, shopTargetSquadId());
-                if (s) { persistSave(); AUDIO.play('recruit'); const cls = SOLDIER_CLASSES[s.class] || {}; rosterToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + s.squadId + '부대'); }
+                if (s) { persistSave(); AUDIO.play('recruit'); const cls = SOLDIER_CLASSES[s.class] || {}; rosterToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + squadText(s.squadId)); }
                 else rosterToast('긴급 임명 조건(생존 영웅 0명 · 골드 부족)이 아닙니다.');
                 renderRoster(); return;
             }
@@ -7731,15 +8181,14 @@
             if (act === 'restinjured') {
                 const r = ROSTER.returnInjuredToBase(saveData);
                 persistSave();
-                if (r.reason === 'no_slot') rosterToast('부대 정원(8개)이 꽉 차 본진에 둘 휴양 부대가 없습니다.');
-                else if (r.moved > 0) rosterToast('🚑 부상병 ' + r.moved + '명 → ' + r.squad.id + '부대 · ' + r.squad.name + ' (여명의 성채 본진)');
+                if (r.moved > 0) rosterToast('🚑 부상병 ' + r.moved + '명 → 🏰 본진 대기 병력 복귀 (여명의 성채에서 회복)');
                 else rosterToast('HP 50% 미만 부상병이 없습니다.');
                 renderRoster(); return;
             }
             if (act === 'autosort') {
                 const r = ROSTER.autoBalanceSquads(saveData);
                 persistSave();
-                rosterToast('⚡ 역할 자동 배치 — ' + r.squads + '개 부대 · 전열 ' + r.fronts + '명 / 원거리 ' + r.ranged + '명 정리 완료');
+                rosterToast(r.squads ? ('⚡ 역할 자동 배치 — ' + r.squads + '개 부대 · 전열 ' + r.fronts + '명 / 원거리 ' + r.ranged + '명 정리 완료') : '배치할 부대가 없습니다 — 🛡 편성에서 새 부대를 만드세요.');
                 renderRoster(); return;
             }
             if (act === 'autoequip') {
@@ -7777,7 +8226,7 @@
                 const rs = ROSTER.recruitTavern(saveData, btn.getAttribute('data-cand'), shopTargetSquadId());
                 if (rs) {
                     persistSave(); AUDIO.play('recruit');
-                    rosterToast('◆ ' + rs.name + ' (' + rs.grade + '급 ' + (SOLDIER_CLASSES[rs.class] || {}).name + ') 모집! → ' + rs.squadId + '부대');
+                    rosterToast('◆ ' + rs.name + ' (' + rs.grade + '급 ' + (SOLDIER_CLASSES[rs.class] || {}).name + ') 모집! → ' + squadText(rs.squadId));
                     rosterSelectedSoldier = rs.id;
                 } else rosterToast('골드가 부족합니다.');
                 renderRoster(); return;
@@ -7791,7 +8240,7 @@
                 const list = ROSTER.conscript(saveData, tid, shopTargetSquadId(), 3, Date.now());
                 if (list.length) {
                     persistSave(); AUDIO.play('recruit');
-                    rosterToast('📯 ' + list.map(function (x) { return x.name + '(' + x.race + ')'; }).join(', ') + ' 징병 완료! → ' + shopTargetSquadId() + '부대');
+                    rosterToast('📯 ' + list.map(function (x) { return x.name + '(' + x.race + ')'; }).join(', ') + ' 징병 완료! → ' + squadText(list[0].squadId));
                 } else rosterToast('예비병·골드·식량이 부족합니다.');
                 renderRoster(); return;
             }
@@ -7865,10 +8314,32 @@
             if (sqClose) sqClose.addEventListener('click', function (e) { e.currentTarget.blur(); closeRoster(); });
             const sqBody = document.getElementById('squads-body');
             if (sqBody) sqBody.addEventListener('click', function (e) {
-                const t = (e.target && e.target.closest) ? e.target.closest('[data-sq-open],[data-sq-sold],[data-sq-act],[data-formation],[data-unequip],[data-equip],[data-movesquad]') : null;
+                const t = (e.target && e.target.closest) ? e.target.closest('[data-sq-open],[data-sq-sold],[data-sq-act],[data-formation],[data-unequip],[data-equip],[data-movesquad],[data-tr-move],[data-tr-lead]') : null;
                 if (!t || !sqBody.contains(t) || t.disabled) return;
                 if (t.blur) t.blur();
                 onSquadsClick(t);
+            });
+            if (sqBody) sqBody.addEventListener('change', function (e) {
+                const id = e.target && e.target.id;
+                if (id !== 'tr-sel-left' && id !== 'tr-sel-right') return;
+                const raw = e.target.value;
+                if (raw === 'new') {
+                    const ns = ROSTER.createSquad(saveData);
+                    if (ns) { persistSave(); transferRightId = ns.id; squadsToast('🚩 ' + ns.id + '부대 · ' + ns.name + ' 창설!'); }
+                    else { squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.'); }
+                    renderSquads(); return;
+                }
+                const val = parseInt(raw, 10);
+                if (isNaN(val)) return;
+                if (id === 'tr-sel-left') {
+                    if (val === transferRightId) transferRightId = transferLeftId;
+                    transferLeftId = val;
+                } else {
+                    if (val === transferLeftId) transferLeftId = transferRightId;
+                    transferRightId = val;
+                }
+                transferScroll = { left: 0, right: 0 };
+                renderSquads();
             });
             const wAudio = document.getElementById('w-audio-btn');
             if (wAudio) wAudio.addEventListener('click', function (e) { e.currentTarget.blur(); toggleAudio(); });
@@ -7967,6 +8438,7 @@
             activeTheme = stageCfg.theme;
             activeFaction = stageCfg.faction;
             battleCaptures = []; battleCasualties = []; pendingJoins = [];
+            battleHeroDisband = null;
 
             if (worldMap) { worldMap.onBattleStart({ mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, squads: sqIds }); worldMap.hide(); }
             hideAllOverlays();
@@ -8168,6 +8640,9 @@
                 const st = wm.state;
                 return {
                     visible: st.visible, speed: st.speed, paused: st.paused,
+                    autoPaused: !!st.autoPaused, speedBeforeAutoPause: st.speedBeforeAutoPause,
+                    mapTime: Number((st.mapTime || 0).toFixed(2)), invasionCount: st.invasionCount || 0,
+                    invasionsAllowed: wm.invasionsAllowed ? wm.invasionsAllowed() : null,
                     selectedSquad: wm.selectedSquadId, selectedTown: wm.selectedTownId,
                     squads: (saveData.squads || []).map(function (sq) {
                         const sum = wm.squadSummary(sq.id) || {};
@@ -8175,7 +8650,8 @@
                     }),
                     enemies: wm.getEnemies().map(function (e) { return { id: e.id, townId: e.townId, name: e.name, x: Number(e.pos.x.toFixed(1)), y: Number(e.pos.y.toFixed(1)), state: e.state, invTownId: e.invTownId, respawnAt: !!e.respawnAt, immune: e.immuneUntil > Date.now() }; }),
                     floats: st.floats.map(function (f) { return f.text; }),
-                    invasionTimer: Math.round(st.invasionTimer)
+                    invasionTimer: Math.round(st.invasionTimer),
+                    reserve: ROSTER.reserveSoldiers(saveData).map(function (s) { return { id: s.id, name: s.name, alive: s.alive, hp: Math.round(s.hp), maxHp: s.maxHp, isHero: !!(s.isHero || s.isCommander), squadId: s.squadId }; })
                 };
             },
             get squads() {
@@ -8188,7 +8664,7 @@
                 });
             },
             get roster() {
-                return { open: rosterOpen, tab: rosterTab, squadFilter: rosterSquadFilter, selected: rosterSelectedSoldier, squadOpen: squadOpen, squadStep: squadStep, squadViewId: squadViewId, squadSoldierId: squadSoldierId, squadMenuOpen: squadMenuOpen, inventory: JSON.parse(JSON.stringify(saveData.inventory || {})), tavern: saveData.tavern ? JSON.parse(JSON.stringify(saveData.tavern)) : null, flags: JSON.parse(JSON.stringify(saveData.flags || {})) };
+                return { open: rosterOpen, tab: rosterTab, squadFilter: rosterSquadFilter, selected: rosterSelectedSoldier, squadOpen: squadOpen, squadStep: squadStep, squadViewId: squadViewId, squadSoldierId: squadSoldierId, squadMenuOpen: squadMenuOpen, transfer: { left: transferLeftId, right: transferRightId, filter: transferFilter }, inventory: JSON.parse(JSON.stringify(saveData.inventory || {})), tavern: saveData.tavern ? JSON.parse(JSON.stringify(saveData.tavern)) : null, flags: JSON.parse(JSON.stringify(saveData.flags || {})) };
             },
             get heroRule() {
                 if (!saveData) return null;
@@ -8438,6 +8914,21 @@
                 setSpeed: function (n) { worldMap.setSpeed(n); if (phase === 'map') renderWorldUI(); return worldMap.speed; },
                 selectSquad: function (id) { worldMap.selectSquad(id); return worldMap.selectedSquadId; },
                 openSquads: function (opts) { openSquads(opts); return { step: squadStep, squadId: squadViewId, soldierId: squadSoldierId }; },
+                openTransfer: function (opts) { openTransfer(opts || {}); return { step: squadStep, left: transferLeftId, right: transferRightId, filter: transferFilter }; },
+                transferMove: function (soldierId, fromSide) { const ok = transferMoveSoldier(soldierId, fromSide || 'left'); if (ok) renderSquads(); return ok; },
+                closeSquads: function () { closeRoster(); return { open: squadOpen, squads: (saveData.squads || []).map(function (q) { return q.id; }) }; },
+                setMapTime: function (sec) { if (worldMap) worldMap.state.mapTime = Math.max(0, Number(sec) || 0); return worldMap ? worldMap.state.mapTime : null; },
+                setInvasionTimer: function (ms) { if (worldMap) worldMap.state.invasionTimer = Math.max(0, Number(ms) || 0); return worldMap ? worldMap.state.invasionTimer : null; },
+                simulateSquadHeroDeath: function (squadId) {
+                    // 전투에서 그 부대의 영웅(★/◆)이 전사한 상황과 같은 후처리 — finalizeBattleCasualties 와 동일한 cleanup 호출
+                    let n = 0;
+                    (saveData.soldiers || []).forEach(function (s) { if (s.squadId === squadId && (s.isHero || s.isCommander) && s.alive) { ROSTER.applyDeath(saveData, s); n++; } });
+                    ROSTER.syncHeroes(saveData);
+                    battleHeroDisband = ROSTER.cleanupHerolessSquads(saveData);
+                    persistSave();
+                    if (phase === 'map') renderWorldUI();
+                    return { died: n, disband: battleHeroDisband, squads: (saveData.squads || []).map(function (q) { return q.id; }), reserve: ROSTER.reserveSoldiers(saveData).length };
+                },
                 openHq: function (tab) { openHq(tab); return rosterTab; },
                 squadsClick: function (selector) {
                     const body = document.getElementById('squads-body');

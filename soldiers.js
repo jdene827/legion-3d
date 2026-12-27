@@ -215,8 +215,12 @@ export function makeSoldier(save, spec, squadId) {
 export function addSoldier(save, spec, squadId) {
     if (!save.soldiers) save.soldiers = [];
     if (save.soldiers.length >= FQ4.maxSoldiers) return null;
-    const sq = getSquad(save, squadId) || save.squads[0];
-    const s = makeSoldier(save, spec, sq ? sq.id : 1);
+    let sid = squadId;
+    if (sid !== RESERVE_ID) {
+        const sq = getSquad(save, sid) || (save.squads && save.squads[0]);
+        sid = sq ? sq.id : RESERVE_ID;
+    }
+    const s = makeSoldier(save, spec, sid);
     save.soldiers.push(s);
     syncHeroes(save);
     return s;
@@ -267,7 +271,7 @@ export function createSquad(save, name) {
 }
 
 export function disbandSquad(save, id) {
-    if (!save.squads || save.squads.length <= 1) return false;
+    if (!save.squads) return false;
     const sq = getSquad(save, id);
     if (!sq) return false;
     const members = save.soldiers.filter(function (s) { return s.squadId === id; });
@@ -287,7 +291,8 @@ export function renameSquad(save, id, name) {
 
 export function moveSoldier(save, soldierId, squadId) {
     const s = save.soldiers.find(function (x) { return x.id === soldierId; });
-    if (!s || !getSquad(save, squadId)) return false;
+    if (!s) return false;
+    if (squadId !== RESERVE_ID && !getSquad(save, squadId)) return false;
     s.squadId = squadId;
     return true;
 }
@@ -309,6 +314,66 @@ export function isSquadCaptain(save, s) {
 export function squadSoldiers(save, squadId) {
     return save.soldiers.filter(function (s) { return s.squadId === squadId; });
 }
+// ------------------------------------------------------------
+//  🏰 본진 대기 병력 (squadId === 0)
+//  First Queen 4식 편성 — 부대가 없는 병사는 여명의 성채에서 대기하며 회복한다.
+// ------------------------------------------------------------
+export const RESERVE_ID = 0;
+export const RESERVE_NAME = '🏰 본진 대기 병력';
+
+export function squadLabel(save, id) {
+    if (id === RESERVE_ID) return RESERVE_NAME;
+    const sq = getSquad(save, id);
+    return sq ? (sq.id + '부대 · ' + sq.name) : (id + '부대');
+}
+
+export function reserveSoldiers(save) {
+    return ((save && save.soldiers) || []).filter(function (s) { return s.squadId === RESERVE_ID; });
+}
+export function reserveAlive(save) {
+    return ((save && save.soldiers) || []).filter(function (s) { return s.squadId === RESERVE_ID && s.alive && s.hp > 0; });
+}
+
+// 부대의 대장(영웅): 부대장으로 임명된 영웅이 있으면 그 영웅, 없으면 첫 번째 생존 영웅
+// (★ 특수 영웅 · ◆ 일반 영웅 모두 영웅으로 대우)
+export function squadLeaderHero(save, squadId) {
+    const alive = squadAlive(save, squadId);
+    if (!alive.length) return null;
+    const first = alive[0];
+    if (isLeaderHero(first)) return first;
+    for (let i = 0; i < alive.length; i++) if (isLeaderHero(alive[i])) return alive[i];
+    return null;
+}
+
+// 🏆 First Queen 4 규칙: 영웅(★/◆)이 없는 부대는 해산되고 생존 병사 전원이 본진 대기 병력으로 복귀한다.
+// - 편성 화면을 닫을 때 · 전투 종료 직후 · 저장 데이터 로드 시 호출된다.
+// - 편성 화면 안에서는 일시적으로 영웅 없는 부대를 허용해 자유롭게 부대장을 바꿀 수 있다.
+// - 어떤 경우에도 생존 병사는 삭제되지 않는다 (squadId 0으로 이동).
+export function cleanupHerolessSquads(save) {
+    const res = { squads: [], aliveMoved: 0, totalMoved: 0, emptyRemoved: 0 };
+    if (!save || !Array.isArray(save.squads)) return res;
+    const keep = [], drop = [];
+    save.squads.forEach(function (q) {
+        if (squadHasHero(save, q.id)) keep.push(q);
+        else drop.push(q);
+    });
+    if (!drop.length) return res;
+    drop.forEach(function (q) {
+        const members = (save.soldiers || []).filter(function (s) { return s.squadId === q.id; });
+        let aliveN = 0;
+        members.forEach(function (s) {
+            s.squadId = RESERVE_ID;
+            if (s.alive && s.hp > 0) aliveN++;
+        });
+        res.squads.push({ id: q.id, name: q.name, moved: aliveN, total: members.length });
+        res.aliveMoved += aliveN;
+        res.totalMoved += members.length;
+        if (!members.length) res.emptyRemoved++;
+    });
+    save.squads = keep;
+    return res;
+}
+
 export function squadAlive(save, squadId) {
     return save.soldiers.filter(function (s) { return s.squadId === squadId && s.alive && s.hp > 0; });
 }
@@ -551,26 +616,20 @@ export function ensureRestSquad(save) {
     return sq;
 }
 
-// 🚑 부상병(HP 50% 미만)을 본진(여명의 성채)의 휴양 부대로 귀환
+// 🚑 부상병(HP 50% 미만)을 여명의 성채 '🏰 본진 대기 병력'(squadId 0)으로 귀환 → 본진에서 회복
+// (영웅 없는 휴양 부대를 새로 만들지 않는다 — 대기 병력은 부대 수에 포함되지 않음)
 export function returnInjuredToBase(save, hpRatio) {
     const thr = hpRatio === undefined ? 0.5 : hpRatio;
-    const rest = ensureRestSquad(save);
-    if (!rest) return { moved: 0, squad: null, reason: 'no_slot' };
-    const home = TOWN_MAP.home || WORLD_TOWNS[0];
-    rest.dispatchTown = 'home';
-    rest.state = 'idle';
-    rest.target = null; rest.destTown = null;
-    rest.dispatchSince = Date.now();
-    rest.pos = { x: home.x + Math.min(24, (rest.id || 1) * 6), y: home.y + 16 };
     const ids = [];
     (save.soldiers || []).forEach(function (s) {
-        if (!s.alive || s.squadId === rest.id) return;
+        if (!s.alive || s.squadId === RESERVE_ID) return;
+        if (s.isHero || s.isCommander) return;   // 영웅(대장)은 부대에 남는다
         if ((s.maxHp || 1) > 0 && (s.hp / (s.maxHp || 1)) < thr) {
-            s.squadId = rest.id;
+            s.squadId = RESERVE_ID;
             ids.push(s.id);
         }
     });
-    return { moved: ids.length, squad: rest, ids: ids };
+    return { moved: ids.length, ids: ids, squad: null, toReserve: true };
 }
 
 // 🧰 빈 장비 슬롯만 자동 장착 (이미 장착된 장비는 절대 덮지 않음)
@@ -625,8 +684,15 @@ export function autoBalanceSquads(save) {
     if (!squads.length) return { moved: 0, squads: 0 };
     const sqIds = {};
     squads.forEach(function (q) { sqIds[q.id] = true; });
-    const alive = (save.soldiers || []).filter(function (s) { return s.alive && sqIds[s.squadId]; });
-    if (!alive.length) return { moved: 0, squads: squads.length };
+    // 영웅(★/◆)은 부대장으로서 각 부대에 그대로 둔다 — 일반 병사만 전열/원거리 균형 재배치
+    const alive = (save.soldiers || []).filter(function (s) { return s.alive && sqIds[s.squadId] && !(s.isHero || s.isCommander); });
+    const heroBySquad = {};
+    (save.soldiers || []).forEach(function (s) {
+        if (s.alive && sqIds[s.squadId] && (s.isHero || s.isCommander)) {
+            (heroBySquad[s.squadId] = heroBySquad[s.squadId] || []).push(s);
+        }
+    });
+    if (!alive.length) return { moved: 0, squads: squads.length, alive: 0, fronts: 0, ranged: 0 };
     const fronts = [], ranged = [];
     alive.forEach(function (s) {
         const st = soldierStats(s);
@@ -675,6 +741,8 @@ export function autoBalanceSquads(save) {
     const ordered = [];
     let moved = 0;
     squads.forEach(function (q) {
+        // 각 부대의 영웅(대장)을 맨 앞에 고정 — 영웅 없는 부대가 생기지 않는다
+        (heroBySquad[q.id] || []).forEach(function (s) { ordered.push(s); });
         members[q.id].sort(function (a, b) {
             const ra = ROLE_RANK[a.class] === undefined ? 5 : ROLE_RANK[a.class];
             const rb = ROLE_RANK[b.class] === undefined ? 5 : ROLE_RANK[b.class];
@@ -792,7 +860,7 @@ export function conscript(save, townId, squadId, count, now) {
     const stock = refillConscript(save, townId, now);
     const pool = CONSCRIPT_POOLS[townId] || CONSCRIPT_POOLS.home;
     const sq = getSquad(save, squadId) || leaderSquadOf(save);
-    if (!sq) return [];
+    const targetSid = sq ? sq.id : RESERVE_ID;   // 부대가 하나도 없으면 🏰 본진 대기 병력으로
     let can = Math.min(count || 1, stock, 3);
     const out = [];
     for (let i = 0; i < can; i++) {
@@ -802,7 +870,7 @@ export function conscript(save, townId, squadId, count, now) {
         save.gold -= cost.gold;
         save.resources.food -= cost.food;
         const pick = pool[Math.floor(Math.random() * pool.length)];
-        const s = addSoldier(save, { race: pick.race, cls: pick.cls, level: 1, origin: townId }, sq.id);
+        const s = addSoldier(save, { race: pick.race, cls: pick.cls, level: 1, origin: townId }, targetSid);
         if (s) { out.push(s); }
     }
     if (out.length) save.conscript[townId].stock = Math.max(0, stock - out.length);
@@ -868,11 +936,12 @@ export function recruitTavern(save, candidateId, squadId) {
     if ((save.gold || 0) < c.cost) return null;
     if (save.soldiers.length >= FQ4.maxSoldiers) return null;
     save.gold -= c.cost;
-    const sq = getSquad(save, squadId) || leaderSquadOf(save);
+    let sq = getSquad(save, squadId) || leaderSquadOf(save);
+    if (!sq) sq = createSquad(save, '여명 기사단');   // 부대가 하나도 없으면 첫 영웅이 이끌 부대를 창설
     const s = addSoldier(save, {
         name: c.name, race: c.race, cls: c.cls, grade: c.grade, base: c.base, level: 1, origin: 'tavern',
         weapon: SOLDIER_CLASSES[c.cls].defWeapon, armor: SOLDIER_CLASSES[c.cls].defArmor
-    }, sq ? sq.id : 1);
+    }, sq ? sq.id : RESERVE_ID);
     t.candidates.splice(idx, 1);
     return s;
 }
@@ -889,17 +958,17 @@ export function makeConvertSoldier(save, raceKey, squadId) {
     return addSoldier(save, {
         name: pick.name, title: pick.title, race: pick.race, cls: pick.cls, level: 2,
         weapon: pick.weapon, armor: pick.armor, origin: 'convert'
-    }, sq ? sq.id : 3);
+    }, sq ? sq.id : RESERVE_ID);
 }
 
 export function tempSquadFor(save, pref) {
     const byPref = getSquad(save, pref);
     if (byPref) return byPref;
-    // fall back to a squad with fewest soldiers, or create a new one
+    // fall back to a squad with fewest soldiers (영웅이 이끄는 기존 부대에 합류)
     let best = null, bestN = 1e9;
     (save.squads || []).forEach(function (q) { const n = squadSoldiers(save, q.id).length; if (n < bestN) { bestN = n; best = q; } });
     if (best && bestN < 10) return best;
-    return createSquad(save) || best;
+    return best || null;
 }
 
 export function addEventJoiners(save, eventKey) {
@@ -951,7 +1020,11 @@ export function createDefaultRoster(save) {
 }
 
 export function normalizeRoster(save) {
-    if (!Array.isArray(save.squads) || !save.squads.length) { createDefaultRoster(save); return save; }
+    if (!Array.isArray(save.squads) || !save.squads.length) {
+        // 부대가 모두 해산된 저장 데이터 — 병사(대기 병력)가 남아 있으면 그대로 두고, 완전히 새 저장일 때만 시작 로스터 생성
+        if (!Array.isArray(save.soldiers) || !save.soldiers.length) { createDefaultRoster(save); return save; }
+        save.squads = [];
+    }
     if (!Array.isArray(save.soldiers)) save.soldiers = [];
     save.squads.forEach(function (q) {
         if (!q.pos || typeof q.pos.x !== 'number') {
@@ -986,7 +1059,12 @@ export function normalizeRoster(save) {
         s.maxHp = st.maxHp;
         if (s.alive) s.hp = Math.max(1, Math.min(s.maxHp, Math.round(s.hp || s.maxHp)));
         else s.hp = 0;
+        // squadId 0 = 🏰 본진 대기 병력. 존재하지 않는 부대를 가리키면 대기 병력으로 복귀 (병사 유실 없음)
+        if (s.squadId === undefined || s.squadId === null) s.squadId = RESERVE_ID;
+        else if (s.squadId !== RESERVE_ID && !getSquad(save, s.squadId)) s.squadId = RESERVE_ID;
     });
+    // 영웅(★/◆) 없는 부대는 정리: 생존 병사 전원을 🏰 본진 대기 병력으로 복귀시키고 부대 삭제
+    cleanupHerolessSquads(save);
     if (!save.inventory) save.inventory = emptyInventory();
     if (!save.inventory.weapons) save.inventory.weapons = {};
     if (!save.inventory.armors) save.inventory.armors = {};

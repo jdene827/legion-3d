@@ -77,6 +77,10 @@ export function createWorldMap(opts) {
         invasionTimer: 5000,
         battleLockUntil: 0,
         paused: false,
+        autoPaused: false,              // 🛡 편성 · 🏰 본진 등 모달을 여는 동안 자동 정지
+        speedBeforeAutoPause: null,     // 자동 정지 직전 속도 (닫으면 복원)
+        mapTime: 0,                     // 실제 지도 시간(초) — 초반 침공 유예 판정
+        invasionCount: 0,               // 이번 맵에서 발생한 침공 수 (검증용)
         lastReal: 0,
         trainingAcc: {},
         regenAcc: {},
@@ -624,7 +628,8 @@ export function createWorldMap(opts) {
             f.life += dt;
             if (f.life >= f.dur) state.floats.splice(i, 1);
         }
-        if (state.paused || state.speed === 0) { state.now = simNow(); return; }
+        if (state.paused || state.speed === 0 || state.autoPaused) { state.now = simNow(); return; }
+        state.mapTime += dt;            // 실제 지도 시간(초) — 속도·일시정지와 무관하게 흐르는 벽시계
         const simDt = dt * state.speed;
         const now = simNow();
         const tMs = nowMs();
@@ -712,6 +717,15 @@ export function createWorldMap(opts) {
             }
         }
 
+        // ---- 🏰 본진 대기 병력 (squadId === 0) — 여명의 성채에서 휴식·HP 회복 ----
+        const allSoldiers = save.soldiers || [];
+        for (let i = 0; i < allSoldiers.length; i++) {
+            const s = allSoldiers[i];
+            if (s.squadId !== 0 || !s.alive || !(s.hp > 0)) continue;
+            if (s.hp >= (s.maxHp || 1)) continue;
+            s.hp = Math.min(s.maxHp || 1, s.hp + (s.maxHp || 1) * FQ4.townRegenPctPerSec * simDt);
+        }
+
         // ---- enemy squads ----
         for (let i = 0; i < state.enemies.length; i++) {
             const e = state.enemies[i];
@@ -734,7 +748,7 @@ export function createWorldMap(opts) {
                 const wp = e.path[Math.min(e.pathIdx, e.path.length - 1)];
                 const dx = wp.x - e.pos.x, dy = wp.y - e.pos.y;
                 const d = Math.hypot(dx, dy);
-                const step = FQ4.enemySpeed * 1.08 * simDt;
+                const step = FQ4.enemySpeed * 1.08 * (FQ4.invasionEnemySpeedMul || 1) * simDt;
                 if (d <= step + 0.5) {
                     e.pos.x = wp.x; e.pos.y = wp.y;
                     e.pathIdx++;
@@ -775,10 +789,20 @@ export function createWorldMap(opts) {
         }
 
         // ---- enemy invasion timer ----
+        // 초반 유예: (점령 2곳 이상 + 지도 90초) 또는 지도 150초가 지나야 침공이 시작된다.
+        // 동시 침공은 최대 1부대, 침공 간 쿨다운은 75~95초 — 숨 돌릴 여유를 준다.
         state.invasionTimer -= simDt * 1000;
         if (state.invasionTimer <= 0) {
-            state.invasionTimer = FQ4.invasionIntervalMs * (0.8 + Math.random() * 0.5);
-            launchInvasion();
+            if (!invasionsAllowed()) {
+                state.invasionTimer = 1000;
+            } else if (state.enemies.filter(function (e) { return e.state === 'invade' && !e.respawnAt; }).length >= (FQ4.invasionMaxActive || 1)) {
+                state.invasionTimer = FQ4.invasionRetryMs || 6000;
+            } else {
+                const cdMin = FQ4.invasionCooldownMinMs || 75000;
+                const cdMax = FQ4.invasionCooldownMaxMs || 95000;
+                state.invasionTimer = Math.round(cdMin + Math.random() * Math.max(0, cdMax - cdMin));
+                launchInvasion();
+            }
         }
 
         // ---- collision: friendly squad meets enemy squad ----
@@ -824,12 +848,22 @@ export function createWorldMap(opts) {
         }
     }
 
+    // 초반 침공 유예 판정 — (점령 2곳 이상 && 지도 90초) || 지도 150초
+    function invasionsAllowed() {
+        const capN = save && Array.isArray(save.captured) ? save.captured.length : 0;
+        const minCap = FQ4.invasionGraceMinCaptured || 2;
+        const minSec = (FQ4.invasionGraceMinMs || 90000) / 1000;
+        const maxSec = (FQ4.invasionGraceMaxMs || 150000) / 1000;
+        return (capN >= minCap && state.mapTime >= minSec) || state.mapTime >= maxSec;
+    }
+
     function launchInvasion() {
         if (!save) return false;
+        if (!invasionsAllowed()) return false;   // 초반 유예 중에는 침공 없음
         const captured = WORLD_TOWNS.filter(function (t) { return save.captured.indexOf(t.id) !== -1; });
         if (!captured.length) return false;
         const active = state.enemies.filter(function (e) { return e.state === 'invade' && !e.respawnAt; });
-        if (active.length >= 3) return false;   // 최대 3개 부대 동시 침공 (측면 기습 포함)
+        if (active.length >= (FQ4.invasionMaxActive || 1)) return false;   // 동시 침공 최대 1부대
         const cands = state.enemies.filter(function (e) { return !e.respawnAt && e.state === 'patrol' && nowMs() >= e.immuneUntil; });
         if (!cands.length) return false;
         // pick a random probing squad (different homes probe different flanks)
@@ -854,6 +888,7 @@ export function createWorldMap(opts) {
         e.patrol = null;
         e.path = ids.map(function (id) { return { x: TOWN_MAP[id].x, y: TOWN_MAP[id].y }; });
         e.pathIdx = 0;
+        state.invasionCount = (state.invasionCount || 0) + 1;
         if (hooks.onToast) hooks.onToast('⚠ 침공 중! ' + e.icon + ' ' + e.name + ' → ' + best.icon + ' ' + best.name + ' (우회 루트로 접근!)');
         if (hooks.onInvasion) hooks.onInvasion(e.id, best.id);
         if (hooks.onChange) hooks.onChange();
@@ -1224,9 +1259,26 @@ export function createWorldMap(opts) {
     }
 
     // ---------------- lifecycle ----------------
+    function setAutoPause(on) {
+        on = !!on;
+        if (on === state.autoPaused) return state.autoPaused;
+        if (on) {
+            state.speedBeforeAutoPause = state.speed;
+            state.autoPaused = true;
+        } else {
+            const prev = state.speedBeforeAutoPause;
+            state.autoPaused = false;
+            state.speedBeforeAutoPause = null;
+            if (prev === 0 || prev === 1 || prev === 2) state.speed = prev;
+        }
+        if (hooks.onSpeed) hooks.onSpeed(state.speed);
+        if (hooks.onChange) hooks.onChange();
+        return state.autoPaused;
+    }
+
     function show() {
         state.visible = true;
-        state.paused = false;
+        state.paused = false;   // 자동 정지(autoPaused)는 유지 — 모달이 닫힐 때 해제된다
         state.lastReal = performance.now();
         state.now = performance.now();
         resize();
@@ -1243,6 +1295,8 @@ export function createWorldMap(opts) {
 
     function hide() {
         state.visible = false;
+        state.autoPaused = false;
+        state.speedBeforeAutoPause = null;
         if (save) save.lastWorldTick = nowMs();
         if (opts.persist) opts.persist();
     }
@@ -1263,6 +1317,10 @@ export function createWorldMap(opts) {
         state.floatAcc = {};
         state.battleLockUntil = 0;
         state.paused = false;
+        state.autoPaused = false;
+        state.speedBeforeAutoPause = null;
+        state.mapTime = 0;
+        state.invasionCount = 0;
         state.offlineDone = false;
     }
 
@@ -1272,6 +1330,7 @@ export function createWorldMap(opts) {
         show: show, hide: hide, resize: resize, update: update, draw: draw,
         pointerDown: pointerDown,
         setSpeed: setSpeed, getSpeed: function () { return state.speed; },
+        setAutoPause: setAutoPause, invasionsAllowed: invasionsAllowed,
         selectSquad: selectSquad, selectTown: selectTown,
         get selectedSquadId() { return state.selectedSquadId; },
         get selectedTownId() { return state.selectedTownId; },
