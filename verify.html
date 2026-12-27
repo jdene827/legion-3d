@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>legion-3d — 390×844 @2x 뷰포트 검증 하네스</title>
+<title>legion-3d — 390×844 / 390×700 뷰포트 검증 하네스</title>
 <style>
   html, body { margin: 0; padding: 0; background: #000; overflow-x: hidden; }
   #stage { transform-origin: top left; width: 390px; height: 844px; }
@@ -17,12 +17,15 @@
 (function () {
   var params = new URLSearchParams(location.search);
   var scale = parseFloat(params.get('scale') || '1') || 1;
+  var viewH = parseInt(params.get('h') || '844', 10) || 844;   // ?h=700 → 짧은 인앱 브라우저 높이
   var stage = document.getElementById('stage');
   stage.style.transform = 'scale(' + scale + ')';
+  stage.style.height = viewH + 'px';
   document.documentElement.style.width = (390 * scale) + 'px';
   document.body.style.width = (390 * scale) + 'px';
-  document.body.style.height = (844 * scale) + 'px';
+  document.body.style.height = (viewH * scale) + 'px';
   var msg = document.getElementById('msg');
+  msg.textContent = '390×' + viewH + ' @2x 하네스';
   if (params.get('clean') === '1') msg.style.display = 'none';
   fetch('./index.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
     var inject = '<scr' + 'ipt>' +
@@ -33,7 +36,8 @@
     var f = document.createElement('iframe');
     f.id = 'game';
     f.name = 'debug=1';
-    f.setAttribute('title', 'legion-3d 390x844');
+    f.setAttribute('title', 'legion-3d 390x' + viewH);
+    f.style.height = viewH + 'px';
     stage.appendChild(f);
     f.srcdoc = html;
   });

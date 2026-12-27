@@ -10,6 +10,8 @@ import * as ROSTER from './soldiers.js';
 
 const TOWN_MAP = {};
 WORLD_TOWNS.forEach(function (t) { TOWN_MAP[t.id] = t; });
+const TOWN_MIN_Y = Math.min.apply(null, WORLD_TOWNS.map(function (t) { return t.y; }));
+const TOWN_MAX_Y = Math.max.apply(null, WORLD_TOWNS.map(function (t) { return t.y; }));
 
 const ROAD_LIST = (function () {
     const out = [];
@@ -97,14 +99,28 @@ export function createWorldMap(opts) {
     function resize() {
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
-        const cw = Math.max(320, rect.width || 390);
-        const ch = Math.max(400, rect.height || 640);
+        const cw = Math.max(160, Math.round(rect.width) || 390);
+        const ch = Math.max(160, Math.round(rect.height) || 640);
         state.dpr = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.round(cw * state.dpr);
         canvas.height = Math.round(ch * state.dpr);
-        state.scale = Math.min(cw / W, ch / H);
-        state.offX = (cw - W * state.scale) / 2;
-        state.offY = (ch - H * state.scale) / 2;
+        // 지도 여백: 거점 그림(반지름 21px 원 · 위쪽 상태 배지 · 아래쪽 이름)은 CSS px 고정 크기라
+        // 캔버스가 낮아져도(거점 드로어 열림 · 짧은 인앱 브라우저) 맨 위 심연의 마왕성 배지와
+        // 맨 아래 여명의 성채 이름이 잘리지 않도록 그만큼 패딩을 확보한 뒤 남은 영역에 지도를 맞춘다.
+        const padX = 8;
+        let padTop = 6, padBottom = 6, sc = 1;
+        for (let i = 0; i < 5; i++) {
+            const availW = Math.max(80, cw - padX * 2);
+            const availH = Math.max(80, ch - padTop - padBottom);
+            sc = Math.min(availW / W, availH / H);
+            const nextTop = Math.max(6, Math.ceil(41 - TOWN_MIN_Y * sc));
+            const nextBottom = Math.max(6, Math.ceil(42 - (H - TOWN_MAX_Y) * sc));
+            if (nextTop === padTop && nextBottom === padBottom) break;
+            padTop = nextTop; padBottom = nextBottom;
+        }
+        state.scale = sc;
+        state.offX = padX + Math.max(0, (cw - padX * 2) - W * sc) / 2;
+        state.offY = padTop + Math.max(0, (ch - padTop - padBottom) - H * sc) / 2;
         buildTerrain(cw, ch);
     }
 
@@ -1082,12 +1098,13 @@ export function createWorldMap(opts) {
             ctx.strokeText(t.name, p.x, p.y + rad + 13);
             ctx.fillStyle = cap ? '#d9ffe9' : '#ffe1d6';
             ctx.fillText(t.name, p.x, p.y + rad + 13);
-            // status badge
+            // status badge (지도가 작게 그려질 때는 이웃 거점 배지와 겹치지 않게 짧은 문구)
             let badge = null, badgeCol = '#ffd75e', badgeBg = 'rgba(20,16,10,0.86)';
+            const compactBadge = state.scale < 0.62;
             if (inv) { badge = '⚠ 침공 중!'; badgeCol = '#fff'; badgeBg = 'rgba(196, 32, 32, 0.94)'; }
             else if (cap) {
                 const garr = aliveSquads().filter(function (q) { return q.dispatchTown === t.id; }).length;
-                if (garr) { badge = '🛡 ' + garr + '부대 수비/수련 중'; badgeCol = '#c9f6d8'; badgeBg = 'rgba(16, 52, 40, 0.9)'; }
+                if (garr) { badge = compactBadge ? ('🛡 ' + garr + '부대 수비') : ('🛡 ' + garr + '부대 수비/수련 중'); badgeCol = '#c9f6d8'; badgeBg = 'rgba(16, 52, 40, 0.9)'; }
                 else badge = t.hq ? '🏰 본진' : '✔ 점령';
             } else if (t.siege) {
                 const st = siegeStatus(t.id);
@@ -1095,7 +1112,7 @@ export function createWorldMap(opts) {
                 badgeCol = st.ok ? '#b8ffc9' : '#ffcf7a';
                 badgeBg = st.ok ? 'rgba(16, 62, 38, 0.92)' : 'rgba(64, 36, 8, 0.92)';
             } else {
-                badge = '적 점령 · Lv.' + t.recMin + '~' + t.recMax;
+                badge = compactBadge ? ('적 Lv.' + t.recMin + '~' + t.recMax) : ('적 점령 · Lv.' + t.recMin + '~' + t.recMax);
                 badgeCol = '#ffc4b8'; badgeBg = 'rgba(52, 14, 14, 0.88)';
             }
             if (inv) {
@@ -1202,37 +1219,45 @@ export function createWorldMap(opts) {
     function pointerDown(clientX, clientY) {
         if (!state.visible || !save) return null;
         const p = clientToMap(clientX, clientY);
-        // 1. friendly squad token
-        let hitSq = null, bestD = 20;
+        // 판정 반지름은 화면 px 기준 — 지도가 작아져도(드로어 열림 · 짧은 화면) 손가락 크기로 누를 수 있게
+        const pxToMap = 1 / Math.max(0.2, state.scale);
+        // 1. 가장 가까운 거점 (터치 반지름 26px)
+        let hitTown = null, townD = 26 * pxToMap;
+        WORLD_TOWNS.forEach(function (t) {
+            const d = dist(p.x, p.y, t.x, t.y);
+            if (d < townD) { townD = d; hitTown = t; }
+        });
+        // 2. 가장 가까운 아군 부대 토큰 (터치 반지름 20px)
+        let hitSq = null, bestD = 20 * pxToMap;
         aliveSquads().forEach(function (sq) {
             const d = dist(p.x, p.y, sq.pos.x, sq.pos.y);
             if (d < bestD) { bestD = d; hitSq = sq; }
         });
-        if (hitSq) {
-            selectSquad(hitSq.id);
-            return { type: 'squad', id: hitSq.id };
-        }
-        // 2. town
-        let hitTown = null; let td = 27;
-        WORLD_TOWNS.forEach(function (t) {
-            const d = dist(p.x, p.y, t.x, t.y);
-            if (d < td) { td = d; hitTown = t; }
-        });
-        if (hitTown) {
+        // 거점 위에 부대가 주차(집결)해 있어도, 거점이 손가락에 더 가까우면 거점을 먼저 연다
+        // (심연의 마왕성 위에 1부대가 서 있어도 탭 → 마왕성 드로어가 열려 ⚔ 전투 진입 가능)
+        if (hitTown && (!hitSq || townD <= bestD)) {
             state.selectedTownId = hitTown.id;
             if (state.selectedSquadId) {
                 const sq = ROSTER.getSquad(save, state.selectedSquadId);
                 if (sq && !sq.dispatchTown) {
-                    const off = hitTown.x < 180 ? 6 : -6;
-                    orderMarch(sq.id, hitTown.x + off, hitTown.y + 4, hitTown.id);
+                    const parked = dist(sq.pos.x, sq.pos.y, hitTown.x, hitTown.y) <= 12;
+                    const heading = sq.target && sq.state === 'march' && sq.destTown === hitTown.id;
+                    if (!parked && !heading) {
+                        const off = hitTown.x < 180 ? 6 : -6;
+                        orderMarch(sq.id, hitTown.x + off, hitTown.y + 4, hitTown.id);
+                    }
                 }
             }
             if (hooks.onSelectTown) hooks.onSelectTown(hitTown.id);
             if (hooks.onChange) hooks.onChange();
             return { type: 'town', id: hitTown.id };
         }
+        if (hitSq) {
+            selectSquad(hitSq.id);
+            return { type: 'squad', id: hitSq.id };
+        }
         // 3. enemy token
-        let hitEnemy = null, ed = 18;
+        let hitEnemy = null, ed = 18 * pxToMap;
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
             const d = dist(p.x, p.y, e.pos.x, e.pos.y);
