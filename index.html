@@ -327,12 +327,12 @@
             <div class="hud-row">
                 <span>리더 HP</span>
                 <div class="bar-container"><div id="leader-hp-fill" class="bar-fill"></div></div>
-                <span id="leader-hp-text">120/120</span>
+                <span id="leader-hp-text">300/300</span>
             </div>
             <div class="hud-row" id="boss-hud-row" style="display:none;">
                 <span style="color:#d98cff;">해골 군주</span>
                 <div class="bar-container"><div id="boss-hp-fill" class="bar-fill"></div></div>
-                <span id="boss-hp-text">600/600</span>
+                <span id="boss-hp-text">700/700</span>
             </div>
             <div class="teams-count">
                 <span class="ally-text">아군: <span id="ally-count">15</span>명</span>
@@ -380,6 +380,24 @@
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
+
+        // Runtime error recorder (used by live verification; read-only hook)
+        window.__legionErrors = [];
+        window.addEventListener('error', function (e) {
+            try { window.__legionErrors.push(String(e.message || (e.error && e.error.message) || e.error || 'error')); } catch (_) {}
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+            try { window.__legionErrors.push('unhandledrejection: ' + String(e.reason && e.reason.message ? e.reason.message : e.reason)); } catch (_) {}
+        });
+        (function () {
+            const orig = console.error.bind(console);
+            console.error = function () {
+                try {
+                    window.__legionErrors.push('console.error: ' + Array.prototype.slice.call(arguments).map(String).join(' '));
+                } catch (_) {}
+                orig.apply(null, arguments);
+            };
+        })();
 
         // ============================================================
         //  Constants & State
@@ -439,7 +457,7 @@
         let glowTex = null;
 
         // Camera
-        const CAM_DIR = new THREE.Vector3(0, 0.80, 0.60).normalize();
+        const CAM_DIR = new THREE.Vector3(0, 0.86, 0.51).normalize();
         const camLook = new THREE.Vector3(0, 1, 0);
         let clashPull = 0;
         let camKick = 0;
@@ -456,13 +474,26 @@
         const keys = { up: false, down: false, left: false, right: false };
         const lastMoveDir = new THREE.Vector3(0, 0, -1);
 
-        // Formation slots (gather)
-        const FORMATION = [];
-        for (let i = 0; i < 14; i++) {
-            const a = i * 2.399963229728653;
-            const r = 2.35 + (i % 3) * 0.72;
-            FORMATION.push(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r));
-        }
+        // Formation slots (gather) — wedge behind the leader (+Z is behind; forward is -Z)
+        const FORMATION = [
+            // 5 shields flank the leader
+            new THREE.Vector3(-2.5, 0, 0.8),
+            new THREE.Vector3(2.5, 0, 0.8),
+            new THREE.Vector3(-2.5, 0, 2.5),
+            new THREE.Vector3(2.5, 0, 2.5),
+            new THREE.Vector3(0, 0, 1.9),
+            // 5 swords
+            new THREE.Vector3(-1.25, 0, 3.4),
+            new THREE.Vector3(1.25, 0, 3.4),
+            new THREE.Vector3(-2.5, 0, 4.2),
+            new THREE.Vector3(2.5, 0, 4.2),
+            new THREE.Vector3(0, 0, 4.9),
+            // 4 archers in the rear
+            new THREE.Vector3(-1.3, 0, 6.0),
+            new THREE.Vector3(1.3, 0, 6.0),
+            new THREE.Vector3(-2.6, 0, 7.0),
+            new THREE.Vector3(2.6, 0, 7.0)
+        ];
 
         // Temp vectors
         const tmpV1 = new THREE.Vector3();
@@ -1285,38 +1316,38 @@
             // Ground ring
             let ring;
             if (unit.isBoss) {
-                ring = makeRingMesh(2.5, 3.25, 0xc06bff, 0.95);
-                const inner = makeRingMesh(1.75, 2.0, 0xff4060, 0.9);
-                const discMat = new THREE.MeshBasicMaterial({ color: 0x7a2bd6, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-                const disc = new THREE.Mesh(new THREE.CircleGeometry(3.0, 40), discMat);
+                ring = makeRingMesh(2.3, 3.0, 0xc06bff, 0.95);
+                const inner = makeRingMesh(1.58, 1.82, 0xff4060, 0.9);
+                const discMat = new THREE.MeshBasicMaterial({ color: 0x7a2bd6, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+                const disc = new THREE.Mesh(new THREE.CircleGeometry(2.75, 40), discMat);
                 disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; disc.renderOrder = 1;
                 root.add(ring); root.add(inner); root.add(disc);
                 unit.auraInner = inner;
                 unit.ringDisc = disc;
                 // boss warning ring
                 const wMat = new THREE.MeshBasicMaterial({ color: 0xff2440, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-                const wRing = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.55, 56), wMat);
+                const wRing = new THREE.Mesh(new THREE.RingGeometry(4.9, 5.25, 56), wMat);
                 wRing.rotation.x = -Math.PI / 2; wRing.position.y = 0.08; wRing.renderOrder = 4; wRing.visible = false;
                 root.add(wRing);
                 unit.warningRing = wRing;
                 // purple aura sprite
-                const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0x9b4dff, transparent: true, opacity: 0.34, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+                const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0x9b4dff, transparent: true, opacity: 0.24, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
                 const asp = new THREE.Sprite(am);
-                asp.scale.set(10, 10, 1); asp.position.set(0, 1.6, 0); asp.renderOrder = 2;
+                asp.scale.set(8, 8, 1); asp.position.set(0, 0.9, 0); asp.renderOrder = 1;
                 root.add(asp);
                 unit.auraSprite = asp;
             } else {
-                const r = unit.isLeader ? 1.15 : 0.72;
+                const r = unit.isLeader ? 1.05 : 0.68;
                 const color = unit.isLeader ? 0xffcf3a : (unit.team === 'ally' ? 0x2f9bff : 0xff3b30);
-                ring = makeRingMesh(r, r + 0.2, color, unit.isLeader ? 0.95 : 0.8);
+                ring = makeRingMesh(r, r + 0.19, color, unit.isLeader ? 0.9 : 0.78);
                 root.add(ring);
                 if (unit.isLeader) {
-                    const outer = makeRingMesh(1.6, 1.74, 0xffe08a, 0.55);
+                    const outer = makeRingMesh(1.46, 1.58, 0xffe08a, 0.42);
                     root.add(outer);
                     unit.leaderOuterRing = outer;
-                    const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0xffc44a, transparent: true, opacity: 0.40, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+                    const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0xffc44a, transparent: true, opacity: 0.24, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
                     const asp = new THREE.Sprite(am);
-                    asp.scale.set(5.4, 5.4, 1); asp.position.set(0, 0.35, 0); asp.renderOrder = 2;
+                    asp.scale.set(3.6, 3.6, 1); asp.position.set(0, 0.22, 0); asp.renderOrder = 1;
                     root.add(asp);
                     unit.auraSprite = asp;
                 }
@@ -1346,9 +1377,9 @@
             }
 
             // HP bar sprites
-            const w = unit.isBoss ? 4.2 : (unit.isLeader ? 1.7 : 1.15);
-            const h = unit.isBoss ? 0.3 : 0.12;
-            const hy = 2.3 * unit.scale + 0.6;
+            const w = unit.isBoss ? 4.0 : (unit.isLeader ? 1.6 : 1.05);
+            const h = unit.isBoss ? 0.28 : 0.11;
+            const hy = 2.3 * unit.scale + 0.55;
             const bgMat = new THREE.SpriteMaterial({ color: 0x0b0a12, opacity: 0.78, transparent: true, depthTest: false, depthWrite: false });
             const bg = new THREE.Sprite(bgMat);
             bg.scale.set(w + 0.1, h + 0.07, 1);
@@ -1416,35 +1447,35 @@
             // 1. Leader (Knight, gold aura ring, larger scale)
             leader = buildUnit({
                 team: 'ally', kind: 'leader', modelKey: 'Knight', variant: 'leader',
-                scale: 1.5, pos: new THREE.Vector3(0, 0, 14), facing: Math.PI,
-                hp: 120, speed: 13.5, radius: 0.95, attackRange: 3.3,
-                damage: 28, attackInterval: 0.5, isLeader: true, attackCooldown: 0
+                scale: 1.35, pos: new THREE.Vector3(0, 0, 8), facing: Math.PI,
+                hp: 300, speed: 13.5, radius: 0.9, attackRange: 3.3,
+                damage: 30, attackInterval: 0.5, isLeader: true, attackCooldown: 0
             });
 
             // 2. Allies: 5 shield knights, 5 sword knights, 4 hooded crossbow rogues
             const allyPlan = [
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 90, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.22, ranged: false },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 90, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.22, ranged: false },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 90, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.22, ranged: false },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 90, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.22, ranged: false },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 90, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.22, ranged: false },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 65, speed: 12.8, range: 2.4, dmg: 19, interval: 0.8, scale: 1.16, ranged: false },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 65, speed: 12.8, range: 2.4, dmg: 19, interval: 0.8, scale: 1.16, ranged: false },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 65, speed: 12.8, range: 2.4, dmg: 19, interval: 0.8, scale: 1.16, ranged: false },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 65, speed: 12.8, range: 2.4, dmg: 19, interval: 0.8, scale: 1.16, ranged: false },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 65, speed: 12.8, range: 2.4, dmg: 19, interval: 0.8, scale: 1.16, ranged: false },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 48, speed: 11.4, range: 15, dmg: 12, interval: 1.0, scale: 1.1, ranged: true },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 48, speed: 11.4, range: 15, dmg: 12, interval: 1.0, scale: 1.1, ranged: true },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 48, speed: 11.4, range: 15, dmg: 12, interval: 1.0, scale: 1.1, ranged: true },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 48, speed: 11.4, range: 15, dmg: 12, interval: 1.0, scale: 1.1, ranged: true }
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
+                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.6 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
+                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.58 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 },
+                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.55 }
             ];
             allyPlan.forEach(function (p, idx) {
                 const slot = FORMATION[idx];
-                const pos = new THREE.Vector3(leader.pos.x + slot.x, 0, leader.pos.z + slot.z + 1.0);
+                const pos = new THREE.Vector3(leader.pos.x + slot.x, 0, leader.pos.z + slot.z);
                 const ally = buildUnit({
                     team: 'ally', kind: p.type, modelKey: p.modelKey, variant: p.variant,
                     scale: p.scale, pos: pos, facing: Math.PI,
-                    hp: p.hp, speed: p.speed, radius: 0.62, attackRange: p.range,
+                    hp: p.hp, speed: p.speed, radius: p.radius, attackRange: p.range,
                     damage: p.dmg, attackInterval: p.interval, ranged: p.ranged, slot: idx
                 });
                 allies.push(ally);
@@ -1455,32 +1486,32 @@
             for (let i = 0; i < 18; i++) {
                 const row = Math.floor(i / 6);
                 const col = i % 6;
-                const pos = new THREE.Vector3((col - 2.5) * 2.4 + (rng() - 0.5) * 0.8, 0, -3.5 - row * 2.7 + (rng() - 0.5) * 0.8);
+                const pos = new THREE.Vector3((col - 2.5) * 2.4 + (rng() - 0.5) * 0.8, 0, -2.0 - row * 2.4 + (rng() - 0.5) * 0.8);
                 enemies.push(buildUnit({
                     team: 'enemy', kind: 'skel_melee', modelKey: 'Skeleton', variant: 'minion',
-                    scale: 1.2, pos: pos, facing: 0,
-                    hp: 55, speed: 9.8, radius: 0.65, attackRange: 2.3,
-                    damage: 11, attackInterval: 1.1
+                    scale: 1.05, pos: pos, facing: 0,
+                    hp: 55, speed: 8.8, radius: 0.62, attackRange: 2.3,
+                    damage: 7, attackInterval: 1.2
                 }));
             }
             for (let i = 0; i < 6; i++) {
-                const pos = new THREE.Vector3((i - 2.5) * 3.1, 0, -15.5 - (i % 2) * 1.6);
+                const pos = new THREE.Vector3((i - 2.5) * 3.1, 0, -10.5 - (i % 2) * 1.6);
                 enemies.push(buildUnit({
                     team: 'enemy', kind: 'skel_caster', modelKey: 'Skeleton', variant: 'caster',
-                    scale: 1.15, pos: pos, facing: 0,
-                    hp: 42, speed: 8.6, radius: 0.6, attackRange: 13.5,
-                    damage: 9, attackInterval: 1.7, ranged: true, isCaster: true
+                    scale: 1.0, pos: pos, facing: 0,
+                    hp: 45, speed: 8.0, radius: 0.58, attackRange: 12.5,
+                    damage: 6, attackInterval: 2.0, ranged: true, isCaster: true
                 }));
             }
 
-            // 4. Boss: 해골 군주 (Skeleton Warrior, 1.9x scale, purple/crimson aura)
+            // 4. Boss: 해골 군주 (Skeleton Warrior, ~2x scale, purple/crimson aura)
             boss = buildUnit({
                 team: 'enemy', kind: 'boss', modelKey: 'Skeleton', variant: 'boss',
-                scale: 2.3, pos: new THREE.Vector3(0, 0, -23), facing: 0,
-                hp: 600, speed: 6.5, radius: 2.2, attackRange: 4.4,
-                damage: 34, attackInterval: 1.7, isBoss: true, attackCooldown: 1.0
+                scale: 2.0, pos: new THREE.Vector3(0, 0, -19), facing: 0,
+                hp: 700, speed: 6.2, radius: 2.0, attackRange: 4.2,
+                damage: 28, attackInterval: 1.8, isBoss: true, attackCooldown: 1.0
             });
-            boss.smashTimer = 5.0;
+            boss.smashTimer = 7.5;
             boss.isSmashing = false;
             boss.smashT = 0;
         }
@@ -1749,12 +1780,12 @@
             const t = performance.now() * 0.001;
             if (leader && !leader.dead) {
                 if (leader.leaderOuterRing) leader.leaderOuterRing.scale.setScalar(1 + Math.sin(t * 3.2) * 0.05);
-                if (leader.auraSprite) leader.auraSprite.material.opacity = 0.32 + Math.sin(t * 4.0) * 0.1;
+                if (leader.auraSprite) leader.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.0) * 0.06;
             }
             if (boss && !boss.dead) {
                 if (boss.ring) boss.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
                 if (boss.auraInner) boss.auraInner.scale.setScalar(1 + Math.sin(t * 5 + 1) * 0.09);
-                if (boss.auraSprite) boss.auraSprite.material.opacity = 0.26 + Math.sin(t * 4.2) * 0.1;
+                if (boss.auraSprite) boss.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.2) * 0.07;
             }
         }
 
@@ -1793,7 +1824,7 @@
             for (let i = 0; i < targets.length; i++) {
                 const t = targets[i];
                 if (t.pos.distanceTo(leader.pos) <= R) {
-                    damageUnit(t, 85, '#ffd700');
+                    damageUnit(t, 95, '#ffd700');
                     if (!t.dead) {
                         const kb = tmpV2.subVectors(t.pos, leader.pos).setY(0);
                         if (kb.lengthSq() < 0.0001) kb.set(dashDir.x, 0, dashDir.z);
@@ -1958,24 +1989,35 @@
                 updateUnitAnim(ally, dt, moving);
             }
 
-            // Gentle ally-ally separation
-            for (let i = 0; i < allies.length; i++) {
-                const a = allies[i];
-                if (a.dead) continue;
-                for (let j = i + 1; j < allies.length; j++) {
-                    const b = allies[j];
-                    if (b.dead) continue;
-                    const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
-                    const d2 = dx * dx + dz * dz;
+        }
+
+        // Keep bodies from stacking into one blob (all alive units, boss pushes lightly)
+        function separateUnits() {
+            const list = [];
+            if (leader && !leader.dead) list.push(leader);
+            for (let i = 0; i < allies.length; i++) if (!allies[i].dead) list.push(allies[i]);
+            for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) list.push(enemies[i]);
+            if (boss && !boss.dead) list.push(boss);
+            for (let i = 0; i < list.length; i++) {
+                const a = list[i];
+                for (let j = i + 1; j < list.length; j++) {
+                    const b = list[j];
+                    const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
                     const minD = a.radius + b.radius;
+                    const d2 = dx * dx + dz * dz;
                     if (d2 > 0.0001 && d2 < minD * minD) {
                         const d = Math.sqrt(d2);
                         const push = (minD - d) * 0.5;
                         const nx = dx / d, nz = dz / d;
-                        a.pos.x += nx * push; a.pos.z += nz * push;
-                        b.pos.x -= nx * push; b.pos.z -= nz * push;
+                        const wa = a.isBoss ? 0.15 : 1;
+                        const wb = b.isBoss ? 0.15 : 1;
+                        a.pos.x -= nx * push * wa; a.pos.z -= nz * push * wa;
+                        b.pos.x += nx * push * wb; b.pos.z += nz * push * wb;
                     }
                 }
+            }
+            for (let i = 0; i < list.length; i++) {
+                list[i].root.position.copy(list[i].pos);
             }
         }
 
@@ -2056,8 +2098,8 @@
                     for (let i = 0; i < all.length; i++) {
                         const a = all[i];
                         if (!a || a.dead) continue;
-                        if (a.pos.distanceTo(boss.pos) <= 5.8) {
-                            damageUnit(a, 55, '#ff5b4d');
+                        if (a.pos.distanceTo(boss.pos) <= 5.6) {
+                            damageUnit(a, 45, '#ff5b4d');
                             if (!a.dead) {
                                 const kb = tmpV2.subVectors(a.pos, boss.pos).setY(0);
                                 if (kb.lengthSq() > 0.0001) {
@@ -2068,7 +2110,7 @@
                             }
                         }
                     }
-                    spawnShockwave(boss.pos, 0xc06bff, 6.8);
+                    spawnShockwave(boss.pos, 0xc06bff, 6.5);
                     addShake(0.5, 0.9);
                 }
                 boss.root.position.copy(boss.pos);
@@ -2088,7 +2130,7 @@
                 if (boss.smashTimer <= 0 && d < 11) {
                     boss.isSmashing = true;
                     boss.smashT = 0;
-                    boss.smashTimer = 7.0;
+                    boss.smashTimer = 7.5;
                     let spin = boss.actions.spin || boss.actions.idle;
                     const dur = playOneShot(boss, spin, true, 0.85);
                     boss.animLock = Math.max(BOSS_SMASH_TIME + 0.15, dur * 0.85);
@@ -2121,16 +2163,16 @@
         function updatePreviewCamera(dt) {
             previewT += dt;
             const a = previewT * 0.07;
-            const r = 27;
-            camera.position.set(Math.sin(a) * r, 15.5, Math.cos(a) * r);
+            const r = 30;
+            camera.position.set(Math.sin(a) * r, 19, Math.cos(a) * r);
             camera.lookAt(0, 1.2, -2);
         }
 
         function snapCameraToLeader() {
-            camLook.set(leader.pos.x, 1.0, leader.pos.z - 1.7);
+            camLook.set(leader.pos.x, 1.0, leader.pos.z - 0.9);
             const vFov = THREE.MathUtils.degToRad(camera.fov);
-            const distW = 5.7 / (Math.tan(vFov / 2) * camera.aspect);
-            const dist = THREE.MathUtils.clamp(distW, 18.5, 31);
+            const distW = 5.8 / (Math.tan(vFov / 2) * camera.aspect);
+            const dist = THREE.MathUtils.clamp(distW, 24, 34);
             camera.position.copy(camLook).addScaledVector(CAM_DIR, dist);
             camera.lookAt(camLook);
         }
@@ -2139,7 +2181,7 @@
             if (!leader) return;
             const k = 1 - Math.exp(-dt * 8);
             camLook.x += (leader.pos.x - camLook.x) * k;
-            camLook.z += ((leader.pos.z - 1.7) - camLook.z) * k;
+            camLook.z += ((leader.pos.z - 0.9) - camLook.z) * k;
             camLook.y = 1.0;
 
             // Clash pull-back: if enemies are close, widen the shot slightly
@@ -2158,9 +2200,9 @@
             if (camKick > 0) camKick = Math.max(0, camKick - dt * 4.0);
 
             const vFov = THREE.MathUtils.degToRad(camera.fov);
-            const halfW = 5.7 + clashPull * 1.15;
+            const halfW = 5.8 + clashPull * 1.2;
             const distW = halfW / (Math.tan(vFov / 2) * camera.aspect);
-            const dist = THREE.MathUtils.clamp(distW, 18.5, 31) + clashPull * 1.0 - camKick * 1.8;
+            const dist = THREE.MathUtils.clamp(distW, 24, 34) + clashPull * 1.2 - camKick * 1.8;
             const desired = tmpV1.copy(camLook).addScaledVector(CAM_DIR, dist);
             const s = 1 - Math.exp(-dt * 6);
             camera.position.x += (desired.x - camera.position.x) * s;
@@ -2236,6 +2278,9 @@
 
             // 4. Boss
             updateBoss(dt, allyTargets);
+
+            // 4.5 Body separation
+            separateUnits();
 
             // 5. Projectiles
             updateProjectiles(dt);
@@ -2593,6 +2638,7 @@
             get started() { return gameStarted; },
             get over() { return gameOver; },
             get loaded() { return { loaded: loadedList.slice(), failed: failedList.slice() }; },
+            get errors() { return window.__legionErrors.slice(); },
             get leader() {
                 return leader ? {
                     x: Number(leader.pos.x.toFixed(2)),
