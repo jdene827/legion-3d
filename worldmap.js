@@ -1062,6 +1062,7 @@ export function createWorldMap(opts) {
         // --- towns ---
         const gk = glyphK(state.scale);
         const townRad = 21 * gk;
+        const badgeQueue = [];   // 배지는 부대 토큰·이름표 위에 마지막으로 그린다
         WORLD_TOWNS.forEach(function (t) {
             const p = toScreen(t.x, t.y);
             const cap = save.captured.indexOf(t.id) !== -1;
@@ -1121,12 +1122,7 @@ export function createWorldMap(opts) {
                 badge = compactBadge ? ('적 Lv.' + t.recMin + '~' + t.recMax) : ('적 점령 · Lv.' + t.recMin + '~' + t.recMax);
                 badgeCol = '#ffc4b8'; badgeBg = 'rgba(52, 14, 14, 0.88)';
             }
-            if (inv) {
-                const pu = 0.5 + 0.5 * Math.sin(now * 0.016);
-                ctx.globalAlpha = 0.55 + 0.45 * pu;
-            }
-            drawBadge(badge, p.x, p.y - rad - 10 * gk, badgeCol, badgeBg, gk);
-            ctx.globalAlpha = 1;
+            badgeQueue.push({ text: badge, cx: p.x, cy: p.y - rad - 10 * gk, fg: badgeCol, bg: badgeBg, alpha: inv ? (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now * 0.016))) : 1 });
         });
 
         // --- enemy tokens ---
@@ -1179,6 +1175,13 @@ export function createWorldMap(opts) {
                 }
             });
         });
+
+        // --- town badges on top (부대 토큰·이름표·적 토큰이 거점 배지를 가리지 않게 마지막에) ---
+        badgeQueue.forEach(function (b) {
+            ctx.globalAlpha = b.alpha;
+            drawBadge(b.text, b.cx, b.cy, b.fg, b.bg, gk);
+        });
+        ctx.globalAlpha = 1;
 
         // --- floats ---
         for (let i = 0; i < state.floats.length; i++) {
