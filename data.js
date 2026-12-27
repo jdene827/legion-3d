@@ -33,6 +33,82 @@ export const TERRAIN_PALETTES = {
     ,mountain: { id: 'mountain', name: '산악',    sky: ['#1a1a26', '#3d4053', '#8b8fa3', '#d8d2c2'], fog: 0x8a8c9a, hemiSky: 0xe4e8f4, hemiGround: 0x2a2a30, sun: 0xdcdcd0, groundTint: 0xb0aca4, accent: '#ffd08a' }
 };
 
+// ---------- v6: Biome diorama themes per territory (sky dome / fog / light / ground art / ambient motes) ----------
+export const BIOMES = {
+    dawn: {
+        id: 'dawn', name: '여명', label: '여명의 성채 — 햇살 드는 초원',
+        sky: ['#22305f', '#7a4a72', '#e58a52', '#ffd49a'],
+        fog: 0xe2a06c, fogNear: 70, fogFar: 196,
+        hemiSky: 0xfff0d8, hemiGround: 0x3f3428, hemiInt: 1.02,
+        sun: 0xffe2b4, sunInt: 2.12, rim: 0x9fbcff, rimInt: 0.55,
+        ground: 'dawn', particle: { color: 0xffe08a, opacity: 0.85, kind: 'pollen' }
+    },
+    forest: {
+        id: 'forest', name: '숲', label: '엘프의 숲 — 이끼 낀 숲속 공터',
+        sky: ['#0c2622', '#1d5047', '#4e8f66', '#c4e79c'],
+        fog: 0x6f9a78, fogNear: 58, fogFar: 176,
+        hemiSky: 0xd8ffd0, hemiGround: 0x1d3024, hemiInt: 0.98,
+        sun: 0xd6f0b2, sunInt: 1.92, rim: 0x63e0b2, rimInt: 0.58,
+        ground: 'forest', particle: { color: 0xd6ff8e, opacity: 0.95, kind: 'firefly' }
+    },
+    bridge: {
+        id: 'bridge', name: '강가·다리', label: '황혼의 다리 — 노을빛 돌다리',
+        sky: ['#241a46', '#5b3478', '#c96a63', '#ffb87a'],
+        fog: 0xb97b7e, fogNear: 60, fogFar: 182,
+        hemiSky: 0xffe6da, hemiGround: 0x2c2c3c, hemiInt: 0.98,
+        sun: 0xffc8a0, sunInt: 2.02, rim: 0x9d8bff, rimInt: 0.62,
+        ground: 'bridge', particle: { color: 0xffc98a, opacity: 0.7, kind: 'pollen' }
+    },
+    mine: {
+        id: 'mine', name: '광산', label: '드워프 광산 — 용광로가 빛나는 채석장',
+        sky: ['#171310', '#3b2a20', '#7c4a28', '#d27c3a'],
+        fog: 0x7a4a2e, fogNear: 52, fogFar: 168,
+        hemiSky: 0xffe2c4, hemiGround: 0x2a1e18, hemiInt: 0.96,
+        sun: 0xffc490, sunInt: 1.92, rim: 0xff8a4c, rimInt: 0.6,
+        ground: 'mine', particle: { color: 0xffa64a, opacity: 0.95, kind: 'spark' }
+    },
+    ruins: {
+        id: 'ruins', name: '폐허', label: '잊힌 폐허 — 달빛 서린 석판 광장',
+        sky: ['#0a0f24', '#1c2548', '#3c4a74', '#93a6c8'],
+        fog: 0x6c7a9c, fogNear: 52, fogFar: 172,
+        hemiSky: 0xc8d8ff, hemiGround: 0x1e2234, hemiInt: 0.9,
+        sun: 0xa8c0ff, sunInt: 1.55, rim: 0x7fe6e0, rimInt: 0.72,
+        ground: 'ruins', particle: { color: 0xaef4ff, opacity: 0.85, kind: 'dust' }
+    },
+    fort: {
+        id: 'fort', name: '요새', label: '국경 요새 — 황혼빛 성벽',
+        sky: ['#2a1a2e', '#6a2f3a', '#c26a3a', '#f0b060'],
+        fog: 0xa0604a, fogNear: 56, fogFar: 174,
+        hemiSky: 0xf0d0b0, hemiGround: 0x2a1e22, hemiInt: 0.96,
+        sun: 0xffb070, sunInt: 2.0, rim: 0xff6a50, rimInt: 0.58,
+        ground: 'fort', particle: { color: 0xffc27a, opacity: 0.75, kind: 'dust' }
+    },
+    canyon: {
+        id: 'canyon', name: '화산', label: '핏빛 협곡 — 붉은 용암 지대',
+        sky: ['#2a1218', '#6b1e22', '#c04a28', '#f29a55'],
+        fog: 0x9a4a30, fogNear: 52, fogFar: 164,
+        hemiSky: 0xffc4a0, hemiGround: 0x2e1610, hemiInt: 0.92,
+        sun: 0xff9455, sunInt: 2.0, rim: 0xff5a40, rimInt: 0.66,
+        ground: 'canyon', particle: { color: 0xff8a4a, opacity: 0.95, kind: 'ember' }
+    },
+    temple: {
+        id: 'temple', name: '신전', label: '불타는 신전 — 흑요석 제단',
+        sky: ['#140a1c', '#3a1238', '#7a1e3e', '#c2423e'],
+        fog: 0x5a1e2e, fogNear: 48, fogFar: 156,
+        hemiSky: 0xd0a0c0, hemiGround: 0x1c1218, hemiInt: 0.9,
+        sun: 0xff7a5c, sunInt: 1.95, rim: 0xd05cff, rimInt: 0.82,
+        ground: 'temple', particle: { color: 0xff8a4a, opacity: 0.98, kind: 'ember' }
+    },
+    abyss: {
+        id: 'abyss', name: '심연', label: '심연의 마왕성 — 핏빛·보라 마왕의 옥좌',
+        sky: ['#0d0718', '#2e0f3e', '#6e1446', '#b02e52'],
+        fog: 0x4a1636, fogNear: 46, fogFar: 152,
+        hemiSky: 0xc8a0e0, hemiGround: 0x140c1a, hemiInt: 0.88,
+        sun: 0xff5c7a, sunInt: 1.98, rim: 0xff3b8e, rimInt: 0.95,
+        ground: 'abyss', particle: { color: 0xff5aa0, opacity: 0.98, kind: 'ember' }
+    }
+};
+
 // ---------- Enemy factions (Act 1 sub-warbands of the Undead Legion + Act 2/3 major factions) ----------
 export const FACTIONS = {
     undead:  { id: 'undead',  major: '해골 군단 (Undead Legion)', name: '해골 군단',   tint: 0xb9b3ff, glow: 0x2a1a55, desc: '균형 잡힌 미니언·전사·석궁·사제 혼성대' },
@@ -53,7 +129,7 @@ export const DEFAULT_ENEMY_MIX = { minion: 0.5, warrior: 0.5, rogue: 0.65, mage:
 // ---------- Act 1 · 여명의 왕국 — 10 connected nodes (playable) ----------
 export const ACT1_NODES = [
     {
-        id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain', power: 0,
+        id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain', biome: 'dawn', power: 0,
         desc: '원정대가 출발하는 아군의 시작 거점', x: 180, y: 410, links: ['plains', 'forest'], start: true, garrison: 3,
         output: { gold: 40, food: 30, iron: 10 }
     },
@@ -116,7 +192,7 @@ export const ACT1_NODES = [
     {
         id: 'castle', name: '심연의 마왕성', icon: '👑', tier: 6, difficulty: '최종 보스', terrain: 'citadel', power: 3600,
         desc: '대륙 통일의 최후 결전', x: 180, y: 46, links: ['canyon', 'barrow'], final: true, garrison: 4,
-        output: { gold: 180, food: 40, iron: 95 },
+        output: { gold: 117, food: 26, iron: 62 },
         faction: 'abyss', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.5, mage: 0.5 },
         boss: { title: '심연의 마왕', land: '심연의 마왕성', tint: 0xff3b8e, emissive: 0x520a4a, accent: '#ff7dc4', modelKey: 'Skeleton' }
     }
@@ -288,9 +364,10 @@ export const HERO_QUOTES = {
 export const FQ4 = {
     saveVersion: 4,
     maxSquads: 8,
+    maxSquadSize: 16,               // v6: 부대 1개 최대 인원 (한 부대 56명 뭉치기 방지 — 다부대 편성·공성 유도)
     maxSoldiers: 60,
     maxLevel: 10,
-    offlineCapHours: 12,
+    offlineCapHours: 4,             // v6: 오프라인 파견 훈련 정산 상한 4시간 (밤새 방치로 만렙 찍기 방지)
     garrisonOutputBonus: 0.25,      // 파견 부대가 있는 거점 산출 +25%
     convertEliteChance: 0.30,       // 정예 포로 전향 확률 30%
     convertCaptainChance: 0.32,     // 부대장 포로 전향 확률 32% (첫 부대장은 확정)
@@ -302,8 +379,8 @@ export const FQ4 = {
     engageAutoRange: 8,             // 적 부대와 이 거리 안이면 즉시 전투
     engageShowRange: 20,            // 이 거리 안이면 ⚔ 전투 진입 버튼 표시
     townRegenPctPerSec: 0.03,       // 아군 거점 휴식: 초당 최대 HP 3% 회복
-    dispatchExpBase: 0.05,          // 파견 훈련: 초당 경험치 (tier 보정 → tier1 0.085/s ≒ 306/h)
-    dispatchExpPerTier: 0.035,
+    dispatchExpBase: 0.012,         // v6: 파견 훈련: 초당 경험치 — 기존의 ~1/4 (tier 보정 → tier1 0.017/s ≒ 61/h · 4h 오프라인 ≈ 245 EXP)
+    dispatchExpPerTier: 0.005,
     invasionIntervalMs: 75000,      // 적 부대 침공 쿨다운 기준 (1× 기준 75~95초)
     invasionCooldownMinMs: 75000,   // 침공과 다음 침공 사이 최소 쿨다운
     invasionCooldownMaxMs: 95000,   // 침공과 다음 침공 사이 최대 쿨다운
@@ -315,7 +392,7 @@ export const FQ4 = {
     invasionEnemySpeedMul: 0.65,    // 침공 행군 속도 배율 (천천히 접근)
     patrolRadius: 34,
     raidLossPct: 0.12,
-    conscriptCost: { gold: 42, food: 14 },
+    conscriptCost: { gold: 53, food: 18 },   // v6: 징병 비용 ~+25% (용병 모집·제작·부활 사이의 선택이 의미 있게)
     conscriptMax: 6,                // 거점 예비병 최대
     conscriptRefillMs: 75000,       // 예비병 1명 재충원 주기
     tavernRerollCost: 25,
@@ -327,89 +404,89 @@ export const FQ4 = {
 // ---------- World map: spiderweb of 9 towns / castles (cross-routes · flanking loops) ----------
 export const WORLD_TOWNS = [
     {
-        id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain',
+        id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain', biome: 'dawn',
         recMin: 0, recMax: 0, x: 180, y: 440, links: ['forest', 'bridge', 'mine'], start: true, hq: true,
         desc: '원정대의 본진 — 🔨 대장간 · ✝ 신전 · 🍺 주점 · 📯 징병이 있는 아군 성채',
-        output: { gold: 55, food: 40, iron: 15 }
+        output: { gold: 36, food: 26, iron: 10 }
     },
     {
-        id: 'forest', name: '엘프의 숲', icon: '🌲', tier: 1, difficulty: '쉬움', terrain: 'forest',
+        id: 'forest', name: '엘프의 숲', icon: '🌲', tier: 1, difficulty: '쉬움', terrain: 'forest', biome: 'forest',
         recMin: 1, recMax: 2, x: 70, y: 356, links: ['home', 'bridge', 'ruins', 'mine'],
         desc: '숲 도적단 점거 — 점령 시 엘프 궁수대 합류!',
-        output: { gold: 40, food: 85, iron: 10 },
+        output: { gold: 26, food: 55, iron: 7 },
         event: 'elf', siege: 0,
         faction: 'bandit', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.9, mage: 0.1 },
-        enemyHpMul: 1.0, enemyDmgMul: 1.0, enemyTotal: 16, reserveN: 5, bossHp: 650, bossDmg: 18, bossScale: 2.05,
+        enemyHpMul: 1.25, enemyDmgMul: 1.15, enemyTotal: 17, reserveN: 6, bossHp: 813, bossDmg: 21, bossScale: 2.05,
         boss: { title: '그림자 도적왕', land: '엘프의 숲', tint: 0x8fd07a, emissive: 0x1d4a16, accent: '#aef09a', modelKey: 'SkeletonRogue' }
     },
     {
-        id: 'bridge', name: '황혼의 다리', icon: '🌉', tier: 1, difficulty: '쉬움~보통', terrain: 'bridge',
+        id: 'bridge', name: '황혼의 다리', icon: '🌉', tier: 1, difficulty: '쉬움~보통', terrain: 'bridge', biome: 'bridge',
         recMin: 1, recMax: 3, x: 178, y: 344, links: ['home', 'forest', 'mine', 'ruins', 'fortress'],
         desc: '강 중앙 교차로 — 붉은 해골 통행세 · 동서남북으로 갈라지는 요충지',
-        output: { gold: 70, food: 20, iron: 15 },
+        output: { gold: 46, food: 13, iron: 10 },
         event: 'none', siege: 0,
         faction: 'crimson', enemyMix: { minion: 0.35, warrior: 0.65, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 1.45, enemyDmgMul: 1.2, enemyTotal: 18, reserveN: 6, bossHp: 900, bossDmg: 23, bossScale: 2.1,
+        enemyHpMul: 1.81, enemyDmgMul: 1.38, enemyTotal: 19, reserveN: 7, bossHp: 1125, bossDmg: 26, bossScale: 2.1,
         boss: { title: '핏빛 기사', land: '황혼의 다리', tint: 0xff5b5b, emissive: 0x6e0d12, accent: '#ff8074', modelKey: 'Skeleton' }
     },
     {
-        id: 'mine', name: '드워프 광산', icon: '⛰️', tier: 2, difficulty: '보통', terrain: 'mountain',
+        id: 'mine', name: '드워프 광산', icon: '⛰️', tier: 2, difficulty: '보통', terrain: 'mountain', biome: 'mine',
         recMin: 3, recMax: 5, x: 298, y: 338, links: ['home', 'bridge', 'forest', 'fortress', 'temple'],
         desc: '강철 수호병의 광산 — 점령 시 드워프 도끼대 합류 + 철 보너스',
-        output: { gold: 45, food: 15, iron: 120 },
+        output: { gold: 29, food: 10, iron: 78 },
         event: 'dwarf', siege: 0,
         faction: 'steel', enemyMix: { minion: 0.25, warrior: 0.75, rogue: 0.45, mage: 0.55 },
-        enemyHpMul: 2.65, enemyDmgMul: 1.95, enemyTotal: 23, reserveN: 8, bossHp: 2700, bossDmg: 36, bossScale: 2.2,
+        enemyHpMul: 3.58, enemyDmgMul: 2.42, enemyTotal: 25, reserveN: 9, bossHp: 3645, bossDmg: 45, bossScale: 2.2,
         boss: { title: '강철 해골왕', land: '드워프 광산', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
     },
     {
-        id: 'ruins', name: '잊힌 폐허', icon: '🏛️', tier: 2, difficulty: '보통', terrain: 'ruin',
-        recMin: 2, recMax: 4, x: 72, y: 232, links: ['forest', 'bridge', 'fortress', 'canyon'],
+        id: 'ruins', name: '잊힌 폐허', icon: '🏛️', tier: 2, difficulty: '보통', terrain: 'ruin', biome: 'ruins',
+        recMin: 3, recMax: 4, x: 72, y: 232, links: ['forest', 'bridge', 'fortress', 'canyon'],
         desc: '폐허의 망령 마도사 — 국경 요새를 우회하는 서쪽 측면 루트',
-        output: { gold: 45, food: 10, iron: 70 },
+        output: { gold: 29, food: 7, iron: 46 },
         event: 'none', siege: 0,
         faction: 'wraith', enemyMix: { minion: 0.4, warrior: 0.6, rogue: 0.3, mage: 0.7 },
-        enemyHpMul: 2.1, enemyDmgMul: 1.7, enemyTotal: 21, reserveN: 7, bossHp: 2000, bossDmg: 30, bossScale: 2.25,
+        enemyHpMul: 2.84, enemyDmgMul: 2.11, enemyTotal: 23, reserveN: 8, bossHp: 2700, bossDmg: 37, bossScale: 2.25,
         boss: { title: '폐허의 망령군주', land: '잊힌 폐허', tint: 0x7fe6e0, emissive: 0x0f4540, accent: '#8ff5ee', modelKey: 'SkeletonMage' }
     },
     {
-        id: 'fortress', name: '국경 요새', icon: '🛡️', tier: 3, difficulty: '어려움', terrain: 'citadel',
-        recMin: 4, recMax: 6, x: 180, y: 218, links: ['bridge', 'mine', 'ruins', 'canyon', 'temple', 'abyss'],
+        id: 'fortress', name: '국경 요새', icon: '🛡️', tier: 3, difficulty: '어려움', terrain: 'citadel', biome: 'fort',
+        recMin: 5, recMax: 7, x: 180, y: 218, links: ['bridge', 'mine', 'ruins', 'canyon', 'temple', 'abyss'],
         desc: '왕국 관문 — 점령 시 철벽 가렌 합류! 다중 부대 집결 권장',
-        output: { gold: 60, food: 20, iron: 70 },
+        output: { gold: 39, food: 13, iron: 46 },
         event: 'garen', siege: 2,
         faction: 'steel', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.45, mage: 0.55 },
-        enemyHpMul: 3.7, enemyDmgMul: 2.6, enemyTotal: 27, reserveN: 10, bossHp: 4800, bossDmg: 50, bossScale: 2.5,
+        enemyHpMul: 5.37, enemyDmgMul: 3.43, enemyTotal: 30, reserveN: 12, bossHp: 6960, bossDmg: 66, bossScale: 2.5,
         boss: { title: '강철 해골왕', land: '국경 요새', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
     },
     {
-        id: 'temple', name: '불타는 신전', icon: '🔥', tier: 3, difficulty: '어려움', terrain: 'ruin',
-        recMin: 4, recMax: 6, x: 300, y: 190, links: ['mine', 'fortress', 'canyon', 'abyss'],
+        id: 'temple', name: '불타는 신전', icon: '🔥', tier: 3, difficulty: '어려움', terrain: 'ruin', biome: 'temple',
+        recMin: 5, recMax: 7, x: 300, y: 190, links: ['mine', 'fortress', 'canyon', 'abyss'],
         desc: '심연의 사제단 — 동쪽 우회 루트 · 골드 산지',
-        output: { gold: 100, food: 20, iron: 40 },
+        output: { gold: 65, food: 13, iron: 26 },
         event: 'none', siege: 0,
         faction: 'priest', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.2, mage: 0.8 },
-        enemyHpMul: 3.9, enemyDmgMul: 2.7, enemyTotal: 26, reserveN: 9, bossHp: 5100, bossDmg: 52, bossScale: 2.55,
+        enemyHpMul: 5.66, enemyDmgMul: 3.56, enemyTotal: 29, reserveN: 11, bossHp: 7395, bossDmg: 69, bossScale: 2.55,
         boss: { title: '잿빛 학살자', land: '불타는 신전', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866', modelKey: 'SkeletonMage' }
     },
     {
-        id: 'canyon', name: '핏빛 협곡', icon: '🩸', tier: 4, difficulty: '매우 어려움', terrain: 'volcano',
-        recMin: 6, recMax: 8, x: 84, y: 118, links: ['ruins', 'fortress', 'temple', 'abyss'],
+        id: 'canyon', name: '핏빛 협곡', icon: '🩸', tier: 4, difficulty: '매우 어려움', terrain: 'volcano', biome: 'canyon',
+        recMin: 7, recMax: 9, x: 84, y: 118, links: ['ruins', 'fortress', 'temple', 'abyss'],
         desc: '용암 지대 — 점령 시 광전사 브락 · 폭풍 리나 합류! 다중 부대 집결 권장',
-        output: { gold: 95, food: 20, iron: 90 },
+        output: { gold: 62, food: 13, iron: 59 },
         event: 'canyon', siege: 3,
         faction: 'crimson', enemyMix: { minion: 0.55, warrior: 0.45, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 5.2, enemyDmgMul: 3.3, enemyTotal: 31, reserveN: 12, bossHp: 7600, bossDmg: 70, bossScale: 2.7,
+        enemyHpMul: 8.06, enemyDmgMul: 4.69, enemyTotal: 35, reserveN: 14, bossHp: 11780, bossDmg: 99, bossScale: 2.7,
         boss: { title: '심연의 해골대왕', land: '핏빛 협곡', tint: 0xff3355, emissive: 0x5a0a1e, accent: '#ff6b84', modelKey: 'Skeleton' }
     },
     {
-        id: 'abyss', name: '심연의 마왕성', icon: '👑', tier: 5, difficulty: '최종 결전', terrain: 'citadel',
-        recMin: 8, recMax: 10, x: 262, y: 56, links: ['fortress', 'temple', 'canyon'], final: true,
+        id: 'abyss', name: '심연의 마왕성', icon: '👑', tier: 5, difficulty: '최종 결전', terrain: 'citadel', biome: 'abyss',
+        recMin: 9, recMax: 10, x: 262, y: 56, links: ['fortress', 'temple', 'canyon'], final: true,
         desc: '대륙 통일의 최후 결전 — 4개 부대 이상 집결 필수!',
         output: { gold: 180, food: 40, iron: 95 },
         event: 'none', siege: 4,
         faction: 'abyss', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 7.2, enemyDmgMul: 4.2, enemyTotal: 36, reserveN: 14, bossHp: 11000, bossDmg: 92, bossScale: 2.95,
+        enemyHpMul: 11.88, enemyDmgMul: 6.38, enemyTotal: 41, reserveN: 17, bossHp: 18150, bossDmg: 140, bossScale: 2.95,
         boss: { title: '심연의 마왕', land: '심연의 마왕성', tint: 0xff3b8e, emissive: 0x520a4a, accent: '#ff7dc4', modelKey: 'Skeleton' }
     }
 ];
@@ -473,11 +550,11 @@ export const WEAPON_LIST = [
     { id: 'oak_staff',   name: '참나무 지팡이', icon: '🪄', atk: 5,  cost: { gold: 70,  iron: 10 }, tier: 1, style: 'bolt',   range: 14.0, aoe: 2.4 },
     { id: 'hunter_bow',  name: '사냥꾼 활',     icon: '🏹', atk: 4,  cost: { gold: 55,  iron: 9 },  tier: 1, style: 'arrow',  range: 15.0 },
     { id: 'elf_bow',     name: '엘프 활',       icon: '🏹', atk: 6,  cost: { gold: 90,  iron: 12 }, tier: 1, style: 'arrow',  range: 16.5 },
-    { id: 'steel_blade', name: '정예 대검',     icon: '⚔️', atk: 9,  cost: { gold: 140, iron: 28 }, tier: 2, style: 'cleave', range: 4.4 },
-    { id: 'rune_axe',    name: '룬 도끼',       icon: '🪓', atk: 11, cost: { gold: 170, iron: 34 }, tier: 2, style: 'cleave', range: 4.6 },
-    { id: 'mithril_bow', name: '미스릴 활',     icon: '🏹', atk: 12, cost: { gold: 180, iron: 36 }, tier: 2, style: 'arrow',  range: 18.0 },
-    { id: 'flame_staff', name: '화염 지팡이',   icon: '🔥', atk: 12, cost: { gold: 190, iron: 38 }, tier: 2, style: 'bolt',   range: 15.5, aoe: 3.0 },
-    { id: 'warlord_axe', name: '전장의 도끼',   icon: '🪓', atk: 16, cost: { gold: 280, iron: 55 }, tier: 3, style: 'cleave', range: 4.8 }
+    { id: 'steel_blade', name: '정예 대검',     icon: '⚔️', atk: 9,  cost: { gold: 182, iron: 36 }, tier: 2, style: 'cleave', range: 4.4 },
+    { id: 'rune_axe',    name: '룬 도끼',       icon: '🪓', atk: 11, cost: { gold: 221, iron: 44 }, tier: 2, style: 'cleave', range: 4.6 },
+    { id: 'mithril_bow', name: '미스릴 활',     icon: '🏹', atk: 12, cost: { gold: 234, iron: 47 }, tier: 2, style: 'arrow',  range: 18.0 },
+    { id: 'flame_staff', name: '화염 지팡이',   icon: '🔥', atk: 12, cost: { gold: 247, iron: 49 }, tier: 2, style: 'bolt',   range: 15.5, aoe: 3.0 },
+    { id: 'warlord_axe', name: '전장의 도끼',   icon: '🪓', atk: 16, cost: { gold: 364, iron: 72 }, tier: 3, style: 'cleave', range: 4.8 }
 ];
 
 // 무기 없는 유닛(맨손)의 기본 전투 방식 — 짧은 근접
@@ -487,9 +564,9 @@ export const WEAPON_STYLE_ICON = { arrow: '🏹', bolt: '🔥', cleave: '⚔️'
 
 export const ARMOR_LIST = [
     { id: 'leather',     name: '가죽 갑옷',   icon: '🧥', def: 3,  hp: 12,  cost: { gold: 50,  iron: 8 },  tier: 1 },
-    { id: 'iron_plate',  name: '철판 갑옷',   icon: '🛡️', def: 7,  hp: 34,  cost: { gold: 130, iron: 26 }, tier: 2 },
-    { id: 'mithril_mail', name: '미스릴 메일', icon: '🛡️', def: 11, hp: 62,  cost: { gold: 230, iron: 48 }, tier: 3 },
-    { id: 'dragonscale', name: '용비늘 갑주', icon: '🐉', def: 16, hp: 100, cost: { gold: 360, iron: 78 }, tier: 4 }
+    { id: 'iron_plate',  name: '철판 갑옷',   icon: '🛡️', def: 7,  hp: 34,  cost: { gold: 169, iron: 34 }, tier: 2 },
+    { id: 'mithril_mail', name: '미스릴 메일', icon: '🛡️', def: 11, hp: 62,  cost: { gold: 299, iron: 62 }, tier: 3 },
+    { id: 'dragonscale', name: '용비늘 갑주', icon: '🐉', def: 16, hp: 100, cost: { gold: 468, iron: 101 }, tier: 4 }
 ];
 
 // ---------- Curated fantasy name pool ----------
