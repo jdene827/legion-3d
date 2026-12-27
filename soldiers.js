@@ -30,12 +30,21 @@ export const TOWN_MAP = {};
 WORLD_TOWNS.forEach(function (t) { TOWN_MAP[t.id] = t; });
 
 export const MAX_LEVEL = FQ4.maxLevel;
+// 🔥 NG+ 난이도별 최대 레벨 상승: 보통 10 → 어려움 14 → 악몽 17 → 지옥 20 (+N: 20 + 2N)
+export function maxLevelFor(save) {
+    const d = Math.max(0, Math.floor((save && save.difficultyLevel) || 0));
+    if (d <= 0) return MAX_LEVEL;
+    if (d === 1) return 14;
+    if (d === 2) return 17;
+    if (d === 3) return 20;
+    return 20 + 2 * (d - 3);
+}
 export const MAX_SQUADS = FQ4.maxSquads;
 export const MAX_SQUAD_SIZE = FQ4.maxSquadSize || 16;   // v6: 부대 1개 최대 인원 (정원 초과 이동 차단 · 초과 저장 데이터는 본진 대기로 마이그레이션)
 
 export function expToNext(level) {
-    const lv = Math.max(1, Math.min(MAX_LEVEL, level || 1));
-    return 45 + (lv - 1) * 35;   // L1 45 · L2 80 · … · L9 325 (누적 1,665)
+    const lv = Math.max(1, level || 1);
+    return 45 + (lv - 1) * 35;   // L1 45 · L2 80 · … · L9 325 (누적 1,665) · NG+ 고레벨도 같은 식으로 연장
 }
 
 function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -182,7 +191,7 @@ export function rollGrowth(s) {
 export function makeSoldier(save, spec, squadId) {
     const cls = SOLDIER_CLASSES[spec.cls] || SOLDIER_CLASSES.sword;
     const race = RACES[spec.race] ? spec.race : '인간';
-    const level = Math.max(1, Math.min(MAX_LEVEL, spec.level || 1));
+    const level = Math.max(1, Math.min(maxLevelFor(save), spec.level || 1));
     const s = {
         id: spec.id || nextId(save, 's'),
         name: spec.name || pickName(save),
@@ -204,7 +213,9 @@ export function makeSoldier(save, spec, squadId) {
         weapon: spec.weapon === undefined ? (cls.defWeapon || null) : spec.weapon,
         armor: spec.armor === undefined ? (cls.defArmor || null) : spec.armor,
         kills: 0,
-        origin: spec.origin || 'start'
+        origin: spec.origin || 'start',
+        // 🆕 최근 합류 태그용 — 시작 로스터가 아닌 새로 합류한 병사·영웅은 합류 시각을 기록
+        joinedAt: spec.joinedAt !== undefined ? spec.joinedAt : ((spec.origin && spec.origin !== 'start') ? Date.now() : null)
     };
     if (s.isCommander && !s.base) s.base = rollCommanderBase(s.class, s.grade);
     const st = soldierStats(s);
@@ -515,7 +526,8 @@ export function grantExp(save, s, amount) {
     if (amt <= 0) return res;
     res.gained = amt;
     s.exp = (s.exp || 0) + amt;
-    while ((s.level || 1) < MAX_LEVEL && s.exp >= expToNext(s.level || 1)) {
+    const cap = maxLevelFor(save);   // 🔥 NG+ 난이도가 오르면 레벨 상한도 함께 상승
+    while ((s.level || 1) < cap && s.exp >= expToNext(s.level || 1)) {
         const beforeMax = s.maxHp || soldierStats(s).maxHp;
         s.exp -= expToNext(s.level || 1);
         s.level = (s.level || 1) + 1;
@@ -532,7 +544,7 @@ export function grantExp(save, s, amount) {
         s.hp = Math.min(s.maxHp, Math.round(s.hp + delta));
         res.levelUps.push({ level: s.level, growth: growth });
     }
-    if ((s.level || 1) >= MAX_LEVEL) s.exp = 0;
+    if ((s.level || 1) >= cap) s.exp = 0;
     return res;
 }
 
