@@ -1101,9 +1101,180 @@
         .world-foot { flex: 0 0 auto; display: flex; gap: 6px; padding: 5px 8px calc(env(safe-area-inset-bottom, 0px) + 6px); background: rgba(8, 10, 16, 0.98); }
         .world-foot .ghost-btn { margin-top: 0; flex: 1; padding: 7px 6px; font-size: 11px; }
 
+        /* ============================================================
+           v5 — 영웅 필수 전투 규칙 · 전술 가이드 · 깔끔한 편성/HQ
+           ============================================================ */
+        /* --- 전술 가이드 스트립 (속도 바 바로 아래 1줄) --- */
+        .world-guide {
+            position: absolute; left: 8px; right: 8px; top: 44px; z-index: 3; display: block; width: auto;
+            text-align: left; padding: 6px 10px; border-radius: 10px; font-family: inherit;
+            font-size: 10.5px; font-weight: 900; letter-spacing: -0.01em; color: #ffe9b0;
+            background: rgba(10, 14, 24, 0.88); border: 1.5px solid rgba(255, 215, 130, 0.55);
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
+        }
+        .world-guide:active { transform: scale(0.985); }
+        .world-guide.tone-danger { background: rgba(150, 24, 24, 0.93); border-color: #ff9a8a; color: #fff; animation: guidePulse 1.1s ease-in-out infinite; }
+        .world-guide.tone-warn { background: rgba(72, 44, 8, 0.93); border-color: #ffbe5e; color: #ffe6b0; }
+        .world-guide.tone-heal { background: rgba(14, 58, 42, 0.93); border-color: #7ff0b0; color: #d6ffe6; }
+        .world-guide.tone-calm { background: rgba(14, 26, 44, 0.9); border-color: rgba(140, 200, 255, 0.55); color: #d6ecff; }
+        @keyframes guidePulse { 0%, 100% { box-shadow: 0 0 0 rgba(255, 90, 80, 0); } 50% { box-shadow: 0 0 14px rgba(255, 90, 80, 0.55); } }
+        /* 침공 배너는 가이드 스트립 아래로 */
+        .world-invasion { top: 82px; }
+        /* --- 부대 칩 상태 배지 --- */
+        .sq-pill .sqp-status {
+            display: inline-block; margin-left: auto; font-size: 8.5px; font-weight: 900; padding: 0 5px;
+            border-radius: 999px; line-height: 1.55; white-space: nowrap; border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.08); color: #cfd8ea;
+        }
+        .sq-pill .sqp-status.st-idle { color: #c3cee0; }
+        .sq-pill .sqp-status.st-march { color: #9fe8ff; border-color: rgba(120, 210, 255, 0.55); background: rgba(30, 70, 110, 0.5); }
+        .sq-pill .sqp-status.st-train { color: #b8ffc9; border-color: rgba(110, 240, 150, 0.55); background: rgba(20, 70, 40, 0.5); }
+        .sq-pill .sqp-status.st-heal { color: #a8ffd0; border-color: rgba(110, 240, 170, 0.55); background: rgba(16, 64, 48, 0.55); }
+        .sq-pill .sqp-status.st-fight { color: #fff; border-color: #ff9a8a; background: rgba(170, 36, 28, 0.85); }
+        .sq-pill .sqp-status.st-nohero { color: #1a0f00; border-color: #ffcf6a; background: #ffc24a; }
+        .sq-pill .sqp-status.st-dead { color: #9aa4b2; }
+        .world-squad-pills .sq-pill { min-width: 110px; }
+        .sq-pill .sqp-top { justify-content: space-between; gap: 4px; }
+        /* --- 영웅 없음 경고 / 안내 --- */
+        .heroless-note {
+            font-size: 10.5px; font-weight: 800; line-height: 1.45; color: #ffe2a8; text-align: left;
+            background: rgba(84, 48, 8, 0.65); border: 1px solid rgba(255, 190, 90, 0.6); border-radius: 10px; padding: 6px 9px;
+        }
+        .td-hero-block {
+            display: flex; flex-direction: column; gap: 6px; padding: 8px 9px; border-radius: 11px;
+            background: rgba(84, 30, 12, 0.78); border: 1.5px solid #ff9a6a; color: #ffe4c8;
+            font-size: 11px; font-weight: 900; line-height: 1.4; text-align: left;
+        }
+        .td-hero-block b { color: #fff; }
+        .td-hero-block small { display: block; font-size: 9.5px; font-weight: 800; color: #ffd2b8; opacity: 0.95; }
+        .td-warn-line { font-size: 10.5px; font-weight: 900; color: #ffcf9a; }
+
+        /* --- 🛡 편성 오버레이 (3단계 깔끔 흐름) --- */
+        #squads-overlay { justify-content: flex-start; padding: 0; z-index: 31; text-align: left; background: rgba(8, 8, 14, 0.96); }
+        .squads-wrap { width: 100%; max-width: 480px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; background: linear-gradient(180deg, #101226, #0a0b16 70%); }
+        .squads-head {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+            padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
+            border-bottom: 1px solid rgba(255, 205, 120, 0.2);
+        }
+        .sqh-title { font-size: 17px; font-weight: 900; color: #ffe8b8; white-space: nowrap; }
+        .sqh-sub { font-size: 10px; font-weight: 800; color: #a79fbb; margin-left: 4px; }
+        .squads-head .ghost-btn { margin: 0 0 0 auto; padding: 6px 10px; }
+        .squads-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 28px); touch-action: pan-y; display: flex; flex-direction: column; gap: 10px; }
+        .sq-list { display: flex; flex-direction: column; gap: 10px; }
+        .sq-card {
+            display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 13px 14px;
+            border-radius: 16px; background: linear-gradient(180deg, rgba(42, 38, 78, 0.92), rgba(22, 20, 44, 0.95));
+            border: 1.5px solid rgba(150, 180, 255, 0.3); color: #fff; font-family: inherit; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .sq-card:active { transform: scale(0.985); }
+        .sq-card.nohero { border-color: rgba(255, 170, 90, 0.7); background: linear-gradient(180deg, rgba(74, 42, 22, 0.92), rgba(34, 20, 14, 0.95)); }
+        .sq-card.dead { opacity: 0.5; }
+        .sqc-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+        .sqc-id { flex: 0 0 auto; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; background: rgba(255, 255, 255, 0.12); color: #ffe08a; }
+        .sqc-name { font-size: 15px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sqc-badge { flex: 0 0 auto; margin-left: auto; font-size: 9.5px; font-weight: 900; padding: 1px 7px; border-radius: 999px; border: 1px solid; }
+        .sqc-badge.hero { color: #ffe08a; border-color: rgba(255, 215, 120, 0.7); background: rgba(120, 84, 20, 0.45); }
+        .sqc-badge.nohero { color: #1a0f00; border-color: #ffcf6a; background: #ffc24a; }
+        .sqc-meta { font-size: 11.5px; font-weight: 800; color: #cfc6e0; }
+        .sqc-meta b { color: #ffe08a; }
+        .sqc-foot { display: flex; align-items: center; gap: 6px; }
+        .sqc-status { display: inline-block; font-size: 10px; font-weight: 900; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); color: #cfd8ea; }
+        .sqc-status.st-march { color: #9fe8ff; border-color: rgba(120, 210, 255, 0.55); }
+        .sqc-status.st-train { color: #b8ffc9; border-color: rgba(110, 240, 150, 0.55); }
+        .sqc-status.st-heal { color: #a8ffd0; border-color: rgba(110, 240, 170, 0.55); }
+        .sqc-status.st-fight { color: #fff; border-color: #ff9a8a; background: rgba(170, 36, 28, 0.85); }
+        .sqc-status.st-nohero { color: #ffd08a; border-color: rgba(255, 190, 90, 0.6); }
+        .sqc-hint { margin-left: auto; font-size: 11px; font-weight: 900; color: #9aa4b2; }
+        .sqc-hp { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+        .sqc-hp i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        .sq-actions { display: flex; gap: 8px; margin-top: 4px; }
+        .sq-act-btn {
+            flex: 1; min-height: 42px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid rgba(255, 220, 150, 0.4);
+            background: linear-gradient(180deg, rgba(60, 48, 90, 0.95), rgba(24, 18, 40, 0.95)); color: #fff;
+            font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer; -webkit-tap-highlight-color: transparent;
+        }
+        .sq-act-btn:active { transform: scale(0.97); }
+        .sq-act-btn.primary { background: linear-gradient(180deg, #ff9d2e, #c24a00); border-color: #ffd08a; }
+        .sq-act-btn:disabled { opacity: 0.4; filter: grayscale(0.6); }
+        .sq-menu-panel { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 14px; background: rgba(20, 18, 38, 0.92); border: 1px solid rgba(160, 190, 255, 0.28); }
+        .sq-menu-panel button {
+            min-height: 40px; padding: 8px 10px; border-radius: 11px; text-align: left; border: 1px solid rgba(255, 220, 150, 0.28);
+            background: rgba(255, 255, 255, 0.06); color: #fff; font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+        }
+        .sq-menu-panel button small { display: block; font-size: 9.5px; font-weight: 700; color: #a79fbb; }
+        .sq-menu-panel button:disabled { opacity: 0.4; }
+        .sq-back {
+            align-self: flex-start; padding: 7px 11px; border-radius: 10px; border: 1px solid rgba(255, 220, 150, 0.35);
+            background: rgba(255, 255, 255, 0.07); color: #ffe9b0; font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+        }
+        .sq-back:active { transform: scale(0.96); }
+        .sqd-head { display: flex; flex-direction: column; gap: 2px; }
+        .sqd-name { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: -0.01em; }
+        .sqd-meta { font-size: 11.5px; font-weight: 800; color: #cfc6e0; }
+        .sqd-meta b { color: #ffe08a; }
+        .sqd-form-row { display: flex; gap: 6px; }
+        .sqd-form-row .form-btn {
+            flex: 1; min-height: 40px; padding: 6px 4px; border-radius: 11px; border: 1.5px solid rgba(160, 190, 255, 0.28);
+            background: rgba(255, 255, 255, 0.05); color: #cfd8ea; font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+        }
+        .sqd-form-row .form-btn.active { background: linear-gradient(180deg, #ffb238, #d35400); border-color: #ffd08a; color: #fff; box-shadow: 0 0 12px rgba(255, 170, 50, 0.4); }
+        .sqd-warn {
+            display: flex; flex-direction: column; gap: 7px; padding: 10px 11px; border-radius: 12px; text-align: left;
+            background: rgba(84, 30, 12, 0.78); border: 1.5px solid #ff9a6a; color: #ffe4c8; font-size: 11.5px; font-weight: 900; line-height: 1.4;
+        }
+        .sqd-warn button {
+            align-self: flex-start; padding: 7px 11px; border-radius: 10px; border: 1.5px solid #ffd08a;
+            background: linear-gradient(180deg, #ff9d2e, #c24a00); color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
+        }
+        .sqd-hero-line { font-size: 11px; font-weight: 800; color: #ffe2a8; }
+        .sqd-soldiers { display: flex; flex-direction: column; gap: 7px; }
+        .sq-sold-row {
+            display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 13px;
+            background: rgba(32, 28, 58, 0.88); border: 1.5px solid rgba(160, 180, 240, 0.24); color: #fff; font-family: inherit; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .sq-sold-row:active { transform: scale(0.985); }
+        .sq-sold-row.hero { border-color: rgba(255, 215, 94, 0.62); background: linear-gradient(180deg, rgba(58, 42, 20, 0.85), rgba(28, 20, 36, 0.9)); }
+        .sq-sold-row.commander { border-color: rgba(200, 150, 255, 0.5); }
+        .sq-sold-row.dead { opacity: 0.5; }
+        .ssr-ico { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; background: rgba(255, 255, 255, 0.07); }
+        .ssr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .ssr-name { font-size: 13.5px; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ssr-sub { font-size: 10.5px; font-weight: 800; color: #bfb6d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ssr-hp { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+        .ssr-hp i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        .ssr-chev { flex: 0 0 auto; font-size: 15px; color: #8f88a8; font-weight: 900; }
+        .sold-sheet { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(20, 18, 40, 0.95); border: 1.5px solid rgba(255, 215, 130, 0.42); }
+        .sold-sheet .sd-head { align-items: flex-start; }
+        .ss-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .ss-title { font-size: 19px; font-weight: 900; color: #fff; }
+        .ss-line { font-size: 11px; font-weight: 800; color: #cfc6e0; }
+        .ss-line b { color: #ffe08a; }
+        .ss-bar-row { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 800; color: #bfb6d4; }
+        .ss-bar-row b { color: #fff; min-width: 34px; }
+        .ss-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+        .ss-bar i { display: block; height: 100%; border-radius: 3px; }
+        .ss-bar.hp i { background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        .ss-bar.exp i { background: linear-gradient(90deg, #6a8bff, #b4c6ff); }
+        .ss-actions { display: flex; flex-direction: column; gap: 8px; }
+        .ss-big-btn {
+            min-height: 44px; padding: 9px 10px; border-radius: 12px; border: 1.5px solid #ffd08a;
+            background: linear-gradient(180deg, #2f9b55, #176137); color: #fff; font-family: inherit; font-size: 13px; font-weight: 900; cursor: pointer;
+        }
+        .ss-big-btn:active { transform: scale(0.98); }
+        .ss-big-btn:disabled { opacity: 0.4; filter: grayscale(0.5); }
+        .ss-big-btn.red { background: linear-gradient(180deg, #c4433a, #7a1d18); border-color: #ff9a8a; }
+        .ss-note { font-size: 10px; font-weight: 800; color: #9c94b4; line-height: 1.4; }
+        .world-squad-pills .sq-pill .sqp-name { max-width: 96px; }
+        .hq-target-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 220, 150, 0.25); font-size: 11px; font-weight: 900; color: #ffe9b0; }
+        .hq-target-row select { flex: 1; min-width: 0; background: rgba(20, 18, 38, 0.95); color: #fff; border: 1px solid rgba(160, 190, 255, 0.4); border-radius: 8px; padding: 5px 6px; font-family: inherit; font-size: 11px; font-weight: 800; }
+
         /* --- Roster / Forge / Tavern modal --- */
         #roster-overlay { justify-content: flex-start; padding: 0; z-index: 30; text-align: left; background: rgba(6, 6, 12, 0.94); }
-        .roster-wrap { width: 100%; max-width: 480px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
+        .roster-wrap { width: 100%; max-width: 480px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; background: linear-gradient(180deg, #100e22, #0a0916 70%); }
         .roster-head {
             flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 6px;
             background: linear-gradient(180deg, rgba(24, 18, 40, 0.99), rgba(14, 10, 26, 0.95));
@@ -1338,6 +1509,7 @@
             <span class="rs-chip">⚔ <b id="res-kills">0</b> 격파</span>
         </div>
         <div class="casualty-box" id="battle-casualties" style="display:none;"></div>
+        <div class="heroless-note" id="reward-hero-note" style="display:none;"></div>
         <div class="divider"></div>
         <div class="reward-prompt" id="reward-prompt">보상을 <b>하나</b> 선택해 부대를 성장시키세요</div>
         <div class="reward-cards" id="reward-cards"></div>
@@ -1353,7 +1525,7 @@
     <div id="result-overlay" class="overlay" style="display:none;">
         <div class="overlay-kicker"><span id="fail-stage">곡창 평야</span> · <span id="fail-boss">해골 군주</span></div>
         <h1 id="result-title">전투 패배...</h1>
-        <p id="result-desc">리더가 쓰러졌습니다. 다시 도전하세요!</p>
+        <p id="result-desc">리더가 쓰러졌습니다. 지도로 돌아가 재정비하세요!</p>
         <div class="stats-box">
             <div class="stats-row"><span>버틴 시간:</span> <span id="fail-time">0초</span></div>
             <div class="stats-row"><span>남은 아군:</span> <span id="fail-allies">0명</span></div>
@@ -1361,9 +1533,9 @@
             <div class="stats-row"><span>보유 골드:</span> <span id="fail-gold">0</span></div>
         </div>
         <div class="casualty-box" id="fail-casualties" style="display:none;"></div>
-        <button class="big-btn interactive" id="restart-btn">⚔ 다시 도전</button>
+        <div class="heroless-note" id="fail-hero-note" style="display:none;"></div>
+        <button class="big-btn interactive" id="fail-map-btn">🗺 지도로 돌아가기</button>
         <div class="reward-foot">
-            <button class="ghost-btn interactive" id="fail-map-btn">🗺 지도</button>
             <button class="ghost-btn interactive" id="fail-reset-btn">새로 시작</button>
         </div>
     </div>
@@ -1380,7 +1552,8 @@
                     <span class="wr gold">💰 <b id="w-gold">0</b></span>
                     <span class="wr food">🌾 <b id="w-food">0</b></span>
                     <span class="wr iron">⚙ <b id="w-iron">0</b></span>
-                    <button id="w-roster-btn" type="button" class="wh-btn">🧍 부대·병사</button>
+                    <button id="w-squads-btn" type="button" class="wh-btn">🛡 편성</button>
+                    <button id="w-hq-btn" type="button" class="wh-btn">🏰 본진</button>
                     <button id="w-audio-btn" type="button" class="wh-btn">🔊</button>
                 </div>
             </div>
@@ -1392,6 +1565,7 @@
                     <button type="button" data-speed="1" id="spd-1" class="active" aria-label="1배속">1×</button>
                     <button type="button" data-speed="2" id="spd-2" aria-label="2배속">2×</button>
                 </div>
+                <button type="button" class="world-guide" id="world-guide" aria-live="polite"></button>
                 <div class="world-invasion" id="world-invasion-banner" style="display:none;">⚠ 침공 중!</div>
                 <div class="world-toast" id="world-toast"></div>
             </div>
@@ -1405,22 +1579,32 @@
         </div>
     </div>
 
-    <!-- Roster / Squads / Forge / Tavern / Shrine Overlay -->
+    <!-- 🛡 Squads overlay — clean 3-step flow: squad list → squad detail → soldier sheet -->
+    <div id="squads-overlay" class="overlay" style="display:none;">
+        <div class="squads-wrap">
+            <div class="squads-head">
+                <div><span class="sqh-title" id="squads-title">🛡 편성</span><span class="sqh-sub" id="squads-sub"></span></div>
+                <button class="ghost-btn" id="squads-close-btn" type="button">✕</button>
+            </div>
+            <div class="squads-body" id="squads-body"></div>
+            <div class="world-toast" id="squads-toast"></div>
+        </div>
+    </div>
+
+    <!-- Roster / HQ Facilities Overlay (🏰 본진 — 징병 · 대장간 · 주점 · 신전) -->
     <div id="roster-overlay" class="overlay" style="display:none;">
         <div class="roster-wrap">
             <div class="roster-head">
-                <div class="rh-title">🧍 부대 · 병사</div>
+                <div class="rh-title">🏰 본진 시설</div>
                 <div class="rh-res" id="roster-res"></div>
                 <button class="ghost-btn" id="roster-close-btn" type="button">✕</button>
             </div>
             <div class="roster-tabs" id="roster-tabs">
-                <button class="rtab active" data-tab="soldiers" type="button">🧍 병사</button>
                 <button class="rtab" data-tab="conscript" type="button">📯 징병</button>
                 <button class="rtab" data-tab="forge" type="button">🔨 대장간</button>
                 <button class="rtab" data-tab="tavern" type="button">🍺 주점</button>
-                <button class="rtab" data-tab="heroes" type="button">★ 영웅</button>
+                <button class="rtab" data-tab="heroes" type="button">✝ 신전</button>
             </div>
-            <div class="roster-sq-bar" id="roster-sq-bar"></div>
             <div class="roster-body" id="roster-body"></div>
             <div class="world-toast" id="roster-toast"></div>
         </div>
@@ -1758,9 +1942,16 @@
         let pendingVictoryShow = false;
         let toastLockUntil = 0;
         let rosterOpen = false;
-        let rosterTab = 'soldiers';
-        let rosterSquadFilter = 0;           // 0 = all
+        let rosterTab = 'tavern';
+        let rosterSquadFilter = 0;           // 0 = auto (map 선택 부대)
         let rosterSelectedSoldier = null;
+        // 🛡 편성 오버레이 3단계 상태 (목록 → 부대 → 병사)
+        let squadOpen = false;
+        let squadStep = 'list';
+        let squadViewId = null;
+        let squadSoldierId = null;
+        let squadMenuOpen = false;
+        let worldTickAcc = 0;
         let worldToastTimer = 0;
 
         // Camera
@@ -5745,6 +5936,18 @@
             document.getElementById('fail-best').innerText = saveData.captured.length + ' / ' + TERRITORIES.length;
             document.getElementById('fail-gold').innerText = saveData.gold + ' 💰';
             renderCasualtyBox(document.getElementById('fail-casualties'), fallen);
+            // ⚠ 영웅이 없어진 생존 부대 안내 (영웅 필수 전투 규칙)
+            const noHeroNote = document.getElementById('fail-hero-note');
+            if (noHeroNote) {
+                const lost = ROSTER.herolessAliveSquads(saveData);
+                if (lost.length) {
+                    noHeroNote.style.display = 'block';
+                    noHeroNote.innerHTML = '⚠ <b>' + lost.map(function (q) { return q.id + '부대 · ' + q.name; }).join(', ') + '</b> — 생존 병사는 있지만 영웅이 없어 다시 전투할 수 없습니다.<br>여명의 성채 🍺 본진 주점에서 영웅을 모집하거나 🛡 편성에서 영웅이 있는 부대로 배치하세요.';
+                } else {
+                    noHeroNote.style.display = 'none';
+                    noHeroNote.innerHTML = '';
+                }
+            }
             const fr = document.getElementById('fail-reset-btn');
             fr.classList.remove('confirm');
             fr.textContent = '새로 시작';
@@ -5854,6 +6057,18 @@
             const ri = document.getElementById('res-iron'); if (ri) ri.innerText = '+' + instIron;
             document.getElementById('res-kills').innerText = String(battleKills);
             renderCasualtyBox(document.getElementById('battle-casualties'), fallen);
+            // ⚠ 전투 후 영웅이 없어진 생존 부대 안내
+            const rewardHeroNote = document.getElementById('reward-hero-note');
+            if (rewardHeroNote) {
+                const lost = ROSTER.herolessAliveSquads(saveData);
+                if (lost.length) {
+                    rewardHeroNote.style.display = 'block';
+                    rewardHeroNote.innerHTML = '⚠ <b>' + lost.map(function (q) { return q.id + '부대 · ' + q.name; }).join(', ') + '</b> — 영웅이 없어 다음 전투에 출전할 수 없습니다. 본진 🍺 주점에서 영웅을 모집·배치하세요.';
+                } else {
+                    rewardHeroNote.style.display = 'none';
+                    rewardHeroNote.innerHTML = '';
+                }
+            }
             const promptEl = document.getElementById('reward-prompt');
             promptEl.innerHTML = (pendingJoins.length ? ('🤝 <b>' + pendingJoins[0].kicker + '</b> · ') : '') + '보상을 <b>하나</b> 선택해 부대를 성장시키세요';
             renderRewardCards();
@@ -6242,12 +6457,7 @@
             saveData.resources.iron -= (cost.iron || 0);
         }
         function shopTargetSquadId() {
-            const f = rosterSquadFilter || 0;
-            if (f && ROSTER.getSquad(saveData, f)) return f;
-            const a = ROSTER.getSquad(saveData, activeSquadId);
-            if (a) return a.id;
-            const ls = ROSTER.leaderSquadOf(saveData);
-            return ls ? ls.id : 1;
+            return hqTargetSquad();
         }
         function showShop(tab) {
             if (!saveData) return;
@@ -6350,11 +6560,12 @@
             resultOverlay.style.display = 'none';
             const wo = document.getElementById('world-overlay'); if (wo) wo.style.display = 'none';
             const ro = document.getElementById('roster-overlay'); if (ro) ro.style.display = 'none';
+            const sqo = document.getElementById('squads-overlay'); if (sqo) sqo.style.display = 'none';
             const co = document.getElementById('convert-overlay'); if (co) co.style.display = 'none';
             const so = document.getElementById('shop-overlay'); if (so) so.style.display = 'none';
             const ho = document.getElementById('hero-overlay'); if (ho) ho.style.display = 'none';
             const vo = document.getElementById('victory-overlay'); if (vo) vo.style.display = 'none';
-            shopOpen = false; rosterOpen = false;
+            shopOpen = false; rosterOpen = false; squadOpen = false;
         }
         function formatDuration(sec) {
             const s = Math.max(0, Math.round(sec));
@@ -6554,11 +6765,163 @@
                     }).join(' · ');
                 } else banner.style.display = 'none';
             }
+            renderWorldGuide();
             renderWorldPills();
             renderTownDrawer();
             updateAudioUI();
             const wAudio = document.getElementById('w-audio-btn');
             if (wAudio) wAudio.textContent = AUDIO.isEnabled() ? '🔊' : '🔇';
+        }
+
+        // ---------- 🛡 부대 상태 한 단어 칩 ----------
+        function squadAtAllyTown(sq) {
+            if (!saveData || !sq || sq.dispatchTown) return null;
+            for (let i = 0; i < TERRITORIES.length; i++) {
+                const t = TERRITORIES[i];
+                if (saveData.captured.indexOf(t.id) === -1) continue;
+                if (Math.hypot(sq.pos.x - t.x, sq.pos.y - t.y) <= 30) return t;
+            }
+            return null;
+        }
+        function squadStatusInfo(sq) {
+            const alive = ROSTER.squadAlive(saveData, sq.id).length;
+            if (!alive) return { cls: 'dead', text: '✝ 전멸' };
+            if (!ROSTER.squadHasHero(saveData, sq.id)) return { cls: 'nohero', text: '⚠ 영웅없음' };
+            if (sq.dispatchTown) return { cls: 'train', text: '🛡 수련' };
+            if (sq.target && sq.state === 'march') return { cls: 'march', text: '🏃 행군' };
+            const es = worldMap ? worldMap.getEnemies() : [];
+            for (let i = 0; i < es.length; i++) {
+                const e = es[i];
+                if (e.respawnAt) continue;
+                if (Math.hypot(e.pos.x - sq.pos.x, e.pos.y - sq.pos.y) <= FQ4.engageShowRange) return { cls: 'fight', text: '⚔ 교전' };
+            }
+            if (squadAtAllyTown(sq) && ROSTER.squadHpRatio(saveData, sq.id) < 0.995) return { cls: 'heal', text: '💚 회복' };
+            return { cls: 'idle', text: '💤 대기' };
+        }
+
+        // ---------- 🧭 지금 추천 (지도 상단 1줄 동적 가이드) ----------
+        function computeWorldGuide() {
+            if (!saveData || !worldMap) return null;
+            const squads = saveData.squads || [];
+            const aliveSqs = squads.filter(function (q) { return ROSTER.squadAlive(saveData, q.id).length > 0; });
+            // 1) 적 침공 중 → 1부대로 방어 출격
+            const inv = worldMap.getEnemies().filter(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId; })[0];
+            if (inv) {
+                const t = TOWN_MAP[inv.invTownId] || {};
+                return {
+                    key: 'invade|' + inv.id + '|' + inv.invTownId, tone: 'danger',
+                    text: '⚠ 적 침공 중! 탭해서 1부대로 방어 출격',
+                    run: function () {
+                        let best = null, bestScore = -1e9;
+                        aliveSqs.forEach(function (q) {
+                            if (q.dispatchTown) return;
+                            if (!ROSTER.squadHasHero(saveData, q.id)) return;
+                            let score = ROSTER.squadPower(saveData, q.id) - Math.hypot(q.pos.x - (t.x || 0), q.pos.y - (t.y || 0)) * 2;
+                            if (q.id === worldMap.selectedSquadId) score += 40;
+                            if (score > bestScore) { bestScore = score; best = q; }
+                        });
+                        if (best) worldMap.selectSquad(best.id);
+                        worldMap.selectTown(inv.invTownId);
+                        worldToast(best ? ('🛡 ' + best.id + '부대 선택 완료 — [🚩 파견·주둔]으로 ' + (t.name || '') + ' 방어 대기!') : '영웅이 있는 대기 부대가 없습니다 — 🏰 본진 주점에서 영웅을 모집하세요');
+                    }
+                };
+            }
+            // 2) 영웅 없는 부대
+            const noHero = aliveSqs.filter(function (q) { return !ROSTER.squadHasHero(saveData, q.id); });
+            if (noHero.length) {
+                const sq = noHero[0];
+                return {
+                    key: 'nohero|' + noHero.map(function (q) { return q.id; }).join(','), tone: 'warn',
+                    text: '⚠ ' + sq.id + '부대 영웅 없음 · 주점에서 모집/배치',
+                    run: function () {
+                        worldMap.selectSquad(sq.id);
+                        worldMap.selectTown('home');
+                        worldToast('🍺 본진 주점에서 ◆ 일반 영웅을 모집해 ' + sq.id + '부대에 배치하세요');
+                    }
+                };
+            }
+            // 3) 부상 부대 (HP < 60%)
+            const hurtList = aliveSqs.filter(function (q) { return !q.dispatchTown && ROSTER.squadHpRatio(saveData, q.id) < 0.6; });
+            if (hurtList.length) {
+                hurtList.sort(function (a, b) { return ROSTER.squadHpRatio(saveData, a.id) - ROSTER.squadHpRatio(saveData, b.id); });
+                const sq = hurtList[0];
+                return {
+                    key: 'hurt|' + sq.id, tone: 'heal',
+                    text: '💚 ' + sq.id + '부대 부상 — 여명의 성채로 후퇴해 회복하세요',
+                    run: function () {
+                        worldMap.selectSquad(sq.id);
+                        worldMap.selectTown('home');
+                        worldToast('💚 ' + sq.id + '부대 선택 — 🏰 여명의 성채를 탭해 행군하거나 [🚩 파견·주둔]으로 회복!');
+                    }
+                };
+            }
+            // 4) 아군 거점에 대기 중인 부대
+            const idleAt = aliveSqs.find(function (q) { return !q.dispatchTown && !(q.target && q.state === 'march') && squadAtAllyTown(q); });
+            if (idleAt) {
+                const t = squadAtAllyTown(idleAt);
+                return {
+                    key: 'idle|' + idleAt.id + '|' + t.id, tone: 'calm',
+                    text: '👉 ' + idleAt.id + '부대 대기 중 · 거점 탭 행군 or 파견 수련',
+                    run: function () {
+                        worldMap.selectSquad(idleAt.id);
+                        worldMap.selectTown(t.id);
+                        worldToast('👉 ' + idleAt.id + '부대 선택 — 지도를 탭해 행군하거나 [🚩 파견·주둔]으로 수련!');
+                    }
+                };
+            }
+            // 5) 기본: 권장 Lv 맞는 적 거점 공성
+            return {
+                key: 'default', tone: 'calm',
+                text: '⚔ 권장 Lv 맞는 적 거점에 여러 부대를 집결시켜 공성하세요!',
+                run: function () {
+                    const selId = worldMap.selectedSquadId;
+                    const lv = selId ? ROSTER.squadAvgLevel(saveData, selId) : 0;
+                    let best = null, bestScore = -1e9;
+                    TERRITORIES.forEach(function (t) {
+                        if (saveData.captured.indexOf(t.id) !== -1) return;
+                        if (!t.recMin) return;
+                        let score = -Math.abs(t.recMin - lv) * 3;
+                        if (t.recMin <= lv + 1) score += 6;
+                        if (score > bestScore) { bestScore = score; best = t; }
+                    });
+                    if (best) {
+                        worldMap.selectTown(best.id);
+                        worldToast('⚔ ' + best.icon + ' ' + best.name + ' (권장 Lv.' + best.recMin + '~' + best.recMax + ') 선택 — 부대를 모아 공성!');
+                    }
+                }
+            };
+        }
+
+        function renderWorldGuide() {
+            const el = document.getElementById('world-guide');
+            if (!el || phase !== 'map') return;
+            const g = computeWorldGuide();
+            if (!g) { el.style.display = 'none'; el.setAttribute('data-key', ''); return; }
+            el.style.display = 'block';
+            if (el.getAttribute('data-key') !== g.key) {
+                el.setAttribute('data-key', g.key);
+                el.className = 'world-guide tone-' + g.tone;
+                el.textContent = g.text;
+            }
+        }
+
+        // 지도가 보이는 동안 0.5초마다 상태 칩 · 가이드를 가볍게 갱신 (칩 DOM은 그대로)
+        function refreshWorldStatus() {
+            if (phase !== 'map' || !worldMap || !saveData) return;
+            renderWorldGuide();
+            const box = document.getElementById('world-squad-pills');
+            if (!box) return;
+            (saveData.squads || []).forEach(function (sq) {
+                const chip = box.querySelector('.sq-pill[data-squad="' + sq.id + '"] .sqp-status');
+                if (!chip) return;
+                const st = squadStatusInfo(sq);
+                const key = st.cls + '|' + st.text;
+                if (chip.getAttribute('data-st') !== key) {
+                    chip.setAttribute('data-st', key);
+                    chip.className = 'sqp-status st-' + st.cls;
+                    chip.textContent = st.text;
+                }
+            });
         }
 
         function renderWorldPills() {
@@ -6570,15 +6933,16 @@
                 const total = ROSTER.squadSoldiers(saveData, sq.id).length;
                 const hp = ROSTER.squadHpRatio(saveData, sq.id);
                 const avg = ROSTER.squadAvgLevel(saveData, sq.id);
-                const t = sq.dispatchTown ? TOWN_MAP[sq.dispatchTown] : null;
                 const active = sq.id === worldMap.selectedSquadId;
+                const st = squadStatusInfo(sq);
                 html += '<button type="button" class="sq-pill' + (active ? ' active' : '') + (alive ? '' : ' dead') + '" data-squad="' + sq.id + '">' +
-                    '<span class="sqp-top">' + (active ? '▶ ' : '') + sq.id + '부대 <span style="opacity:.75">' + alive + '/' + total + '</span>' + (t ? ' 🛡' : '') + '</span>' +
+                    '<span class="sqp-top"><span>' + (active ? '▶' : '') + sq.id + '부대 <span style="opacity:.75">' + alive + '/' + total + '</span></span>' +
+                    '<span class="sqp-status st-' + st.cls + '" data-st="' + st.cls + '|' + st.text + '">' + st.text + '</span></span>' +
                     '<span class="sqp-name">' + sq.name + (avg ? ' · Lv.' + avg : '') + '</span>' +
                     '<span class="sqp-comp">' + squadComp(sq.id, true) + '</span>' +
                     '<span class="sqp-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
             });
-            html += '<button type="button" class="sq-pill" data-act="roster" style="border-style:dashed;align-items:center;justify-content:center"><span class="sqp-top">🧍 부대·병사</span><span class="sqp-name">＋ 새 부대</span></button>';
+            html += '<button type="button" class="sq-pill" data-act="roster" style="border-style:dashed;align-items:center;justify-content:center"><span class="sqp-top">🛡 편성</span><span class="sqp-name">＋ 새 부대</span></button>';
             box.innerHTML = html;
             const sqBtns = box.querySelectorAll('.sq-pill[data-squad]');
             for (let i = 0; i < sqBtns.length; i++) sqBtns[i].addEventListener('click', function (e) {
@@ -6586,7 +6950,7 @@
                 worldMap.selectSquad(parseInt(e.currentTarget.getAttribute('data-squad'), 10));
             });
             const rb = box.querySelector('[data-act="roster"]');
-            if (rb) rb.addEventListener('click', function (e) { e.currentTarget.blur(); openRoster('soldiers'); });
+            if (rb) rb.addEventListener('click', function (e) { e.currentTarget.blur(); openSquads(); });
         }
 
         function renderTownDrawer() {
@@ -6594,7 +6958,7 @@
             if (!el || !worldMap || !saveData) return;
             const t = worldMap.selectedTownId ? worldMap.getTown(worldMap.selectedTownId) : null;
             if (!t) {
-                el.innerHTML = '<div class="td-desc">👆 <b>부대 칩</b>을 탭해 선택한 뒤, 지도나 거점을 탭하면 그 부대로 실시간 행군합니다.<br>적 부대와 만나면 그 자리에서 3D 전투, 아군 거점은 체력 회복 + 🚩 파견 수련(EXP)!</div>';
+                el.innerHTML = '<div class="td-desc">👆 <b>부대 칩</b>을 탭해 선택한 뒤, 지도나 거점을 탭하면 그 부대로 실시간 행군합니다.<br>⚔ 적 부대·적 거점 전투는 <b>생존 영웅(★/◆)</b>이 있는 부대만 출전할 수 있습니다.</div>';
                 return;
             }
             const cap = isCaptured(t.id);
@@ -6622,9 +6986,14 @@
                 if (dispatched.length) html += '<div><span class="td-badge siege-ok">🛡 ' + dispatched.map(function (q) { return q.id + '부대 ' + q.name; }).join(', ') + ' 수비/수련 중 · 산출 +25%</span></div>';
                 if (selSq && selSq.dispatchTown === t.id) btns += '<button class="td-btn blue" data-act="recall">↩ 복귀 / 출격 (' + selSq.id + '부대)</button>';
                 else btns += '<button class="td-btn green" data-act="dispatch"' + (selAlive ? '' : ' disabled') + '>🚩 파견·주둔 (' + (selSqId || '-') + '부대)</button>';
-                if (t.hq) btns += '<button class="td-btn" data-act="forge">🔨 대장간</button><button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="shrine">✝ 신전</button>';
-                btns += '<button class="td-btn" data-act="conscript">📯 징병</button>';
-                btns += '<button class="td-btn" data-act="roster">🧍 부대·병사</button>';
+                if (t.hq) {
+                    btns += '<button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="forge">🔨 대장간</button><button class="td-btn" data-act="shrine">✝ 신전</button><button class="td-btn" data-act="conscript">📯 징병</button>';
+                    if (ROSTER.canEmergencyHero(saveData)) {
+                        html += '<div class="td-hero-block"><b>🚨 생존 영웅 0명 · 골드 부족</b><small>주점에서 영웅을 모집할 골드가 없습니다 — 긴급 신병 대장을 무료로 임명해 전투를 이어가세요.</small></div>';
+                        btns += '<button class="td-btn primary" data-act="emergency">🚨 긴급 신병 대장 무료 임명</button>';
+                    }
+                }
+                btns += '<button class="td-btn" data-act="squads">🛡 편성</button>';
             } else {
                 if (t.siege) {
                     const st = worldMap.siegeStatus(t.id);
@@ -6633,10 +7002,26 @@
                 }
                 if (inv) html += '<div><span class="td-badge siege-no">⚠ ' + inv.name + ' 침공 중! — 파견 부대가 자동 요격합니다</span></div>';
                 const engaged = worldMap.getEnemies().find(function (e) { return !e.respawnAt && e.state !== 'invade' && Math.hypot(e.pos.x - t.x, e.pos.y - t.y) < 44; });
-                if (near.length) btns += '<button class="td-btn primary" data-act="assault">⚔ 전투 진입 — ' + t.name + ' (' + near.length + '부대)</button>';
-                else btns += '<div class="td-desc">👆 선택한 ' + (selSqId || '-') + '부대를 이 거점으로 행군시키면 도착 시 3D 전투가 시작됩니다.</div>';
+                const nearHero = near.filter(function (q) { return ROSTER.squadHasHero(saveData, q.id); });
+                const nearNoHero = near.length - nearHero.length;
+                if (selSq && selAlive && !ROSTER.squadHasHero(saveData, selSq.id) && nearNoHero > 0) {
+                    html += '<div class="td-warn-line">⚠ ' + selSq.id + '부대는 영웅이 없어 전투에 출전할 수 없습니다.</div>';
+                }
+                if (nearHero.length) {
+                    btns += '<button class="td-btn primary" data-act="assault">⚔ 전투 진입 — ' + t.name + ' (' + nearHero.length + '부대)</button>';
+                    if (nearNoHero > 0) html += '<div class="td-warn-line">⚠ 영웅 없는 ' + nearNoHero + '부대는 제외 — 영웅이 이끄는 부대만 출전합니다.</div>';
+                } else if (near.length) {
+                    html += '<div class="td-hero-block"><b>⚠ 영웅 없음 · 전투 불가</b><small>주점에서 일반 영웅 모집 또는 다른 부대 영웅 배치 필요 — 이 거점의 ' + near.map(function (q) { return q.id + '부대'; }).join(', ') + ' 모두 영웅이 없습니다</small></div>';
+                    btns += '<button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="squads">🛡 편성</button>';
+                } else {
+                    btns += '<div class="td-desc">👆 선택한 ' + (selSqId || '-') + '부대를 이 거점으로 행군시키면 도착 시 3D 전투가 시작됩니다.</div>';
+                }
                 if (t.siege) btns += '<button class="td-btn" data-act="gather">🚩 모든 대기 부대 집결</button>';
-                if (engaged) btns += '<button class="td-btn primary" data-act="engage" data-enemy="' + engaged.id + '">⚔ 전투 진입 (야전 · ' + engaged.name + ')</button>';
+                if (engaged) {
+                    const engHero = worldMap.aliveSquads().filter(function (q) { return !q.dispatchTown && Math.hypot(q.pos.x - engaged.pos.x, q.pos.y - engaged.pos.y) <= 46 && ROSTER.squadHasHero(saveData, q.id); });
+                    if (engHero.length) btns += '<button class="td-btn primary" data-act="engage" data-enemy="' + engaged.id + '">⚔ 전투 진입 (야전 · ' + engaged.name + ')</button>';
+                    else html += '<div class="td-warn-line">⚠ 근처 부대에 영웅이 없어 ' + engaged.name + '와 전투할 수 없습니다.</div>';
+                }
             }
             html += '<div class="td-btns">' + btns + '</div>';
             el.innerHTML = html;
@@ -6651,12 +7036,26 @@
                 else if (act === 'gather') { worldMap.gatherAllForTown(t.id); }
                 else if (act === 'assault') { worldMap.assaultTown(t.id, worldMap.selectedSquadId); }
                 else if (act === 'engage') { worldMap.engageEnemy(e.currentTarget.getAttribute('data-enemy'), worldMap.selectedSquadId); }
-                else if (act === 'forge') openRoster('forge');
-                else if (act === 'tavern') openRoster('tavern');
-                else if (act === 'shrine') openRoster('heroes');
-                else if (act === 'conscript') { rosterSquadFilter = worldMap.selectedSquadId || 0; openRoster('conscript'); }
-                else if (act === 'roster') openRoster('soldiers');
+                else if (act === 'forge') openHq('forge');
+                else if (act === 'tavern') openHq('tavern');
+                else if (act === 'shrine') openHq('heroes');
+                else if (act === 'conscript') openHq('conscript');
+                else if (act === 'squads') openSquads();
+                else if (act === 'emergency') doEmergencyHero();
             });
+        }
+
+        function doEmergencyHero(squadId) {
+            const sid = squadId || (worldMap ? worldMap.selectedSquadId : null);
+            const s = ROSTER.emergencyCommander(saveData, sid);
+            if (!s) { worldToast('긴급 임명 조건(생존 영웅 0명 · 골드 부족)이 아닙니다.'); return null; }
+            persistSave();
+            AUDIO.play('recruit');
+            const cls = SOLDIER_CLASSES[s.class] || {};
+            worldToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + s.squadId + '부대');
+            if (rosterOpen) renderRoster();
+            if (phase === 'map') renderWorldUI();
+            return s;
         }
 
         function showMap() {
@@ -6699,59 +7098,351 @@
             el._t = setTimeout(function () { el.classList.remove('show'); }, 2600);
         }
 
-        function openRoster(tab) {
+        function squadsToast(msg) {
+            const el = document.getElementById('squads-toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.add('show');
+            if (el._t) clearTimeout(el._t);
+            el._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
+        }
+
+        // 🏰 본진 시설 전용 오버레이 (📯 징병 · 🔨 대장간 · 🍺 주점 · ✝ 신전)
+        function openHq(tab) {
             if (!saveData) return;
-            rosterOpen = true;
-            if (tab) rosterTab = tab;
+            rosterOpen = true; squadOpen = false;
+            const so = document.getElementById('squads-overlay'); if (so) so.style.display = 'none';
+            if (tab && ['conscript', 'forge', 'tavern', 'heroes'].indexOf(tab) !== -1) rosterTab = tab;
+            if (['conscript', 'forge', 'tavern', 'heroes'].indexOf(rosterTab) === -1) rosterTab = 'tavern';
             if (!ROSTER.getSquad(saveData, rosterSquadFilter)) rosterSquadFilter = 0;
-            if (rosterSquadFilter && rosterTab !== 'soldiers') rosterSquadFilter = rosterSquadFilter;
             document.getElementById('roster-overlay').style.display = 'flex';
             renderRoster();
         }
+        // legacy 진입점: 'soldiers' → 🛡 편성, 나머지 → 🏰 본진 시설
+        function openRoster(tab) {
+            if (tab === 'soldiers') { openSquads(); return; }
+            openHq(tab || 'tavern');
+        }
         function closeRoster() {
-            rosterOpen = false;
-            document.getElementById('roster-overlay').style.display = 'none';
+            rosterOpen = false; squadOpen = false;
+            const ro = document.getElementById('roster-overlay'); if (ro) ro.style.display = 'none';
+            const so = document.getElementById('squads-overlay'); if (so) so.style.display = 'none';
             persistSave();
             if (phase === 'map') renderWorldUI();
+        }
+
+        function hqTargetSquad() {
+            if (rosterSquadFilter && ROSTER.getSquad(saveData, rosterSquadFilter)) return rosterSquadFilter;
+            if (worldMap && worldMap.selectedSquadId && ROSTER.getSquad(saveData, worldMap.selectedSquadId)) return worldMap.selectedSquadId;
+            if (activeSquadId && ROSTER.getSquad(saveData, activeSquadId)) return activeSquadId;
+            const ls = ROSTER.leaderSquadOf(saveData);
+            return ls ? ls.id : 1;
+        }
+        function hqTargetRow() {
+            const cur = hqTargetSquad();
+            let opts = '';
+            (saveData.squads || []).forEach(function (q) {
+                const has = ROSTER.squadHasHero(saveData, q.id);
+                opts += '<option value="' + q.id + '"' + (q.id === cur ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + (has ? '' : ' (⚠ 영웅없음)') + '</option>';
+            });
+            return '<div class="hq-target-row"><span>배치 부대</span><select id="hq-target-sq">' + opts + '</select></div>';
         }
 
         function renderRoster() {
             if (!saveData) return;
             const res = document.getElementById('roster-res');
-            if (res) res.innerHTML = '<span>💰 <b>' + saveData.gold + '</b></span><span>🌾 <b>' + saveData.resources.food + '</b></span><span>⚙ <b>' + saveData.resources.iron + '</b></span><span>🛡 <b>' + (saveData.soldiers || []).length + '</b>명</span>';
+            if (res) res.innerHTML = '<span>💰 <b>' + saveData.gold + '</b></span><span>🌾 <b>' + saveData.resources.food + '</b></span><span>⚙ <b>' + saveData.resources.iron + '</b></span>';
             const tabs = document.querySelectorAll('#roster-tabs .rtab');
             for (let i = 0; i < tabs.length; i++) tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === rosterTab);
-            const bar = document.getElementById('roster-sq-bar');
-            let sb = '<button class="rtab' + (rosterSquadFilter === 0 ? ' active' : '') + '" data-sqfilter="0" type="button">전체 (' + (saveData.soldiers || []).length + ')</button>';
-            (saveData.squads || []).forEach(function (sq) {
-                const n = ROSTER.squadSoldiers(saveData, sq.id).length;
-                const alive = ROSTER.squadAlive(saveData, sq.id).length;
-                const t = sq.dispatchTown ? TOWN_MAP[sq.dispatchTown] : null;
-                sb += '<button class="rtab' + (rosterSquadFilter === sq.id ? ' active' : '') + '" data-sqfilter="' + sq.id + '" type="button">' + sq.id + '부대 · ' + sq.name + ' (' + alive + '/' + n + ') ' + squadComp(sq.id, true) + (t ? ' 🛡' : '') + '</button>';
-            });
-            if ((saveData.squads || []).length < FQ4.maxSquads) sb += '<button class="rtab" data-newsquad="1" type="button">＋ 새 부대 창설 (' + saveData.squads.length + '/' + FQ4.maxSquads + ')</button>';
-            if (bar) {
-                bar.innerHTML = sb;
-                const sf = bar.querySelectorAll('[data-sqfilter]');
-                for (let i = 0; i < sf.length; i++) sf[i].addEventListener('click', function (e) {
-                    rosterSquadFilter = parseInt(e.currentTarget.getAttribute('data-sqfilter'), 10) || 0;
-                    if (rosterSquadFilter) worldMap && worldMap.selectedSquadId !== rosterSquadFilter && (function () { try { worldMap.selectSquad(rosterSquadFilter); } catch (err) {} })();
-                    renderRoster();
-                });
-                const ns = bar.querySelector('[data-newsquad]');
-                if (ns) ns.addEventListener('click', function () {
-                    const nq = ROSTER.createSquad(saveData);
-                    if (nq) { persistSave(); rosterSquadFilter = nq.id; rosterToast('🚩 ' + nq.id + '부대 · ' + nq.name + ' 창설! 병사 카드에서 부대를 옮기세요.'); renderRoster(); }
-                    else rosterToast('부대는 최대 8개까지 만들 수 있습니다.');
-                });
-            }
             const body = document.getElementById('roster-body');
             if (!body) return;
-            if (rosterTab === 'soldiers') renderRosterSoldiers(body);
-            else if (rosterTab === 'conscript') renderRosterConscript(body);
+            if (rosterTab === 'conscript') renderRosterConscript(body);
             else if (rosterTab === 'forge') renderRosterForge(body);
             else if (rosterTab === 'tavern') renderRosterTavern(body);
             else renderRosterHeroes(body);
+        }
+
+        // ============================================================
+        //  🛡 편성 — 깔끔한 3단계 흐름
+        //  Step 1 부대 목록 → Step 2 부대 상세 → Step 3 병사 상세
+        // ============================================================
+        function openSquads(opts) {
+            if (!saveData) return;
+            squadOpen = true; rosterOpen = false;
+            const ro = document.getElementById('roster-overlay'); if (ro) ro.style.display = 'none';
+            squadStep = 'list'; squadViewId = null; squadSoldierId = null; squadMenuOpen = false;
+            if (opts && opts.squadId) {
+                squadViewId = opts.squadId;
+                squadStep = opts.step || 'squad';
+                if (opts.soldierId) { squadSoldierId = opts.soldierId; squadStep = opts.step || 'soldier'; }
+            }
+            document.getElementById('squads-overlay').style.display = 'flex';
+            const body = document.getElementById('squads-body'); if (body) body._key = '';
+            renderSquads();
+        }
+
+        function renderSquads() {
+            if (!saveData) return;
+            const titleEl = document.getElementById('squads-title');
+            const subEl = document.getElementById('squads-sub');
+            const body = document.getElementById('squads-body');
+            if (!body) return;
+            const squads = saveData.squads || [];
+            const aliveSqs = squads.filter(function (q) { return ROSTER.squadAlive(saveData, q.id).length > 0; });
+            const battleReady = aliveSqs.filter(function (q) { return ROSTER.squadHasHero(saveData, q.id); }).length;
+            if (squadStep === 'squad' && !ROSTER.getSquad(saveData, squadViewId)) { squadStep = 'list'; squadViewId = null; }
+            if (squadStep === 'soldier' && !(saveData.soldiers || []).some(function (s) { return s.id === squadSoldierId; })) { squadStep = squadViewId ? 'squad' : 'list'; squadSoldierId = null; }
+            if (titleEl) titleEl.textContent = squadStep === 'list' ? '🛡 편성' : (squadStep === 'squad' ? '🛡 부대 상세' : '🛡 병사 상세');
+            if (subEl) subEl.textContent = '전투 가능 ' + battleReady + ' / ' + squads.length + '부대';
+            const key = squadStep + '|' + (squadViewId || '') + '|' + (squadSoldierId || '');
+            const keepScroll = body._key === key ? body.scrollTop : 0;
+            body._key = key;
+            let html = '';
+            if (squadStep === 'list') html = squadsListHtml();
+            else if (squadStep === 'squad') html = squadDetailHtml(squadViewId);
+            else html = soldierSheetHtml(squadSoldierId);
+            body.innerHTML = html;
+            body.scrollTop = keepScroll;
+        }
+
+        function squadsListHtml() {
+            let html = '<div class="sq-list">';
+            (saveData.squads || []).forEach(function (sq) {
+                const alive = ROSTER.squadAlive(saveData, sq.id).length;
+                const total = ROSTER.squadSoldiers(saveData, sq.id).length;
+                const hp = ROSTER.squadHpRatio(saveData, sq.id);
+                const avg = ROSTER.squadAvgLevel(saveData, sq.id);
+                const hasHero = ROSTER.squadHasHero(saveData, sq.id);
+                const st = squadStatusInfo(sq);
+                const comp = squadComp(sq.id, true) || '병사 없음';
+                html += '<button type="button" class="sq-card' + (alive ? (hasHero ? '' : ' nohero') : ' dead') + '" data-sq-open="' + sq.id + '">' +
+                    '<span class="sqc-top"><span class="sqc-id">' + sq.id + '</span><span class="sqc-name">' + sq.name + '</span>' +
+                    (alive ? (hasHero ? '<span class="sqc-badge hero">영웅</span>' : '<span class="sqc-badge nohero">⚠ 영웅없음</span>') : '') + '</span>' +
+                    '<span class="sqc-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive + '/' + total + '명 · ' + comp + '</span>' +
+                    '<span class="sqc-foot"><span class="sqc-status st-' + st.cls + '">' + st.text + '</span>' + (alive && !hasHero ? '<span class="sqc-hint">전투 불가</span>' : '<span class="sqc-hint">상세 ›</span>') + '</span>' +
+                    '<span class="sqc-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
+            });
+            html += '</div>';
+            html += '<div class="sq-actions">' +
+                '<button type="button" class="sq-act-btn primary" data-sq-act="new"' + ((saveData.squads || []).length >= FQ4.maxSquads ? ' disabled' : '') + '>＋ 새 부대</button>' +
+                '<button type="button" class="sq-act-btn" data-sq-act="toggle-menu">⚡ 자동정리 ' + (squadMenuOpen ? '▴' : '▾') + '</button></div>';
+            if (squadMenuOpen) {
+                const healCost = ROSTER.healAllCost(saveData);
+                html += '<div class="sq-menu-panel">' +
+                    '<button type="button" data-sq-act="restinjured">🚑 부상병 귀환<small>HP 50% 미만 병사를 본진 휴양대로</small></button>' +
+                    '<button type="button" data-sq-act="autosort">⚡ 역할 자동 배치<small>전열·원거리를 부대별로 고르게 재배치</small></button>' +
+                    '<button type="button" data-sq-act="autoequip">🧰 빈 장비 자동 장착<small>장비함의 무기·방어구를 빈 슬롯에만</small></button>' +
+                    (healCost > 0 ? '<button type="button" data-sq-act="heal"' + (saveData.gold >= healCost ? '' : ' disabled') + '>✚ 전체 치유<small>골드 ' + healCost + ' — 모든 생존 병사 HP 회복</small></button>' : '') +
+                    '</div>';
+            }
+            return html;
+        }
+
+        function squadDetailHtml(squadId) {
+            const sq = ROSTER.getSquad(saveData, squadId);
+            if (!sq) return '';
+            const alive = ROSTER.squadAlive(saveData, squadId);
+            const total = ROSTER.squadSoldiers(saveData, squadId).length;
+            const avg = ROSTER.squadAvgLevel(saveData, squadId);
+            const hasHero = ROSTER.squadHasHero(saveData, squadId);
+            const formId = ROSTER.squadFormationId(sq);
+            const st = squadStatusInfo(sq);
+            let html = '<button type="button" class="sq-back" data-sq-act="back-list">← 부대 목록</button>';
+            html += '<div class="sqd-head"><div class="sqd-name">' + sq.id + '부대 · ' + sq.name + '</div>' +
+                '<div class="sqd-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive.length + '/' + total + '명 · 전투력 <b>' + ROSTER.squadPower(saveData, squadId) + '</b> · <span class="sqc-status st-' + st.cls + '">' + st.text + '</span></div></div>';
+            let fbtns = '';
+            ROSTER.FORMATION_IDS.forEach(function (fid) {
+                const f = ROSTER.FORMATIONS[fid];
+                fbtns += '<button type="button" class="form-btn' + (formId === fid ? ' active' : '') + '" data-formation="' + fid + '">' + f.icon + ' ' + (FORM_SHORT[fid] || f.name) + '</button>';
+            });
+            html += '<div class="sqd-form-row">' + fbtns + '</div>';
+            if (hasHero) {
+                const heroes = alive.filter(function (s) { return ROSTER.isLeaderHero(s); });
+                html += '<div class="sqd-hero-line">' + heroes.map(function (s) {
+                    const cls = SOLDIER_CLASSES[s.class] || {};
+                    return (s.isHero ? '★ ' : '◆ ') + s.name + ' (' + (cls.name || s.class) + ')';
+                }).join(' · ') + ' — 출전 가능</div>';
+            } else if (alive.length) {
+                html += '<div class="sqd-warn"><span>⚠ 영웅 없음 — 이 부대는 전투에 출전할 수 없습니다.</span><span style="font-weight:700;font-size:10.5px">주점에서 ◆ 일반 영웅을 모집하거나 다른 부대의 영웅을 이 부대로 옮기세요.</span><button type="button" data-sq-act="go-tavern">🍺 주점에서 영웅 모집</button></div>';
+            } else {
+                html += '<div class="sqd-warn"><span>이 부대에는 생존 병사가 없습니다.</span><span style="font-weight:700;font-size:10.5px">다른 부대에서 병사를 옮기면 이 부대가 다시 활동합니다.</span></div>';
+                if ((saveData.squads || []).length > 1) html += '<button type="button" class="ss-big-btn red" data-sq-act="disband">🗑 빈 부대 해산</button>';
+            }
+            const list = ROSTER.squadSoldiers(saveData, squadId).filter(function (s) { return (s.alive && s.hp > 0) || s.isHero; });
+            list.sort(function (a, b) {
+                const ha = ROSTER.isLeaderHero(a) ? 1 : 0, hb = ROSTER.isLeaderHero(b) ? 1 : 0;
+                if (ha !== hb) return hb - ha;
+                if (!!b.isHero !== !!a.isHero) return b.isHero ? 1 : -1;
+                return (b.level || 1) - (a.level || 1);
+            });
+            html += '<div class="sqd-soldiers">';
+            list.forEach(function (s) { html += squadSoldierRowHtml(s); });
+            html += '</div>';
+            if (!list.length) html += '<div class="ss-note">생존 병사가 없습니다.</div>';
+            return html;
+        }
+
+        function squadSoldierRowHtml(s) {
+            const cls = SOLDIER_CLASSES[s.class] || {};
+            const w = s.weapon ? ROSTER.WEAPON_MAP[s.weapon] : null;
+            const hpR = s.maxHp ? Math.max(0, s.hp / s.maxHp) : 0;
+            let badge = '';
+            if (s.isHero) badge = '<span class="grade-badge g-S">★ 전설</span>';
+            else if (s.isCommander) badge = '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '</span>';
+            const cap = (s.alive && ROSTER.isSquadCaptain(saveData, s)) ? ' 👑' : '';
+            const sub = s.alive ? ((cls.name || s.class) + ' · Lv.' + (s.level || 1) + ' · ' + (w ? (w.icon + ' ' + w.name) : '✊ 맨손')) : '✝ 쓰러짐 · 신전 부활 대기';
+            return '<button type="button" class="sq-sold-row' + (s.isHero ? ' hero' : (s.isCommander ? ' commander' : '')) + (s.alive ? '' : ' dead') + '" data-sq-sold="' + s.id + '">' +
+                '<span class="ssr-ico">' + (cls.icon || '⚔️') + '</span>' +
+                '<span class="ssr-main"><span class="ssr-name">' + s.name + cap + ' ' + badge + '</span>' +
+                '<span class="ssr-sub">' + sub + '</span>' +
+                '<span class="ssr-hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></span></span>' +
+                '<span class="ssr-chev">›</span></button>';
+        }
+
+        function soldierSheetHtml(soldierId) {
+            const s = (saveData.soldiers || []).find(function (x) { return x.id === soldierId; });
+            if (!s) return '';
+            const cls = SOLDIER_CLASSES[s.class] || {};
+            const race = RACES[s.race] || RACES['인간'];
+            const st = ROSTER.soldierStats(s);
+            const sq = ROSTER.getSquad(saveData, s.squadId);
+            const expNeed = ROSTER.expToNext(s.level || 1);
+            const hpR = s.maxHp ? Math.max(0, s.hp / s.maxHp) : 0;
+            const expR = Math.min(1, (s.exp || 0) / expNeed);
+            const w = s.weapon ? ROSTER.WEAPON_MAP[s.weapon] : null;
+            const a = s.armor ? ROSTER.ARMOR_MAP[s.armor] : null;
+            let html = '<button type="button" class="sq-back" data-sq-act="back-squad">← ' + (sq ? sq.id + '부대' : '부대') + '</button>';
+            html += '<div class="sold-sheet">';
+            html += '<div class="sd-head"><span style="font-size:30px">' + (cls.icon || '⚔️') + '</span><div style="flex:1;min-width:0">' +
+                '<div class="ss-name-row"><span class="ss-title">' + s.name + '</span><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' +
+                (s.isHero ? '<span class="grade-badge g-S">★ 전설</span>' : (s.isCommander ? '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '급</span>' : '')) + '</div>' +
+                '<div class="ss-line">' + (cls.name || s.class) + (cls.role ? ' · ' + cls.role : '') + ' · <b>Lv.' + (s.level || 1) + '</b>' + (ROSTER.isSquadCaptain(saveData, s) ? ' · 👑 부대장' : '') + '</div>' +
+                '<div class="ss-line">' + (s.isHero ? '★ 특수 영웅 — 신전 부활 가능' : (s.isCommander ? '◆ 일반 영웅' : '일반 병사')) + (sq ? ' · ' + sq.id + '부대 ' + sq.name : '') + '</div></div></div>';
+            html += '<div class="ss-bar-row"><b>HP</b><div class="ss-bar hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></div><span>' + Math.round(s.hp) + '/' + s.maxHp + '</span></div>';
+            html += '<div class="ss-bar-row"><b>EXP</b><div class="ss-bar exp"><i style="width:' + Math.round(expR * 100) + '%"></i></div><span>' + Math.round(s.exp || 0) + '/' + (((s.level || 1) >= FQ4.maxLevel) ? 'MAX' : expNeed) + '</span></div>';
+            html += '<div class="sd-stats"><div class="sd-stat">ATK<b>' + st.atk + '</b></div><div class="sd-stat">DEF<b>' + st.def + '</b></div><div class="sd-stat">MAX HP<b>' + st.maxHp + '</b></div></div>';
+            html += '<div class="sd-style">' + (st.isCaster ? '🔮' : (st.ranged ? '🏹' : (st.combatStyle === 'cleave' ? '⚔️' : (st.combatStyle === 'fist' ? '✊' : '🗡️')))) + ' 현재 스타일 <b>' + ROSTER.combatStyleText(st.combatStyle).replace(/^\S+\s/, '') + '</b> · 사거리 <b>' + st.range + 'm</b> · ' + (st.ranged ? (st.isCaster ? '마법탄(광역 ' + st.aoe + 'm)' : '화살 발사') : '근접 베기' + (st.cleaveMax > 1 ? ' · 최대 ' + st.cleaveMax + '명' : '')) + '</div>';
+            if (s.lastGrowth) html += '<div class="ss-note">📈 지난 성장: HP+' + s.lastGrowth.hp + ' · ATK+' + s.lastGrowth.atk + ' · DEF+' + s.lastGrowth.def + '</div>';
+            html += '<div class="sd-sec">장비 (사망 시 함께 소실)</div><div class="equip-row">';
+            html += '<button type="button" class="eq-chip' + (w ? ' on' : ' none') + '" data-unequip="weapon">' + (w ? (w.icon + ' <b>' + w.name + ' +' + w.atk + ' · ' + ROSTER.weaponRangeText(w) + '</b>탭하여 해제') : '<b>무기 없음</b>맨손 · 사거리 2.6m') + '</button>';
+            html += '<button type="button" class="eq-chip' + (a ? ' on' : ' none') + '" data-unequip="armor">' + (a ? (a.icon + ' <b>' + a.name + ' +' + a.def + '·HP' + a.hp + '</b>탭하여 해제') : '<b>방어구 없음</b>대장간에서 제작') + '</button></div>';
+            const invW = ROSTER.inventoryOf(saveData, 'weapon');
+            if (invW.length) {
+                html += '<div class="equip-row">';
+                invW.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="weapon" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.atk + ' · ' + ROSTER.weaponRangeText(it.def) + '</b>' + ROSTER.combatStyleText(it.def.style) + ' · 보유 ' + it.count + '</button>'; });
+                html += '</div>';
+            }
+            const invA = ROSTER.inventoryOf(saveData, 'armor');
+            if (invA.length) {
+                html += '<div class="equip-row">';
+                invA.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="armor" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.def + '·HP' + it.def.hp + '</b>보유 ' + it.count + '</button>'; });
+                html += '</div>';
+            }
+            html += '<div class="sd-sec">부대 이동</div><div class="equip-row">';
+            (saveData.squads || []).forEach(function (q) {
+                html += '<button type="button" class="eq-chip' + (s.squadId === q.id ? ' on' : '') + '" data-movesquad="' + q.id + '"><b>' + q.id + '부대' + (s.squadId === q.id ? ' ✓' : '') + '</b>' + q.name + '</button>';
+            });
+            if ((saveData.squads || []).length < FQ4.maxSquads) html += '<button type="button" class="eq-chip" data-sq-act="newsquad-for"><b>＋ 새 부대</b>이 병사를 새 부대로</button>';
+            html += '</div>';
+            html += '<div class="ss-actions">';
+            if (s.alive && !ROSTER.isSquadCaptain(saveData, s)) html += '<button type="button" class="ss-big-btn" data-sq-act="setcaptain">👑 ' + (sq ? sq.id + '부대' : '') + ' 부대장 임명</button>';
+            else if (s.alive) html += '<div class="ss-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
+            if (!s.alive && s.isHero) {
+                const c = ROSTER.heroReviveCost(s);
+                const can = ROSTER.canReviveHero(saveData, s);
+                html += '<button type="button" class="ss-big-btn red" data-sq-act="revive"' + (can ? '' : ' disabled') + '>✝ 신전 부활 · Lv.−1 (💰' + c.gold + ' ⚙' + c.iron + ' 🌾' + c.food + ')</button>';
+                html += '<div class="ss-note">' + (can ? '부활하면 Lv.−1 · 장비 없음 상태가 됩니다.' : '자원 부족 — 골드·철·식량을 모아야 합니다.') + '</div>';
+            }
+            html += '</div>';
+            html += '</div>';
+            return html;
+        }
+
+        function onSquadsClick(t) {
+            if (!saveData) return;
+            const openId = t.getAttribute('data-sq-open');
+            if (openId) { squadViewId = parseInt(openId, 10); squadStep = 'squad'; squadSoldierId = null; renderSquads(); return; }
+            const soldId = t.getAttribute('data-sq-sold');
+            if (soldId) { squadSoldierId = soldId; squadStep = 'soldier'; renderSquads(); return; }
+            const formId = t.getAttribute('data-formation');
+            if (formId) { if (squadViewId && changeSquadFormation(squadViewId, formId, true)) { squadsToast('🧭 ' + squadViewId + '부대 진형 → ' + ROSTER.FORMATIONS[formId].icon + ' ' + ROSTER.FORMATIONS[formId].name); renderSquads(); } return; }
+            const soldNow = function () { return (saveData.soldiers || []).find(function (x) { return x.id === squadSoldierId; }); };
+            const unequip = t.getAttribute('data-unequip');
+            if (unequip) {
+                const sold = soldNow();
+                if (sold && ROSTER.unequipItem(saveData, sold, unequip)) { persistSave(); squadsToast('장비를 장비함으로 되돌렸습니다.'); renderSquads(); }
+                return;
+            }
+            const equip = t.getAttribute('data-equip');
+            if (equip) {
+                const sold = soldNow();
+                const item = t.getAttribute('data-item');
+                if (sold && ROSTER.equipItem(saveData, sold, equip, item)) { persistSave(); AUDIO.play('click'); squadsToast(sold.name + ' — ' + ((equip === 'armor' ? ROSTER.ARMOR_MAP : ROSTER.WEAPON_MAP)[item] || {}).name + ' 장착!'); renderSquads(); }
+                return;
+            }
+            const ms = t.getAttribute('data-movesquad');
+            if (ms) {
+                const sid = parseInt(ms, 10);
+                const sold = soldNow();
+                if (sold && sid !== sold.squadId && ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); squadsToast(sold.name + ' → ' + sid + '부대 이동!'); squadViewId = sid; squadStep = 'soldier'; renderSquads(); }
+                return;
+            }
+            const act = t.getAttribute('data-sq-act');
+            if (!act) return;
+            if (act === 'close') { closeRoster(); return; }
+            if (act === 'back-list') { squadStep = 'list'; squadViewId = null; squadSoldierId = null; renderSquads(); return; }
+            if (act === 'back-squad') { squadStep = squadViewId ? 'squad' : 'list'; squadSoldierId = null; renderSquads(); return; }
+            if (act === 'go-tavern') { rosterSquadFilter = squadViewId || 0; openHq('tavern'); return; }
+            if (act === 'toggle-menu') { squadMenuOpen = !squadMenuOpen; renderSquads(); return; }
+            if (act === 'new') {
+                const nq = ROSTER.createSquad(saveData);
+                if (nq) { persistSave(); squadsToast('🚩 ' + nq.id + '부대 · ' + nq.name + ' 창설! 병사 상세에서 이 부대로 이동할 수 있습니다.'); renderSquads(); }
+                else squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.');
+                return;
+            }
+            if (act === 'restinjured') {
+                const r = ROSTER.returnInjuredToBase(saveData); persistSave();
+                if (r.reason === 'no_slot') squadsToast('부대 정원(8개)이 꽉 차 본진에 둘 휴양 부대가 없습니다.');
+                else if (r.moved > 0) squadsToast('🚑 부상병 ' + r.moved + '명 → ' + r.squad.id + '부대 · ' + r.squad.name);
+                else squadsToast('HP 50% 미만 부상병이 없습니다.');
+                renderSquads(); return;
+            }
+            if (act === 'autosort') {
+                const r = ROSTER.autoBalanceSquads(saveData); persistSave();
+                squadsToast('⚡ 역할 자동 배치 — ' + r.squads + '개 부대 · 전열 ' + r.fronts + '명 / 원거리 ' + r.ranged + '명 정리 완료');
+                renderSquads(); return;
+            }
+            if (act === 'autoequip') {
+                const r = ROSTER.autoEquipEmpty(saveData); persistSave();
+                squadsToast((r.weapons || r.armors) ? ('🧰 빈 장비 자동 장착 — 무기 ' + r.weapons + ' · 방어구 ' + r.armors) : '빈 장비 슬롯이 없거나 장비함이 비었습니다.');
+                renderSquads(); return;
+            }
+            if (act === 'heal') {
+                const cost = ROSTER.healAll(saveData);
+                if (cost >= 0) { persistSave(); AUDIO.play('heal'); squadsToast('✚ 전체 치유 완료 (💰' + cost + ')'); }
+                renderSquads(); return;
+            }
+            if (act === 'disband') {
+                if (squadViewId && ROSTER.disbandSquad(saveData, squadViewId)) { persistSave(); squadsToast('빈 부대를 해산했습니다.'); squadStep = 'list'; squadViewId = null; }
+                renderSquads(); return;
+            }
+            if (act === 'setcaptain') {
+                const sold = soldNow();
+                if (sold && ROSTER.setCaptain(saveData, sold.id)) { persistSave(); AUDIO.play('levelup'); squadsToast('👑 ' + sold.name + ' 부대장 임명!'); }
+                renderSquads(); return;
+            }
+            if (act === 'newsquad-for') {
+                const sold = soldNow();
+                const ns = ROSTER.createSquad(saveData);
+                if (ns && sold) { ROSTER.moveSoldier(saveData, sold.id, ns.id); persistSave(); squadsToast('🚩 ' + ns.id + '부대 창설 · ' + sold.name + ' 이동!'); squadViewId = ns.id; squadStep = 'soldier'; }
+                renderSquads(); return;
+            }
+            if (act === 'revive') {
+                const sold = soldNow();
+                if (sold && ROSTER.reviveHero(saveData, sold)) { persistSave(); AUDIO.play('hero'); squadsToast('✝ ' + sold.name + ' 신전 부활! Lv.' + sold.level + ' · 장비 없음 — 대장간에서 다시 장착하세요.'); }
+                else squadsToast('자원이 부족합니다.');
+                renderSquads(); return;
+            }
         }
 
         function soldierCardHtml(s) {
@@ -6870,7 +7561,8 @@
         function renderRosterConscript(body) {
             const now = Date.now();
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
-            let html = '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '1부대') + '</b> (병사 탭에서 부대를 고르세요). 예비병은 시간이 지나면 다시 채워집니다.</div>';
+            let html = hqTargetRow();
+            html += '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '1부대') + '</b>. 예비병은 시간이 지나면 다시 채워집니다.</div>';
             TERRITORIES.forEach(function (t) {
                 if (saveData.captured.indexOf(t.id) === -1) return;
                 const stock = ROSTER.refillConscript(saveData, t.id, now);
@@ -6911,7 +7603,11 @@
             ROSTER.ensureTavern(saveData);
             const tv = saveData.tavern;
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
-            let html = '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 스탯·성장등급(C/B/A/S)이 무작위! 지휘관은 부대에 <b>+8% 공/방 지휘 오라</b>를 줍니다. (사망 시 영구 소멸 · 장비 소실)</div>';
+            let html = hqTargetRow();
+            html += '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 영웅이 없는 부대는 전투할 수 없으니 모집 후 <b>' + (tgt ? tgt.id + '부대' : '대상 부대') + '</b>에 꼭 배치하세요. (사망 시 영구 소멸 · 장비 소실)</div>';
+            if (ROSTER.canEmergencyHero(saveData)) {
+                html += '<div class="td-hero-block"><b>🚨 긴급 신병 대장 무료 임명</b><small>생존 영웅 0명 · 골드 부족 상태입니다. 여명의 성채 전용 — ◆ 일반 영웅 1명을 무료로 임명합니다.</small><button type="button" class="sc-btn2" data-r="emergency" style="align-self:flex-start">🚨 무료 임명</button></div>';
+            }
             tv.candidates.forEach(function (c) {
                 const cls = SOLDIER_CLASSES[c.cls] || {};
                 const g = GROWTH_GRADES[c.grade] || GROWTH_GRADES.C;
@@ -6977,6 +7673,12 @@
         }
 
         function bindRosterActions(body) {
+            const tgtSel = body.querySelector('#hq-target-sq');
+            if (tgtSel) tgtSel.addEventListener('change', function (e) {
+                rosterSquadFilter = parseInt(e.currentTarget.value, 10) || 0;
+                if (worldMap && rosterSquadFilter && worldMap.selectedSquadId !== rosterSquadFilter) { try { worldMap.selectSquad(rosterSquadFilter); } catch (err) {} }
+                renderRoster();
+            });
             const cards = body.querySelectorAll('.sold-card[data-sold]');
             for (let i = 0; i < cards.length; i++) cards[i].addEventListener('click', function (e) {
                 const id = e.currentTarget.getAttribute('data-sold');
@@ -7009,6 +7711,12 @@
 
         function onRosterAction(act, btn) {
             const sold = (saveData.soldiers || []).find(function (x) { return x.id === rosterSelectedSoldier; });
+            if (act === 'emergency') {
+                const s = ROSTER.emergencyCommander(saveData, shopTargetSquadId());
+                if (s) { persistSave(); AUDIO.play('recruit'); const cls = SOLDIER_CLASSES[s.class] || {}; rosterToast('🚨 긴급 신병 대장 ' + s.name + ' (' + s.grade + '급 ' + (cls.name || '') + ') 무료 임명 → ' + s.squadId + '부대'); }
+                else rosterToast('긴급 임명 조건(생존 영웅 0명 · 골드 부족)이 아닙니다.');
+                renderRoster(); return;
+            }
             if (act === 'unselect') { rosterSelectedSoldier = null; renderRoster(); return; }
             if (act === 'heal') {
                 const cost = ROSTER.healAll(saveData);
@@ -7019,7 +7727,7 @@
                 if (ROSTER.disbandSquad(saveData, rosterSquadFilter)) { persistSave(); rosterSquadFilter = 0; rosterToast('빈 부대를 해산했습니다.'); }
                 renderRoster(); return;
             }
-            if (act === 'conscribe') { openRoster('conscript'); return; }
+            if (act === 'conscribe') { openHq('conscript'); return; }
             if (act === 'restinjured') {
                 const r = ROSTER.returnInjuredToBase(saveData);
                 persistSave();
@@ -7117,10 +7825,6 @@
                 e.currentTarget.blur();
                 if (assetsReady) showMap();
             });
-            document.getElementById('restart-btn').addEventListener('click', function (e) {
-                e.currentTarget.blur();
-                if (currentTerritory) startWorldBattle({ mode: battleMode, townId: currentTerritory.id, squads: battleSquads.slice(), enemySquadId: battleEnemySquadId });
-            });
             rewardNextBtn.addEventListener('click', function (e) {
                 e.currentTarget.blur();
                 if (phase !== 'reward' || rewardPicked < 0) return;
@@ -7147,8 +7851,25 @@
             });
             const wReset = document.getElementById('world-reset-btn');
             if (wReset) bindResetButton(wReset, function () { resetRun(); showMap(); }, '새로 시작');
-            const wRoster = document.getElementById('w-roster-btn');
-            if (wRoster) wRoster.addEventListener('click', function (e) { e.currentTarget.blur(); openRoster('soldiers'); });
+            const wSquads = document.getElementById('w-squads-btn');
+            if (wSquads) wSquads.addEventListener('click', function (e) { e.currentTarget.blur(); openSquads(); });
+            const wHq = document.getElementById('w-hq-btn');
+            if (wHq) wHq.addEventListener('click', function (e) { e.currentTarget.blur(); openHq('tavern'); });
+            const wGuide = document.getElementById('world-guide');
+            if (wGuide) wGuide.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                const g = computeWorldGuide();
+                if (g && g.run) { g.run(); if (phase === 'map') renderWorldUI(); }
+            });
+            const sqClose = document.getElementById('squads-close-btn');
+            if (sqClose) sqClose.addEventListener('click', function (e) { e.currentTarget.blur(); closeRoster(); });
+            const sqBody = document.getElementById('squads-body');
+            if (sqBody) sqBody.addEventListener('click', function (e) {
+                const t = (e.target && e.target.closest) ? e.target.closest('[data-sq-open],[data-sq-sold],[data-sq-act],[data-formation],[data-unequip],[data-equip],[data-movesquad]') : null;
+                if (!t || !sqBody.contains(t) || t.disabled) return;
+                if (t.blur) t.blur();
+                onSquadsClick(t);
+            });
             const wAudio = document.getElementById('w-audio-btn');
             if (wAudio) wAudio.addEventListener('click', function (e) { e.currentTarget.blur(); toggleAudio(); });
             ['spd-0', 'spd-1', 'spd-2'].forEach(function (id, i) {
@@ -7217,16 +7938,24 @@
         }
 
         // v4 FQ4: single entry point for every 3D battle (assault · skirmish · defense)
+        // ⚔ 영웅 필수 전투 규칙: 살아 있는 영웅(★ 특수 / ◆ 일반)이 있는 부대만 출전한다.
         function startWorldBattle(params) {
             if (!assetsReady) return false;
+            if (!params || !saveData) return false;
             const node = territoryById(params.townId);
             if (!node) return false;
             const mode = params.mode || 'assault';
             if (mode === 'assault' && isCaptured(node.id)) return false;
-            const sqIds = (params.squads || []).filter(function (sid) {
+            const allSq = (params.squads || []).filter(function (sid) {
                 return ROSTER.getSquad(saveData, sid) && ROSTER.squadAlive(saveData, sid).length > 0;
             });
-            if (!sqIds.length) return false;
+            const sqIds = allSq.filter(function (sid) { return ROSTER.squadHasHero(saveData, sid); });
+            if (!sqIds.length) {
+                const fst = ROSTER.getSquad(saveData, allSq[0]);
+                if (phase === 'map') worldToast((fst ? '⚠ ' + fst.id + '부대는 ' : '⚠ ') + '영웅이 없어 전투 불가! 본진으로 이동해 영웅을 배치하세요');
+                return false;
+            }
+            const excludedHeroLess = allSq.length - sqIds.length;
             battleMode = mode;
             battleEnemySquadId = params.enemySquadId || null;
             battleSquads = sqIds;
@@ -7239,7 +7968,7 @@
             activeFaction = stageCfg.faction;
             battleCaptures = []; battleCasualties = []; pendingJoins = [];
 
-            if (worldMap) { worldMap.onBattleStart(params); worldMap.hide(); }
+            if (worldMap) { worldMap.onBattleStart({ mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, squads: sqIds }); worldMap.hide(); }
             hideAllOverlays();
             clearBattlefield();
             applyTerrainPalette(stageCfg.terrain);
@@ -7303,7 +8032,8 @@
             placeJoystickIdle();
             clock.getDelta();
             snapCameraToLeader();
-            console.log('[legion-3d] battle start town=' + node.id + ' (' + node.name + ') mode=' + mode + ' squads=' + battleSquads.join(',') + ' terrain=' + stageCfg.terrain + ' enemies=' + stageCfg.totalEnemies + ' boss=' + (stageCfg.hasBoss ? stageCfg.bossHp : 0) + ' shortfall=' + stageCfg.siegeShortfall + ' auto=' + autoBattle);
+            if (excludedHeroLess > 0) unitToast('⚠ 영웅 없는 ' + excludedHeroLess + '부대 제외 — 영웅이 이끄는 ' + sqIds.length + '부대만 출전!');
+            console.log('[legion-3d] battle start town=' + node.id + ' (' + node.name + ') mode=' + mode + ' squads=' + battleSquads.join(',') + ' terrain=' + stageCfg.terrain + ' enemies=' + stageCfg.totalEnemies + ' boss=' + (stageCfg.hasBoss ? stageCfg.bossHp : 0) + ' shortfall=' + stageCfg.siegeShortfall + ' auto=' + autoBattle + ' excludedHeroLess=' + excludedHeroLess);
             return true;
         }
 
@@ -7332,6 +8062,8 @@
                 if (worldMap && worldMap.state.visible) {
                     worldMap.update(dt);
                     worldMap.draw();
+                    worldTickAcc += dt;
+                    if (worldTickAcc >= 0.5) { worldTickAcc = 0; refreshWorldStatus(); }
                 } else if (!gameStarted) {
                     updatePreviewCamera(dt);
                 }
@@ -7456,7 +8188,23 @@
                 });
             },
             get roster() {
-                return { open: rosterOpen, tab: rosterTab, squadFilter: rosterSquadFilter, selected: rosterSelectedSoldier, inventory: JSON.parse(JSON.stringify(saveData.inventory || {})), tavern: saveData.tavern ? JSON.parse(JSON.stringify(saveData.tavern)) : null, flags: JSON.parse(JSON.stringify(saveData.flags || {})) };
+                return { open: rosterOpen, tab: rosterTab, squadFilter: rosterSquadFilter, selected: rosterSelectedSoldier, squadOpen: squadOpen, squadStep: squadStep, squadViewId: squadViewId, squadSoldierId: squadSoldierId, squadMenuOpen: squadMenuOpen, inventory: JSON.parse(JSON.stringify(saveData.inventory || {})), tavern: saveData.tavern ? JSON.parse(JSON.stringify(saveData.tavern)) : null, flags: JSON.parse(JSON.stringify(saveData.flags || {})) };
+            },
+            get heroRule() {
+                if (!saveData) return null;
+                return {
+                    totalAliveHeroes: ROSTER.totalAliveHeroes(saveData),
+                    heroless: ROSTER.herolessAliveSquads(saveData).map(function (q) { return q.id; }),
+                    canEmergencyHero: ROSTER.canEmergencyHero(saveData),
+                    cheapestTavernPrice: ROSTER.cheapestTavernPrice(saveData),
+                    squads: (saveData.squads || []).map(function (q) { return { id: q.id, name: q.name, alive: ROSTER.squadAlive(saveData, q.id).length, hasHero: ROSTER.squadHasHero(saveData, q.id) }; })
+                };
+            },
+            get guide() {
+                if (phase !== 'map') return null;
+                const el = document.getElementById('world-guide');
+                const g = computeWorldGuide();
+                return { key: el ? el.getAttribute('data-key') : null, tone: g ? g.tone : null, text: el ? el.textContent : null };
             },
             get battle() {
                 const units = [];
@@ -7689,6 +8437,43 @@
                 enemyClient: function (id) { const e = worldMap.getEnemies().find(function (x) { return x.id === id; }); if (!e) return null; const p = worldMap.toScreen(e.pos.x, e.pos.y); const r = document.getElementById('world-canvas').getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; },
                 setSpeed: function (n) { worldMap.setSpeed(n); if (phase === 'map') renderWorldUI(); return worldMap.speed; },
                 selectSquad: function (id) { worldMap.selectSquad(id); return worldMap.selectedSquadId; },
+                openSquads: function (opts) { openSquads(opts); return { step: squadStep, squadId: squadViewId, soldierId: squadSoldierId }; },
+                openHq: function (tab) { openHq(tab); return rosterTab; },
+                squadsClick: function (selector) {
+                    const body = document.getElementById('squads-body');
+                    if (!body) return false;
+                    const t = body.querySelector(selector);
+                    if (!t) return false;
+                    t.click();
+                    return true;
+                },
+                emergencyHero: function (sid) {
+                    const s = ROSTER.emergencyCommander(saveData, sid || shopTargetSquadId());
+                    if (s) persistSave();
+                    if (phase === 'map') renderWorldUI();
+                    return s ? { name: s.name, class: s.class, squadId: s.squadId } : null;
+                },
+                assignCommander: function (squadId, cls) {
+                    const s = ROSTER.addSoldier(saveData, { race: '인간', cls: cls || 'cap_sword', level: 1 }, squadId || 1);
+                    persistSave();
+                    if (phase === 'map') renderWorldUI();
+                    return s ? s.name : null;
+                },
+                squadHasHero: function (id) { return ROSTER.squadHasHero(saveData, id); },
+                makeHeorless: function (squadId) {
+                    // 테스트용: 해당 부대의 영웅(지휘관·전설)을 모두 전투불능으로 처리
+                    let n = 0;
+                    (saveData.soldiers || []).forEach(function (s) {
+                        if (s.squadId === squadId && (s.isHero || s.isCommander)) {
+                            if (s.isHero) { s.alive = false; s.hp = 0; } else { saveData.soldiers = saveData.soldiers.filter(function (x) { return x.id !== s.id; }); }
+                            n++;
+                        }
+                    });
+                    ROSTER.syncHeroes(saveData);
+                    persistSave();
+                    if (phase === 'map') renderWorldUI();
+                    return n;
+                },
                 selectTown: function (id) { worldMap.selectTown(id); return worldMap.selectedTownId; },
                 townClient: function (id) {
                     const t = worldMap.getTown(id); if (!t) return null;

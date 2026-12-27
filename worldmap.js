@@ -303,8 +303,50 @@ export function createWorldMap(opts) {
             avgLv: ROSTER.squadAvgLevel(save, squadId),
             dispatched: sq.dispatchTown,
             state: sq.state,
-            power: ROSTER.squadPower(save, squadId)
+            power: ROSTER.squadPower(save, squadId),
+            hasHero: ROSTER.squadHasHero(save, squadId)
         };
+    }
+
+    // ⚔ 영웅 필수 전투 규칙: 살아 있는 영웅(★ 특수 영웅 / ◆ 일반 영웅)이 있는 부대만 전투에 출전한다
+    function heroLed(squadList) {
+        return (squadList || []).filter(function (q) { return ROSTER.squadHasHero(save, q.id); });
+    }
+    function toastsHeroBlocked(sq) {
+        if (hooks.onToast) hooks.onToast((sq ? '⚠ ' + sq.id + '부대는 ' : '⚠ ') + '영웅이 없어 전투 불가! 본진으로 이동해 영웅을 배치하세요');
+        if (hooks.onBlocked) hooks.onBlocked({ reason: 'no_hero', squadId: sq ? sq.id : null });
+    }
+    // 영웅 없는 부대가 적 부대와 충돌했을 때: 전투 없이 뒤로 튕겨 세우고 안내 (매 프레임 반복 방지)
+    function bounceFromEnemy(sq, e) {
+        const t = nowMs();
+        const dx = sq.pos.x - e.pos.x, dy = sq.pos.y - e.pos.y;
+        const d = Math.max(0.001, Math.hypot(dx, dy));
+        const need = FQ4.engageAutoRange + 9;
+        if (d < need) {
+            sq.pos.x = clamp(e.pos.x + (dx / d) * need, 10, W - 10);
+            sq.pos.y = clamp(e.pos.y + (dy / d) * need, 10, H - 10);
+        }
+        sq.target = null; sq.destTown = null; sq.state = 'idle'; sq.trail = [];
+        if (!sq.heroBlockAt || t >= sq.heroBlockAt) {
+            sq.heroBlockAt = t + 4000;
+            toastsHeroBlocked(sq);
+        }
+    }
+    // 영웅 없는 부대가 적 거점에 도착했을 때: 전투 없이 거점 밖으로 물러나게 한다
+    function bounceFromEnemyTown(sq, town) {
+        const home = TOWN_MAP.home || town;
+        let dx = home.x - town.x, dy = home.y - town.y;
+        let d = Math.hypot(dx, dy);
+        if (d < 0.001) { dx = 0; dy = 1; d = 1; }
+        const r = FQ4.reinforceRadius + 18;
+        sq.pos.x = clamp(town.x + (dx / d) * r, 10, W - 10);
+        sq.pos.y = clamp(town.y + (dy / d) * r, 10, H - 10);
+        sq.target = null; sq.destTown = null; sq.rallyTown = null; sq.state = 'idle'; sq.trail = [];
+        const t = nowMs();
+        if (!sq.heroBlockAt || t >= sq.heroBlockAt) {
+            sq.heroBlockAt = t + 4000;
+            toastsHeroBlocked(sq);
+        }
     }
 
     function levelCue(town, squadId) {
@@ -419,7 +461,13 @@ export function createWorldMap(opts) {
             });
         }
         if (!sqs.length) return false;
-        return launchBattle({ mode: 'assault', townId: townId, squads: sqs.map(function (q) { return q.id; }), enemySquadId: null });
+        const led = heroLed(sqs);
+        if (!led.length) {
+            if (hooks.onToast) hooks.onToast('⚠ 영웅 없음 · 전투 불가 — 🍺 주점에서 일반 영웅을 모집하거나 다른 부대 영웅을 배치하세요');
+            if (hooks.onBlocked) hooks.onBlocked({ reason: 'no_hero', townId: townId, squads: sqs.map(function (q) { return q.id; }) });
+            return false;
+        }
+        return launchBattle({ mode: 'assault', townId: townId, squads: led.map(function (q) { return q.id; }), enemySquadId: null });
     }
 
     function engageEnemy(enemySquadId, preferSquadId) {
@@ -435,13 +483,31 @@ export function createWorldMap(opts) {
             return dist(a.pos.x, a.pos.y, e.pos.x, e.pos.y) - dist(b.pos.x, b.pos.y, e.pos.x, e.pos.y);
         });
         if (!near.length) return false;
-        return launchBattle({ mode: 'skirmish', townId: e.townId, squads: near.map(function (q) { return q.id; }), enemySquadId: e.id });
+        const led = heroLed(near);
+        if (!led.length) {
+            if (hooks.onBlocked) hooks.onBlocked({ reason: 'no_hero', enemyId: e.id, squads: near.map(function (q) { return q.id; }) });
+            return false;
+        }
+        return launchBattle({ mode: 'skirmish', townId: e.townId, squads: led.map(function (q) { return q.id; }), enemySquadId: e.id });
     }
 
     function launchBattle(params) {
         if (state.battleLockUntil > simNow()) return false;
+        if (!save || !params) return false;
+        const requested = (params.squads || []).slice();
+        const eligible = requested.filter(function (sid) {
+            return ROSTER.squadHasHero(save, sid) && ROSTER.squadAlive(save, sid).length > 0;
+        });
+        const excluded = requested.length - eligible.length;
+        if (!eligible.length) {
+            const fst = ROSTER.getSquad(save, requested[0]);
+            toastsHeroBlocked(fst);
+            return false;
+        }
+        const finalParams = Object.assign({}, params, { squads: eligible });
+        if (excluded > 0) finalParams.excludedHeroLess = excluded;
         state.paused = true;
-        if (hooks.onBattle) hooks.onBattle(params);
+        if (hooks.onBattle) hooks.onBattle(finalParams);
         return true;
     }
 
@@ -558,7 +624,7 @@ export function createWorldMap(opts) {
             f.life += dt;
             if (f.life >= f.dur) state.floats.splice(i, 1);
         }
-        if (state.paused || state.speed === 0) return;
+        if (state.paused || state.speed === 0) { state.now = simNow(); return; }
         const simDt = dt * state.speed;
         const now = simNow();
         const tMs = nowMs();
@@ -609,10 +675,14 @@ export function createWorldMap(opts) {
                     if (arrivedTown && TOWN_MAP[arrivedTown]) {
                         const t = TOWN_MAP[arrivedTown];
                         if (save.captured.indexOf(arrivedTown) === -1) {
-                            // 엔티티-점령 타운 진입 → 3D 전투 즉시 발동
+                            // 엔티티-점령 타운 진입 → 3D 전투 즉시 발동 (단, 영웅이 이끄는 부대만!)
                             const sqs = townSquads(arrivedTown);
                             const ordered = [sq].concat(sqs.filter(function (q) { return q.id !== sq.id; }));
-                            launchBattle({ mode: 'assault', townId: arrivedTown, squads: ordered.map(function (q) { return q.id; }), enemySquadId: null });
+                            const launched = launchBattle({ mode: 'assault', townId: arrivedTown, squads: ordered.map(function (q) { return q.id; }), enemySquadId: null });
+                            if (launched) return;
+                            // 영웅 없는 부대가 적 거점에 도착 → 전투 없이 물러나고 안내 (반복 없음)
+                            if (!ROSTER.squadHasHero(save, sq.id)) bounceFromEnemyTown(sq, t);
+                            dirty = true;
                             return;
                         } else if (hooks.onEnterAllyTown) {
                             hooks.onEnterAllyTown(arrivedTown, sq.id);
@@ -713,18 +783,21 @@ export function createWorldMap(opts) {
 
         // ---- collision: friendly squad meets enemy squad ----
         if (now >= state.battleLockUntil) {
-            for (let i = 0; i < alive.length; i++) {
-                const sq = alive[i];
-                if (sq.dispatchTown) continue;
-                for (let k = 0; k < state.enemies.length; k++) {
-                    const e = state.enemies[k];
-                    if (e.respawnAt || e.inBattle || tMs < e.immuneUntil) continue;
+            for (let k = 0; k < state.enemies.length; k++) {
+                const e = state.enemies[k];
+                if (e.respawnAt || e.inBattle || tMs < e.immuneUntil) continue;
+                let blocker = null;
+                for (let i = 0; i < alive.length; i++) {
+                    const sq = alive[i];
+                    if (sq.dispatchTown) continue;
                     const d = dist(sq.pos.x, sq.pos.y, e.pos.x, e.pos.y);
-                    if (d <= FQ4.engageAutoRange) {
-                        engageEnemy(e.id, sq.id);
-                        return;
-                    }
+                    if (d > FQ4.engageAutoRange) continue;
+                    if (ROSTER.squadHasHero(save, sq.id)) {
+                        if (engageEnemy(e.id, sq.id)) return;
+                    } else if (!blocker) blocker = sq;
                 }
+                // 영웅 없는 부대만 닿았으면 전투 불가 — 뒤로 튕기고 안내
+                if (blocker) bounceFromEnemy(blocker, e);
             }
         }
 
@@ -788,27 +861,30 @@ export function createWorldMap(opts) {
     }
 
     function handleInvasionArrival(e, town) {
-        const defenders = aliveSquads().filter(function (q) {
+        const present = aliveSquads().filter(function (q) {
             return q.dispatchTown === town.id || dist(q.pos.x, q.pos.y, town.x, town.y) <= 16;
         });
+        // ⚔ 영웅 필수 전투 규칙: 영웅이 이끄는 수비 부대만 자동 요격한다
+        const defenders = heroLed(present);
         if (defenders.length) {
             defenders.sort(function (a, b) {
                 if (a.dispatchTown === town.id && b.dispatchTown !== town.id) return -1;
                 if (b.dispatchTown === town.id && a.dispatchTown !== town.id) return 1;
                 return a.id - b.id;
             });
-            if (hooks.onToast) hooks.onToast('🛡 수비대 자동 요격! ' + town.icon + ' ' + town.name);
+            const excl = present.length - defenders.length;
+            if (hooks.onToast) hooks.onToast('🛡 수비대 자동 요격! ' + town.icon + ' ' + town.name + (excl > 0 ? ' (영웅 없는 ' + excl + '부대 제외)' : ''));
             launchBattle({ mode: 'defense', townId: town.id, squads: defenders.map(function (q) { return q.id; }), enemySquadId: e.id });
             return;
         }
-        // no defenders → raid
+        // no (hero-led) defenders → raid
         const pct = FQ4.raidLossPct;
         const lg = Math.floor((save.gold || 0) * pct);
         const lf = Math.floor((save.resources.food || 0) * pct);
         const li = Math.floor((save.resources.iron || 0) * pct);
         save.gold -= lg; save.resources.food -= lf; save.resources.iron -= li;
         e.state = 'return'; e.invTownId = null; e.patrol = null; e.path = null; e.immuneUntil = nowMs() + 8000;
-        if (hooks.onToast) hooks.onToast('💥 ' + town.icon + ' ' + town.name + ' 약탈! 💰-' + lg + ' 🌾-' + lf + ' ⚙-' + li);
+        if (hooks.onToast) hooks.onToast((present.length ? '⚠ 영웅 없는 부대는 요격 불가! ' : '') + '💥 ' + town.icon + ' ' + town.name + ' 약탈! 💰-' + lg + ' 🌾-' + lf + ' ⚙-' + li);
         if (hooks.onRaid) hooks.onRaid(town.id, { gold: lg, food: lf, iron: li });
         if (hooks.onChange) hooks.onChange();
     }
@@ -819,9 +895,14 @@ export function createWorldMap(opts) {
         const r = 13 * Math.min(1.15, Math.max(0.85, state.scale * 1.0));
         if (selected) {
             const pu = 0.5 + 0.5 * Math.sin(state.now * 0.008);
-            ctx.strokeStyle = 'rgba(255, 226, 122, ' + (0.55 + 0.4 * pu) + ')';
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 226, 122, ' + (0.5 + 0.45 * pu) + ')';
             ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + pu * 2, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + pu * 2.5, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255, 244, 200, 0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.5, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
         }
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.beginPath(); ctx.arc(p.x + 1, p.y + 2, r + 1, 0, Math.PI * 2); ctx.fill();
@@ -868,16 +949,38 @@ export function createWorldMap(opts) {
             }
             if (sq.target && sq.state === 'march') {
                 const a = toScreen(sq.pos.x, sq.pos.y), b = toScreen(sq.target.x, sq.target.y);
+                const isSel = state.selectedSquadId === sq.id;
                 ctx.save();
-                ctx.strokeStyle = 'rgba(140, 220, 255, 0.75)';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([3, 7]);
-                ctx.lineDashOffset = -(now * 0.02) % 10;
+                if (isSel) {
+                    ctx.strokeStyle = 'rgba(255, 226, 122, 0.96)';
+                    ctx.lineWidth = 2.6;
+                    ctx.setLineDash([2, 6]);
+                    ctx.lineDashOffset = -(now * 0.03) % 8;
+                } else {
+                    ctx.strokeStyle = 'rgba(140, 220, 255, 0.75)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([3, 7]);
+                    ctx.lineDashOffset = -(now * 0.02) % 10;
+                }
                 ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
                 ctx.restore();
-                ctx.strokeStyle = 'rgba(140, 220, 255, 0.85)';
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.stroke();
+                if (isSel) {
+                    // 선택 부대 전용: 목적지까지 또렷한 점선 화살표
+                    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+                    ctx.save();
+                    ctx.translate(b.x, b.y);
+                    ctx.rotate(ang);
+                    ctx.fillStyle = 'rgba(255, 226, 122, 0.98)';
+                    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-6, -5.6); ctx.lineTo(-6, 5.6); ctx.closePath(); ctx.fill();
+                    ctx.restore();
+                    ctx.strokeStyle = 'rgba(255, 226, 122, 0.9)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.stroke();
+                } else {
+                    ctx.strokeStyle = 'rgba(140, 220, 255, 0.85)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.stroke();
+                }
             }
         });
 
@@ -1001,7 +1104,9 @@ export function createWorldMap(opts) {
             const hpR = ROSTER.squadHpRatio(save, sq.id);
             const selected = state.selectedSquadId === sq.id;
             const dispatched = !!sq.dispatchTown;
-            drawToken(sq.pos.x, sq.pos.y, col, String(sq.id), dispatched ? '🛡 수비/수련 중' : null, selected, function (p, r) {
+            const hasHero = ROSTER.squadHasHero(save, sq.id);
+            const subLabel = dispatched ? '🛡 수비/수련 중' : (hasHero ? null : '⚠ 영웅없음');
+            drawToken(sq.pos.x, sq.pos.y, hasHero ? col : '#6b5f4a', String(sq.id), subLabel, selected, function (p, r) {
                 // hp bar
                 const w = 26, h = 4;
                 ctx.fillStyle = 'rgba(0,0,0,0.65)';
