@@ -6544,7 +6544,7 @@
             else if (s.isCommander) badge = '<span class="grade-badge g-' + (s.grade || 'C') + '">◆ ' + (s.grade || 'C') + '</span>';
             return '<button type="button" class="sold-card' + (s.isHero ? ' hero' : (s.isCommander ? ' commander' : '')) + (s.alive ? '' : ' dead') + (rosterSelectedSoldier === s.id ? ' selected' : '') + '" data-sold="' + s.id + '">' +
                 '<span class="sc-top"><span class="sc-ico2">' + (cls.icon || '⚔️') + '</span><span class="sc-name2">' + s.name + '</span><span class="sc-lv">Lv.' + (s.level || 1) + '</span></span>' +
-                '<span class="sc-line"><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' + badge + '<span>' + (sq ? sq.id + '부대' : '') + '</span></span>' +
+                '<span class="sc-line"><span class="race-badge" style="color:' + race.color + '">' + race.badge + '</span>' + badge + (ROSTER.isSquadCaptain(saveData, s) ? '<span style="color:#ffd75e">👑 부대장</span>' : '') + '<span>' + (sq ? sq.id + '부대' : '') + '</span></span>' +
                 '<span class="sc-line">' + (cls.name || s.class) + ' · ' + (s.alive ? ('HP ' + Math.round(s.hp) + '/' + s.maxHp) : '✝ 전사') + '</span>' +
                 '<span class="mini-hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></span>' +
                 (s.alive ? '<span class="mini-exp"><i style="width:' + Math.round(expR * 100) + '%"></i></span>' : '') +
@@ -6584,6 +6584,8 @@
                 invA.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="armor" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.def + '·HP' + it.def.hp + '</b>보유 ' + it.count + '</button>'; });
                 html += '</div>';
             }
+            if (s.alive && !ROSTER.isSquadCaptain(saveData, s)) html += '<div class="sd-sec">지휘</div><button type="button" class="sc-btn2 green" data-r="setcaptain" data-sold="' + s.id + '">👑 이 부대의 부대장으로 임명 (조이스틱 지휘)</button>';
+            else if (s.alive) html += '<div class="roster-note">👑 현재 ' + s.squadId + '부대 부대장 — 전투에서 조이스틱으로 직접 조종합니다.</div>';
             html += '<div class="sd-sec">부대 이동</div><div class="equip-row">';
             (saveData.squads || []).forEach(function (q) {
                 html += '<button type="button" class="eq-chip' + (s.squadId === q.id ? ' on' : '') + '" data-movesquad="' + q.id + '"><b>' + q.id + '부대' + (s.squadId === q.id ? ' ✓' : '') + '</b>' + q.name + '</button>';
@@ -6783,6 +6785,11 @@
                 renderRoster(); return;
             }
             if (act === 'conscribe') { openRoster('conscript'); return; }
+            if (act === 'setcaptain') {
+                const cid = btn.getAttribute('data-sold');
+                if (ROSTER.setCaptain(saveData, cid)) { persistSave(); AUDIO.play('levelup'); rosterToast('👑 ' + (sold ? sold.name : '') + ' 부대장 임명!'); }
+                renderRoster(); return;
+            }
             if (act === 'newsquad-for') {
                 const ns = ROSTER.createSquad(saveData);
                 if (ns && sold) { ROSTER.moveSoldier(saveData, sold.id, ns.id); persistSave(); rosterSquadFilter = ns.id; rosterToast('🚩 ' + ns.id + '부대 창설 · ' + sold.name + ' 이동!'); renderRoster(); }

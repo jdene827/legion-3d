@@ -240,6 +240,20 @@ export function moveSoldier(save, soldierId, squadId) {
     return true;
 }
 
+// 부대장 임명: 조합 순서를 앞으로 옮겨 그 부대의 첫 생존 병사(=3D 전투 조이스틱 지휘자)로 만든다
+export function setCaptain(save, soldierId) {
+    const idx = (save.soldiers || []).findIndex(function (x) { return x.id === soldierId; });
+    if (idx <= 0) return idx === 0;
+    const arr = save.soldiers.splice(idx, 1);
+    save.soldiers.unshift(arr[0]);
+    return true;
+}
+export function isSquadCaptain(save, s) {
+    if (!s || !s.alive) return false;
+    const first = squadAlive(save, s.squadId)[0];
+    return !!first && first.id === s.id;
+}
+
 export function squadSoldiers(save, squadId) {
     return save.soldiers.filter(function (s) { return s.squadId === squadId; });
 }
