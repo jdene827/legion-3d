@@ -5495,10 +5495,23 @@
         function updateBattleSquadPills() {
             const box = document.getElementById('battle-squad-pills');
             if (!box) return;
-            const parts = [];
+            // 구조는 부대 목록이 바뀔 때만 다시 그리고, 평소에는 제자리에서 갱신(탭이 끊기지 않게)
+            const key = battleSquads.join(',');
+            if (box.getAttribute('data-key') !== key) {
+                box.setAttribute('data-key', key);
+                box.innerHTML = battleSquads.map(function (sid) {
+                    const sq = ROSTER.getSquad(saveData, sid);
+                    return '<button type="button" class="sq-pill" data-squad="' + sid + '"><span class="sqp-top"></span><span class="sqp-name">' + (sq ? sq.name : '') + '</span><span class="sqp-hp"><i></i></span></button>';
+                }).join('');
+                const btns = box.querySelectorAll('.sq-pill');
+                for (let i = 0; i < btns.length; i++) btns[i].addEventListener('click', function (e) {
+                    e.currentTarget.blur();
+                    switchActiveSquad(parseInt(e.currentTarget.getAttribute('data-squad'), 10));
+                });
+            }
             battleSquads.forEach(function (sid) {
-                const sq = ROSTER.getSquad(saveData, sid);
-                if (!sq) return;
+                const btn = box.querySelector('.sq-pill[data-squad="' + sid + '"]');
+                if (!btn) return;
                 let alive = 0, hp = 0, max = 0;
                 battleSoldierUnits.forEach(function (u) {
                     if (u.squadId !== sid || !u.soldier) return;
@@ -5506,17 +5519,14 @@
                     hp += u.dead ? 0 : Math.max(0, u.hp); max += u.maxHp || 1;
                 });
                 const ratio = max > 0 ? hp / max : 0;
-                parts.push('<button type="button" class="sq-pill' + (sid === activeSquadId ? ' active' : '') + (alive === 0 ? ' dead' : '') + '" data-squad="' + sid + '">' +
-                    '<span class="sqp-top">' + (sid === activeSquadId ? '▶ ' : '') + sid + '부대 <span style="opacity:.75">' + alive + '명</span></span>' +
-                    '<span class="sqp-name">' + sq.name + '</span>' +
-                    '<span class="sqp-hp"><i style="width:' + Math.round(ratio * 100) + '%"></i></span></button>');
+                btn.classList.toggle('active', sid === activeSquadId);
+                btn.classList.toggle('dead', alive === 0);
+                const top = btn.querySelector('.sqp-top');
+                if (top) top.innerHTML = (sid === activeSquadId ? '▶ ' : '') + sid + '부대 <span style="opacity:.75">' + alive + '명</span>';
+                const bar = btn.querySelector('.sqp-hp i');
+                if (bar) bar.style.width = Math.round(ratio * 100) + '%';
             });
-            box.innerHTML = parts.join('');
-            const btns = box.querySelectorAll('.sq-pill');
-            for (let i = 0; i < btns.length; i++) btns[i].addEventListener('click', function (e) {
-                e.currentTarget.blur();
-                switchActiveSquad(parseInt(e.currentTarget.getAttribute('data-squad'), 10));
-            });
+            if (!battleSquads.length) box.innerHTML = '';
         }
 
         function switchActiveSquad(squadId) {
