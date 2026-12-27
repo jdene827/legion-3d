@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>legion-3d — 390×844 @2x 뷰포트 검증 하네스</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow-x: hidden; }
+  #stage { transform-origin: top left; width: 390px; height: 844px; }
+  iframe#game { border: 0; width: 390px; height: 844px; display: block; background: #0b0a12; }
+  #msg { position: fixed; left: 8px; bottom: 8px; color: #fff; font: 12px sans-serif; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="msg">390×844 @2x 하네스</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var scale = parseFloat(params.get('scale') || '1') || 1;
+  var stage = document.getElementById('stage');
+  stage.style.transform = 'scale(' + scale + ')';
+  document.documentElement.style.width = (390 * scale) + 'px';
+  document.body.style.width = (390 * scale) + 'px';
+  document.body.style.height = (844 * scale) + 'px';
+  var msg = document.getElementById('msg');
+  if (params.get('clean') === '1') msg.style.display = 'none';
+  fetch('./index.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+    var inject = '<scr' + 'ipt>' +
+      'try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return 2;}});}catch(e){}' +
+      'try{Object.defineProperty(navigator,"userAgent",{get:function(){return "Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36";}});}catch(e){}' +
+      '</scr' + 'ipt>';
+    html = html.replace('</head>', inject + '</head>');
+    var f = document.createElement('iframe');
+    f.id = 'game';
+    f.name = 'debug=1';
+    f.setAttribute('title', 'legion-3d 390x844');
+    stage.appendChild(f);
+    f.srcdoc = html;
+  });
+})();
+</script>
+</body>
+</html>

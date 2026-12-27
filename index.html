@@ -6411,7 +6411,7 @@
         };
 
         // Optional test helper — only attached with ?debug=1 (no visible UI, not loaded for players)
-        if (/[?&]debug=1(&|$)/.test(location.search)) {
+        if (/[?&]debug=1(&|$)/.test(location.search) || /debug=1/.test(window.name || '')) {
             window.__legionDebug = {
                 fastClear: function () {
                     if (phase !== 'battle') return 'not in battle';
