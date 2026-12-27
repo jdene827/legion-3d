@@ -4291,6 +4291,22 @@
                             else { combatStats.arrowHitEnemy++; combatStats.arrowDmgEnemy += dealt; }
                         }
                         spawnHitBurst(p.target.pos, p.bolt ? 0xb56bff : 0xffe08a);
+                    } else if (p.team === 'ally') {
+                        // 発사 도중 대상이 쓰러졌으면 착탄 지점 근처의 살아있는 적에게 명중 (화살이 헛되이 사라지지 않음)
+                        let near = null, nd = 3.2;
+                        const pool = collectEnemies();
+                        for (let j = 0; j < pool.length; j++) {
+                            const t = pool[j];
+                            if (!t || t.dead) continue;
+                            const dd = Math.hypot(t.pos.x - p.lastTarget.x, t.pos.z - p.lastTarget.z);
+                            if (dd < nd) { nd = dd; near = t; }
+                        }
+                        if (near) {
+                            const dealt = damageUnit(near, p.damage * 0.75, p.color);
+                            if (p.bolt) { combatStats.boltHitAlly++; combatStats.boltDmgAlly += dealt; }
+                            else { combatStats.arrowHitAlly++; combatStats.arrowDmgAlly += dealt; }
+                            spawnHitBurst(near.pos, p.bolt ? 0xb56bff : 0xffe08a);
+                        }
                     }
                     scene.remove(p.mesh);
                     disposeObject(p.mesh);
@@ -4737,9 +4753,10 @@
                 } else if (currentCommand === 'gather') {
                     dest.set(anchor.pos.x + slot.x, 0, anchor.pos.z + slot.z);
                     hasDest = true;
-                    // 원거리 유닛은 자기 사거리 밑(약 +40%)이면 먼저 적을 조준한다
+                    // 원거리 유닛은 자기 사거리 밑(약 +40%)이고 부대장이 전투 중이면 먼저 적을 조준한다
                     const pad = ally.ranged ? (ally.attackRange * 0.35 + 4.0) : 4.5;
-                    if (target && distT < ally.attackRange + pad) engage = target;
+                    const anchorNearEnemy = !ally.ranged || !anchor || anchor.pos.distanceTo(target.pos) < ally.attackRange + 5;
+                    if (target && distT < ally.attackRange + pad && anchorNearEnemy) engage = target;
                 } else {
                     dest.set(anchor.pos.x + slot.x * 0.8, 0, anchor.pos.z + slot.z + 8);
                     hasDest = true;
@@ -7692,6 +7709,8 @@
                 addSoldier: function (spec, squadId) { const x = ROSTER.addSoldier(saveData, spec || { race: '인간', cls: 'sword', level: 1 }, squadId || 1); persistSave(); return x; },
                 moveSoldier: function (soldierId, squadId) { const ok = ROSTER.moveSoldier(saveData, soldierId, squadId); persistSave(); return ok; },
                 equipItem: function (soldierId, kind, itemId) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); const ok = x ? ROSTER.equipItem(saveData, x, kind, itemId) : false; persistSave(); return ok; },
+                unequipItem: function (soldierId, kind) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); const ok = x ? ROSTER.unequipItem(saveData, x, kind) : false; persistSave(); return ok; },
+                setSoldierHp: function (soldierId, hp) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); if (!x) return null; x.hp = hp; persistSave(); return x.hp; },
                 setSquadLevel: function (squadId, lv) { ROSTER.squadSoldiers(saveData, squadId).forEach(function (x) { x.level = lv; ROSTER.refreshMaxHp(x); x.hp = x.maxHp; }); persistSave(); return ROSTER.squadAvgLevel(saveData, squadId); },
                 grantSquadExp: function (squadId, exp) { const ups = []; ROSTER.squadAlive(saveData, squadId).forEach(function (x) { ups.push(ROSTER.grantExp(saveData, x, exp).levelUps.length); }); persistSave(); return ups; },
                 grantAllExp: function (exp) { (saveData.soldiers || []).forEach(function (x) { if (x.alive) ROSTER.grantExp(saveData, x, exp); }); persistSave(); return true; },
