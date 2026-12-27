@@ -3173,10 +3173,10 @@
         }
 
         // Portrait: center on the leader (bias back so the whole wedge reads above the thumb bar)
-        // Landscape/desktop: look slightly ahead toward the approaching enemy line
+        // Landscape/desktop: look ahead toward the enemies when the wedge is shallow, shift back when it grows deep
         function camAhead() {
             if (camera.aspect < 0.75) return -Math.min(4.8, 1.4 + formationDepth * 0.32);
-            return 2.2;
+            return Math.max(-2.6, Math.min(2.4, 8.6 - formationDepth));
         }
 
         function camDistNow() {
