@@ -477,22 +477,22 @@
         // Formation slots (gather) — wedge behind the leader (+Z is behind; forward is -Z)
         const FORMATION = [
             // 5 shields flank the leader
-            new THREE.Vector3(-3.2, 0, 0.6),
-            new THREE.Vector3(3.2, 0, 0.6),
-            new THREE.Vector3(-3.2, 0, 2.7),
-            new THREE.Vector3(3.2, 0, 2.7),
-            new THREE.Vector3(0, 0, 2.1),
+            new THREE.Vector3(-3.1, 0, 0.6),
+            new THREE.Vector3(3.1, 0, 0.6),
+            new THREE.Vector3(-3.1, 0, 2.5),
+            new THREE.Vector3(3.1, 0, 2.5),
+            new THREE.Vector3(0, 0, 1.9),
             // 5 swords
-            new THREE.Vector3(-1.6, 0, 4.2),
-            new THREE.Vector3(1.6, 0, 4.2),
-            new THREE.Vector3(-3.2, 0, 5.0),
-            new THREE.Vector3(3.2, 0, 5.0),
-            new THREE.Vector3(0, 0, 5.9),
+            new THREE.Vector3(-1.5, 0, 3.5),
+            new THREE.Vector3(1.5, 0, 3.5),
+            new THREE.Vector3(-3.1, 0, 4.2),
+            new THREE.Vector3(3.1, 0, 4.2),
+            new THREE.Vector3(0, 0, 5.0),
             // 4 archers in the rear
-            new THREE.Vector3(-1.7, 0, 7.3),
-            new THREE.Vector3(1.7, 0, 7.3),
-            new THREE.Vector3(-3.3, 0, 8.3),
-            new THREE.Vector3(3.3, 0, 8.3)
+            new THREE.Vector3(-1.6, 0, 6.0),
+            new THREE.Vector3(1.6, 0, 6.0),
+            new THREE.Vector3(-3.1, 0, 6.9),
+            new THREE.Vector3(3.1, 0, 6.9)
         ];
 
         // Temp vectors
@@ -1352,8 +1352,8 @@
                     unit.auraSprite = asp;
                     // floating golden halo above the leader's helm for instant readability
                     const halo = new THREE.Mesh(
-                        new THREE.TorusGeometry(0.34, 0.045, 8, 24),
-                        new THREE.MeshBasicMaterial({ color: 0xffdc6a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+                        new THREE.TorusGeometry(0.3, 0.04, 8, 24),
+                        new THREE.MeshBasicMaterial({ color: 0xffc233, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
                     );
                     halo.rotation.x = Math.PI / 2;
                     halo.position.y = 2.55;
@@ -1793,7 +1793,7 @@
                 if (leader.auraSprite) leader.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.0) * 0.06;
                 if (leader.halo) {
                     leader.halo.position.y = 2.55 + Math.sin(t * 3.0) * 0.07;
-                    leader.halo.material.opacity = 0.75 + Math.sin(t * 4.5) * 0.2;
+                    leader.halo.material.opacity = 0.55 + Math.sin(t * 4.5) * 0.16;
                 }
             }
             if (boss && !boss.dead) {
@@ -2183,7 +2183,7 @@
         }
 
         function snapCameraToLeader() {
-            camLook.set(leader.pos.x, 1.0, leader.pos.z - 0.9);
+            camLook.set(leader.pos.x, 1.0, leader.pos.z - 0.3);
             const vFov = THREE.MathUtils.degToRad(camera.fov);
             const distW = 5.8 / (Math.tan(vFov / 2) * camera.aspect);
             const dist = THREE.MathUtils.clamp(distW, 24, 34);
@@ -2195,7 +2195,7 @@
             if (!leader) return;
             const k = 1 - Math.exp(-dt * 8);
             camLook.x += (leader.pos.x - camLook.x) * k;
-            camLook.z += ((leader.pos.z - 0.9) - camLook.z) * k;
+            camLook.z += ((leader.pos.z - 0.3) - camLook.z) * k;
             camLook.y = 1.0;
 
             // Clash pull-back: if enemies are close, widen the shot slightly
