@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0b0a12">
-    <title>Legion 3D - 떼싸움 프로토타입</title>
+    <title>Legion 3D - 중세 부대 전투</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
         html, body {
@@ -25,7 +25,7 @@
             z-index: 60; text-align: center; font-weight: bold; max-width: 86%; width: 320px;
         }
 
-        /* Floating damage numbers */
+        /* Floating damage / heal numbers */
         #damage-container { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
         .dmg-num {
             position: absolute;
@@ -38,11 +38,32 @@
             will-change: transform, opacity;
             white-space: nowrap;
         }
+        .dmg-num.heal { animation: healFloat 0.95s cubic-bezier(.2,.7,.3,1) forwards; }
         @keyframes dmgFloat {
             0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; }
             16% { transform: translate(-50%, -72%) scale(1.18); opacity: 1; }
             100% { transform: translate(-50%, -210%) scale(0.95); opacity: 0; }
         }
+        @keyframes healFloat {
+            0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+            18% { transform: translate(-50%, -78%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -250%) scale(1.0); opacity: 0; }
+        }
+
+        /* Wave toast */
+        #wave-toast {
+            position: absolute; left: 50%; top: 27%;
+            transform: translate(-50%, -50%) scale(0.82);
+            z-index: 6; pointer-events: none;
+            padding: 9px 20px; border-radius: 999px;
+            background: rgba(122, 16, 24, 0.9);
+            border: 2px solid #ff6b5e; color: #ffe9e6;
+            font-weight: 900; font-size: 14px; letter-spacing: 0.01em; white-space: nowrap;
+            opacity: 0; transition: opacity .22s ease, transform .22s cubic-bezier(.2,.9,.3,1.2);
+            box-shadow: 0 0 26px rgba(255, 66, 60, 0.55), 0 4px 14px rgba(0,0,0,0.45);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+        }
+        #wave-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
         /* ===== Joystick input zone: full-screen, above canvas, below UI ===== */
         #joystick-zone {
@@ -61,7 +82,7 @@
 
         #js-base {
             position: absolute; left: 50%; top: 70%;
-            width: 126px; height: 126px;
+            width: 120px; height: 120px;
             transform: translate(-50%, -50%);
             border-radius: 50%;
             pointer-events: none;
@@ -84,15 +105,15 @@
             text-shadow: 0 1px 3px rgba(0,0,0,0.6);
             transition: color .1s, text-shadow .1s;
         }
-        .js-arr.up { top: 9px; left: 50%; transform: translateX(-50%); }
-        .js-arr.down { bottom: 9px; left: 50%; transform: translateX(-50%); }
-        .js-arr.left { left: 9px; top: 50%; transform: translateY(-50%); }
-        .js-arr.right { right: 9px; top: 50%; transform: translateY(-50%); }
+        .js-arr.up { top: 8px; left: 50%; transform: translateX(-50%); }
+        .js-arr.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+        .js-arr.left { left: 8px; top: 50%; transform: translateY(-50%); }
+        .js-arr.right { right: 8px; top: 50%; transform: translateY(-50%); }
         .js-arr.hit { color: #fff6c4; text-shadow: 0 0 10px #ffb300, 0 0 4px #ff9900; }
 
         #js-thumb {
             position: absolute; left: 50%; top: 70%;
-            width: 56px; height: 56px;
+            width: 54px; height: 54px;
             transform: translate(-50%, -50%);
             border-radius: 50%;
             pointer-events: none;
@@ -138,16 +159,16 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px calc(env(safe-area-inset-bottom, 0px) + 14px) 12px;
+            padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px) 10px;
         }
-        .interactive { pointer-events: auto; }
+        .interactive, .cmd-btn { pointer-events: auto; }
 
         .hud-top {
-            display: flex; flex-direction: column; gap: 6px;
+            display: flex; flex-direction: column; gap: 5px;
             background: rgba(14, 10, 22, 0.68);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
-            padding: 10px 14px;
+            padding: 8px 12px 9px;
             border-radius: 14px;
             border: 1px solid rgba(255, 205, 120, 0.28);
             box-shadow: 0 4px 16px rgba(0,0,0,0.35);
@@ -156,6 +177,16 @@
             width: 100%;
             margin: 0 auto;
         }
+        .stage-line {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            font-size: 12px; font-weight: 900; letter-spacing: 0.04em;
+            color: #ffd98a;
+            white-space: nowrap; overflow: hidden;
+        }
+        #stage-label { overflow: hidden; text-overflow: ellipsis; }
+        .stage-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; font-size: 12px; }
+        #hud-gold { color: #ffe08a; }
+        #aura-ind { color: #ffe36b; text-shadow: 0 0 8px rgba(255,200,80,0.7); font-weight: 900; }
         .hud-row {
             display: flex; justify-content: space-between; align-items: center;
             font-size: 13px; font-weight: 800;
@@ -171,38 +202,45 @@
         #boss-hp-fill { background: linear-gradient(90deg, #a53bff, #ff4757); }
         .teams-count {
             display: flex; justify-content: space-between;
-            font-size: 14px; font-weight: 800;
+            font-size: 13px; font-weight: 800;
             padding: 4px 0 0 0;
             border-top: 1px solid rgba(255,255,255,0.12);
         }
         .ally-text { color: #58b8ff; }
         .enemy-text { color: #ff6b5e; }
 
+        /* ===== Bottom thumb bar: 2-tier (commands row + skill row) ===== */
         .hud-bottom {
-            display: flex; flex-direction: column; gap: 10px; align-items: center;
+            display: flex; flex-direction: column; gap: 7px; align-items: center;
+            width: 100%; pointer-events: none;
         }
-        .command-buttons {
-            display: flex; gap: 8px; width: 100%; max-width: 440px;
-            justify-content: space-around;
+        .cmd-row {
+            display: flex; gap: 7px; width: 100%; max-width: 460px;
+        }
+        .skill-row {
+            display: flex; gap: 8px; width: 100%; max-width: 460px;
         }
         .cmd-btn {
             flex: 1;
-            min-height: 54px;
+            min-height: 46px;
+            padding: 4px 2px;
             background: linear-gradient(180deg, rgba(46, 40, 66, 0.92), rgba(20, 16, 32, 0.92));
             border: 2px solid rgba(255, 225, 160, 0.28);
-            border-radius: 14px;
+            border-radius: 13px;
             color: #fff;
             font-weight: 800;
             font-size: 14px;
             cursor: pointer;
-            transition: transform 0.08s, border-color 0.12s, background 0.12s;
+            transition: transform 0.08s, border-color 0.12s, background 0.12s, opacity .15s;
             box-shadow: 0 4px 12px rgba(0,0,0,0.45);
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             line-height: 1.15;
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
+            min-width: 0;
+            overflow: hidden;
         }
-        .cmd-btn small { font-size: 10px; font-weight: 500; opacity: 0.8; }
+        .cmd-btn small { font-size: 10px; font-weight: 600; opacity: 0.82; white-space: nowrap; }
         .cmd-btn:active { transform: scale(0.95); }
         .cmd-btn.active {
             border-color: #ffd65a;
@@ -210,12 +248,35 @@
             box-shadow: 0 0 14px rgba(255, 196, 70, 0.45), 0 4px 12px rgba(0,0,0,0.45);
         }
         .cmd-btn.skill-btn {
+            flex-direction: row;
+            gap: 8px;
+            min-height: 53px;
+            padding: 4px 6px;
+            font-size: 15px;
+            border-radius: 15px;
             border-color: rgba(255, 170, 60, 0.85);
             background: linear-gradient(180deg, rgba(205, 105, 20, 0.94), rgba(110, 45, 8, 0.94));
         }
+        .skill-btn .sk-ico {
+            font-size: 19px; line-height: 1;
+            flex: 0 0 auto;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55));
+        }
+        .skill-btn .sk-name {
+            display: flex; flex-direction: column; align-items: flex-start;
+            line-height: 1.08; min-width: 0; text-align: left;
+        }
+        .skill-btn .sk-name small { font-size: 10px; letter-spacing: 0.04em; }
+        .cmd-btn.skill-btn.heal-btn {
+            border-color: rgba(255, 226, 120, 0.9);
+            background: linear-gradient(180deg, rgba(52, 156, 84, 0.95), rgba(18, 78, 42, 0.95));
+            box-shadow: 0 0 14px rgba(120, 255, 160, 0.22), 0 4px 12px rgba(0,0,0,0.45);
+        }
+        .cmd-btn.skill-btn.heal-btn:active { background: linear-gradient(180deg, rgba(74, 190, 104, 0.98), rgba(26, 96, 52, 0.98)); }
         .cmd-btn.skill-btn.cooldown {
             opacity: 0.62; border-color: #7f8c8d;
             background: linear-gradient(180deg, rgba(60, 60, 70, 0.85), rgba(32, 32, 40, 0.85));
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
         }
 
         /* ===== Overlays ===== */
@@ -227,18 +288,18 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 24px;
+            padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
             color: #fff;
             text-align: center;
             touch-action: auto;
         }
         .overlay-kicker {
             font-size: 11px; font-weight: 800; letter-spacing: 0.32em;
-            color: #f3b95f; text-transform: uppercase; margin-bottom: 6px; opacity: 0.9;
+            color: #f3b95f; text-transform: uppercase; margin-bottom: 6px; opacity: 0.92;
         }
         .overlay h1 {
-            font-size: 40px; font-weight: 900; letter-spacing: 0.06em;
-            margin-bottom: 8px;
+            font-size: 38px; font-weight: 900; letter-spacing: 0.05em;
+            margin-bottom: 6px;
             background: linear-gradient(180deg, #ffe9a8 0%, #f1a832 55%, #c0561b 100%);
             -webkit-background-clip: text; background-clip: text;
             -webkit-text-fill-color: transparent;
@@ -246,13 +307,13 @@
             line-height: 1.05;
         }
         .divider {
-            width: 132px; height: 2px; margin: 10px auto 0;
+            width: 132px; height: 2px; margin: 8px auto 0;
             background: linear-gradient(90deg, transparent, #f1b24a, transparent);
         }
         .overlay p {
-            font-size: 14px; color: #cfc6b8; margin: 14px 0 20px; line-height: 1.6;
+            font-size: 14px; color: #cfc6b8; margin: 12px 0 16px; line-height: 1.55;
         }
-        .load-box { width: 100%; max-width: 300px; margin-bottom: 20px; }
+        .load-box { width: 100%; max-width: 300px; margin-bottom: 16px; }
         .load-label { font-size: 12px; font-weight: 700; color: #f0d9ab; margin-bottom: 8px; letter-spacing: 0.02em; }
         .load-bar {
             width: 100%; height: 8px; border-radius: 4px;
@@ -268,11 +329,11 @@
         .big-btn {
             background: linear-gradient(135deg, #ffb238, #d35400);
             color: #fff; font-size: 18px; font-weight: 900;
-            padding: 16px 44px; border: none; border-radius: 16px;
+            padding: 15px 40px; border: none; border-radius: 16px;
             cursor: pointer;
             box-shadow: 0 6px 22px rgba(243, 156, 18, 0.45);
             transition: transform 0.1s, box-shadow 0.2s, filter 0.2s;
-            min-width: 220px;
+            min-width: 220px; max-width: 100%;
             -webkit-tap-highlight-color: transparent;
         }
         .big-btn:active { transform: scale(0.95); }
@@ -282,18 +343,121 @@
             0%, 100% { box-shadow: 0 6px 22px rgba(243, 156, 18, 0.40); }
             50% { box-shadow: 0 6px 30px rgba(255, 200, 90, 0.85); }
         }
-        .overlay-foot { margin-top: 18px; font-size: 11px; color: #8d8377; letter-spacing: 0.04em; }
+        .ghost-btn {
+            margin-top: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 220, 160, 0.35);
+            color: #e8dcc8;
+            font-size: 13px; font-weight: 800;
+            padding: 9px 22px; border-radius: 12px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.1s, border-color .15s, background .15s;
+            pointer-events: auto;
+        }
+        .ghost-btn:active { transform: scale(0.95); }
+        .ghost-btn.confirm {
+            border-color: #ff6b5e; color: #ffe1dc;
+            background: rgba(150, 26, 26, 0.55);
+            box-shadow: 0 0 14px rgba(255, 80, 70, 0.35);
+        }
+        .title-record {
+            margin-top: 14px; font-size: 12px; font-weight: 700;
+            color: #d9c9a8; letter-spacing: 0.02em; line-height: 1.5;
+        }
+        .title-record b { color: #ffe08a; }
+        .overlay-foot { margin-top: 12px; font-size: 11px; color: #8d8377; letter-spacing: 0.04em; }
         .stats-box {
             background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 215, 130, 0.25);
             border-radius: 12px;
-            padding: 16px 24px;
-            margin-bottom: 24px;
+            padding: 14px 22px;
+            margin-bottom: 18px;
             width: 100%; max-width: 320px;
             text-align: left; font-size: 14px;
             display: flex; flex-direction: column; gap: 8px;
         }
         .stats-row { display: flex; justify-content: space-between; }
+        .stats-row span:last-child { color: #ffe08a; font-weight: 800; }
+
+        /* ===== Reward (3-pick) overlay ===== */
+        #reward-overlay {
+            justify-content: flex-start;
+            overflow-y: auto;
+            touch-action: pan-y;
+            padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+        }
+        #reward-overlay h1 { font-size: 32px; }
+        .reward-stats {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+            margin-top: 10px; width: 100%; max-width: 420px;
+        }
+        .rs-chip {
+            font-size: 12px; font-weight: 700; color: #e9dfcf;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255, 220, 150, 0.22);
+            border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+        }
+        .rs-chip b { color: #fff3cf; font-weight: 900; }
+        .rs-chip.gold { border-color: rgba(255, 210, 90, 0.5); }
+        .rs-chip.gold b { color: #ffe066; }
+        .reward-prompt {
+            margin-top: 10px; font-size: 14px; font-weight: 800; color: #ffe1a8;
+            letter-spacing: 0.02em;
+        }
+        .reward-prompt b { color: #fff; }
+        .reward-cards {
+            display: flex; flex-direction: column; gap: 9px;
+            width: 100%; max-width: 420px; margin: 10px 0 12px;
+        }
+        .reward-card {
+            display: flex; align-items: center; gap: 11px;
+            width: 100%; text-align: left;
+            padding: 10px 12px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 215, 140, 0.32);
+            background: linear-gradient(180deg, rgba(52, 42, 84, 0.92), rgba(24, 18, 40, 0.94));
+            color: #fff; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+            transition: transform 0.09s, border-color 0.15s, box-shadow 0.2s, opacity .25s, background .2s;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            font-family: inherit;
+            flex: 0 0 auto;
+        }
+        .reward-card:active { transform: scale(0.975); }
+        .reward-card .rc-icon {
+            flex: 0 0 44px; width: 44px; height: 44px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; border-radius: 12px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255, 220, 150, 0.18);
+        }
+        .reward-card .rc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .reward-card .rc-head { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+        .reward-card .rc-title { font-size: 15px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.2; }
+        .reward-card .rc-desc { display: block; font-size: 12px; color: #cfc6b8; line-height: 1.35; }
+        .reward-card:disabled { color: #fff; cursor: default; }
+        .rc-tag {
+            flex: 0 0 auto; font-size: 10px; font-weight: 900; letter-spacing: 0.06em;
+            padding: 2px 7px; border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.25); color: #fff;
+        }
+        .rc-tag.unit { background: rgba(47, 124, 214, 0.5); border-color: #6fb6ff; color: #d8ecff; }
+        .rc-tag.elite { background: rgba(205, 96, 20, 0.55); border-color: #ffb066; color: #ffe2cc; }
+        .rc-tag.leader { background: rgba(160, 120, 20, 0.55); border-color: #ffe066; color: #fff3c4; }
+        .rc-tag.team { background: rgba(110, 60, 190, 0.55); border-color: #c79bff; color: #ecdcff; }
+        .rc-tag.skill { background: rgba(30, 130, 90, 0.55); border-color: #7af0b8; color: #d4ffe9; }
+        .reward-card.picked {
+            border-color: #ffd65a;
+            background: linear-gradient(180deg, rgba(126, 90, 28, 0.97), rgba(60, 40, 12, 0.97));
+            box-shadow: 0 0 24px rgba(255, 200, 80, 0.55), 0 4px 14px rgba(0,0,0,0.45);
+        }
+        .reward-card.picked .rc-head::after { content: '✓ 선택됨'; font-size: 11px; font-weight: 900; color: #ffe066; margin-left: 2px; flex: 0 0 auto; }
+        .reward-card.dim { opacity: 0.24; pointer-events: none; filter: grayscale(0.65); }
+        #reward-next-btn { display: none; }
+        #reward-next-btn.shown { display: block; animation: btnPulse 1.9s ease-in-out infinite; }
+        #reward-reset-btn { margin-top: 10px; }
     </style>
     <!-- Import Map for Three.js + addons -->
     <script type="importmap">
@@ -309,6 +473,7 @@
     <div id="canvas-container"></div>
     <div id="error-banner">WebGL 초기화에 실패했습니다. 최신 브라우저를 사용해 주세요.</div>
     <div id="damage-container"></div>
+    <div id="wave-toast">⚠ 적 증원 부대 접근!</div>
 
     <!-- Full-screen joystick input layer (above canvas, below HUD buttons/overlays) -->
     <div id="joystick-zone" aria-label="이동 조이스틱">
@@ -324,56 +489,86 @@
 
     <div id="ui-layer">
         <div class="hud-top">
+            <div class="stage-line">
+                <span id="stage-label">STAGE 1 · 해골 군주</span>
+                <span class="stage-right"><span id="aura-ind"></span><span id="hud-gold">💰 0</span></span>
+            </div>
             <div class="hud-row">
                 <span>리더 HP</span>
                 <div class="bar-container"><div id="leader-hp-fill" class="bar-fill"></div></div>
                 <span id="leader-hp-text">300/300</span>
             </div>
             <div class="hud-row" id="boss-hud-row" style="display:none;">
-                <span style="color:#d98cff;">해골 군주</span>
+                <span id="boss-name" style="color:#d98cff;">해골 군주</span>
                 <div class="bar-container"><div id="boss-hp-fill" class="bar-fill"></div></div>
                 <span id="boss-hp-text">700/700</span>
             </div>
             <div class="teams-count">
                 <span class="ally-text">아군: <span id="ally-count">15</span>명</span>
-                <span class="enemy-text">적군: <span id="enemy-count">25</span>명</span>
+                <span class="enemy-text">적군: <span id="enemy-count">22</span>명</span>
             </div>
         </div>
 
-        <div class="hud-bottom">
-            <div class="command-buttons interactive">
-                <button class="cmd-btn" id="btn-charge" data-cmd="charge">돌격<small>적진 향해 돌진</small></button>
+        <div class="hud-bottom" id="hud-bottom">
+            <div class="cmd-row">
+                <button class="cmd-btn" id="btn-charge" data-cmd="charge">돌격<small>적진으로 돌진</small></button>
                 <button class="cmd-btn active" id="btn-gather" data-cmd="gather">집결<small>리더 주변 호위</small></button>
                 <button class="cmd-btn" id="btn-retreat" data-cmd="retreat">후퇴<small>안전거리 후퇴</small></button>
-                <button class="cmd-btn skill-btn" id="btn-skill">돌진검기<small id="skill-cd">READY</small></button>
+            </div>
+            <div class="skill-row">
+                <button class="cmd-btn skill-btn" id="btn-skill"><span class="sk-ico">⚔</span><span class="sk-name">돌진검기<small id="skill-cd">READY</small></span></button>
+                <button class="cmd-btn skill-btn heal-btn" id="btn-heal"><span class="sk-ico">✚</span><span class="sk-name">치유함성<small id="heal-cd">READY</small></span></button>
             </div>
         </div>
     </div>
 
-    <!-- Loading / Start Overlay -->
+    <!-- Loading / Title Overlay -->
     <div id="loading-overlay" class="overlay">
         <div class="overlay-kicker">Low-Poly 3D Horde Battle</div>
         <h1>LEGION 3D</h1>
         <div class="divider"></div>
-        <p>세로 한 손 조작 · 넓은 화면 어디든 <b>드래그로 리더 이동</b><br>4개의 지휘 버튼으로 부대를 이끌고 <b>해골 군주</b>를 격파하세요!</p>
+        <p>화면 아무 곳이나 <b>드래그로 리더 이동</b> · 5개 버튼으로 지휘와 스킬 사용<br>스테이지를 돌파할 때마다 <b>3장의 보상</b> 중 하나를 골라 부대를 성장시키세요!</p>
         <div class="load-box">
             <div class="load-label" id="load-label">모델 불러오는 중... 0%</div>
             <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
         </div>
         <button class="big-btn" id="start-btn" disabled>모델 불러오는 중...</button>
+        <button class="ghost-btn" id="title-reset-btn" style="display:none;">새로 시작</button>
+        <div class="title-record" id="title-record"></div>
         <div class="overlay-foot">KayKit CC0 에셋 · Three.js</div>
     </div>
 
-    <!-- Result Overlay -->
-    <div id="result-overlay" class="overlay" style="display:none;">
-        <h1 id="result-title">승리!</h1>
-        <p id="result-desc">전장을 완벽하게 제압했습니다.</p>
-        <div class="stats-box">
-            <div class="stats-row"><span>클리어 시간:</span> <span id="res-time">0초</span></div>
-            <div class="stats-row"><span>생존 아군:</span> <span id="res-allies">0명</span></div>
-            <div class="stats-row"><span>최고 기록(속도):</span> <span id="res-best">-</span></div>
+    <!-- Reward Overlay (stage clear -> 3-pick) -->
+    <div id="reward-overlay" class="overlay" style="display:none;">
+        <div class="overlay-kicker" id="reward-kicker">STAGE 1 CLEAR</div>
+        <h1 id="reward-title">전장 제압!</h1>
+        <div class="reward-stats">
+            <span class="rs-chip">⏱ <b id="res-time">0초</b></span>
+            <span class="rs-chip">🛡 <b id="res-allies">0명</b></span>
+            <span class="rs-chip gold">💰 <b id="res-gold">+0</b></span>
+            <span class="rs-chip">⚔ <b id="res-kills">0</b> 격파</span>
         </div>
-        <button class="big-btn interactive" id="restart-btn">다시 싸우기</button>
+        <div class="divider"></div>
+        <div class="reward-prompt">보상을 <b>하나</b> 선택해 부대를 성장시키세요</div>
+        <div class="reward-cards" id="reward-cards"></div>
+        <button class="big-btn interactive" id="reward-next-btn">⚔ 다음 스테이지</button>
+        <button class="ghost-btn" id="reward-reset-btn">새로 시작</button>
+        <div class="title-record" id="reward-record"></div>
+    </div>
+
+    <!-- Defeat Overlay -->
+    <div id="result-overlay" class="overlay" style="display:none;">
+        <div class="overlay-kicker">STAGE <span id="fail-stage">1</span> · <span id="fail-boss">해골 군주</span></div>
+        <h1 id="result-title">전투 패배...</h1>
+        <p id="result-desc">리더가 쓰러졌습니다. 다시 도전하세요!</p>
+        <div class="stats-box">
+            <div class="stats-row"><span>버틴 시간:</span> <span id="fail-time">0초</span></div>
+            <div class="stats-row"><span>남은 아군:</span> <span id="fail-allies">0명</span></div>
+            <div class="stats-row"><span>최고 기록:</span> <span id="fail-best">-</span></div>
+            <div class="stats-row"><span>보유 골드:</span> <span id="fail-gold">0</span></div>
+        </div>
+        <button class="big-btn interactive" id="restart-btn">⚔ 다시 도전</button>
+        <button class="ghost-btn interactive" id="fail-reset-btn">새로 시작</button>
     </div>
 
     <script type="module">
@@ -402,15 +597,40 @@
         // ============================================================
         //  Constants & State
         // ============================================================
-        const WORLD_SIZE = 70;
-        const PLAY_BOUND = 52;
-        const ENEMY_BOUND = 58;
-        const SKILL_MAX_CD = 6.0;
+        // Expanded battlefield: wide x, long march along z (ally start +z -> enemy camp -z)
+        const ARENA = { xMin: -46, xMax: 46, zMin: -78, zMax: 38 };
+        const ALLY_START = { x: 0, z: 21 };
+        const SKILL_MAX_CD = 6.0;     // 돌진검기
+        const HEAL_MAX_CD = 10.0;     // 치유함성
+        const AURA_DURATION = 4.0;    // 치유함성 공속/공격력 증가 지속
+        const HEAL_BASE_RADIUS = 11.0;
+        const HEAL_BASE_PCT = 0.35;
         const BOSS_SMASH_TIME = 1.1;
+        const MAX_ALLIES = 40;
+        const MAX_CORPSES = 28;
+        const MAX_VFX = 58;
+
+        // Generous attack ranges (steering: 공격사정거리가 짧음)
+        const RANGES = {
+            leader: 4.8,
+            shield: 3.7,
+            sword: 3.5,
+            barbarian: 3.9,
+            archer: 16.0,
+            mage: 14.5,
+            skelMelee: 3.4,
+            skelCaster: 13.5,
+            bossBase: 4.4          // scaled by bossScale / 2.0
+        };
+
+        const SAVE_KEY = 'legion3d_save_v1';
+        const LEGACY_BEST_TIME_KEY = 'legion_3d_best_time';
 
         const MODEL_URLS = {
             Knight: 'assets/models/Knight.glb',
             Rogue: 'assets/models/Rogue_Hooded.glb',
+            Barbarian: 'assets/models/Barbarian.glb',
+            Mage: 'assets/models/Mage.glb',
             Skeleton: 'assets/models/Skeleton_Warrior.glb'
         };
         const PROP_URLS = {
@@ -426,16 +646,44 @@
         };
         const WEAPON_NODES = {
             Knight: ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword'],
-            Rogue: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable']
+            Rogue: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'],
+            Barbarian: ['1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug'],
+            Mage: ['Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff']
         };
+
+        // Stage themes: unique title + land name + escalating boss tint
+        const STAGE_THEMES = [
+            { title: '해골 군주', land: '황혼의 강가', tint: 0x9a6bff, emissive: 0x4a148c, accent: '#d98cff' },
+            { title: '핏빛 기사', land: '붉은 초원', tint: 0xff4b4b, emissive: 0x6e0d12, accent: '#ff8074' },
+            { title: '강철 해골왕', land: '강철 폐허', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff' },
+            { title: '잿빛 학살자', land: '재의 계곡', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866' },
+            { title: '심연의 해골대왕', land: '심연의 성문', tint: 0x2fe8c8, emissive: 0x0a4a40, accent: '#63f6dd' }
+        ];
+
+        // Reward pool for 3-pick stage clear
+        const DEFAULT_BONUS = { shield: 0, sword: 0, archer: 0, barbarian: 0, mage: 0, leaderMaxHp: 0, dmgMul: 0, cdr: 0, auraBonus: 0, speedMul: 0 };
+        const REWARD_POOL = [
+            { id: 'shield2', tag: '유닛', tagCls: 'unit', icon: '🛡️', title: '방패병 +2', desc: '방패 기사 2명이 합류합니다. 단단한 전열로 적을 막아냅니다.', allyAdd: { shield: 2 }, apply: function (r) { r.bonus.shield += 2; } },
+            { id: 'sword2', tag: '유닛', tagCls: 'unit', icon: '⚔️', title: '검병 +2', desc: '검 기사 2명이 합류합니다. 넓은 검날로 적을 베어냅니다.', allyAdd: { sword: 2 }, apply: function (r) { r.bonus.sword += 2; } },
+            { id: 'archer2', tag: '유닛', tagCls: 'unit', icon: '🏹', title: '궁수 +2', desc: '후드 궁수 2명이 합류합니다. 먼 거리에서 석궁으로 지원합니다.', allyAdd: { archer: 2 }, apply: function (r) { r.bonus.archer += 2; } },
+            { id: 'barb1', tag: '정예', tagCls: 'elite', icon: '🪓', title: '바바리안 +1 (돌격 전사)', desc: '양손 도끼로 넓게 휩쓰는 돌격 전사가 합류합니다.', allyAdd: { barbarian: 1 }, apply: function (r) { r.bonus.barbarian += 1; } },
+            { id: 'mage1', tag: '정예', tagCls: 'elite', icon: '🔥', title: '마법사 +1 (화염구)', desc: '화염구 마법사가 합류합니다. 착탄 지점에 광역 폭발을 일으킵니다.', allyAdd: { mage: 1 }, apply: function (r) { r.bonus.mage += 1; } },
+            { id: 'leaderHp', tag: '리더', tagCls: 'leader', icon: '👑', title: '리더 HP 전체 회복 + 최대HP +60', desc: '리더의 최대 체력이 60 오르고 다음 전투를 가득 찬 체력으로 시작합니다.', apply: function (r) { r.bonus.leaderMaxHp += 60; } },
+            { id: 'teamAtk', tag: '부대', tagCls: 'team', icon: '💥', title: '전 부대 공격력 +15%', desc: '리더를 포함한 모든 아군의 공격력이 15% 상승합니다.', apply: function (r) { r.bonus.dmgMul = Math.round((r.bonus.dmgMul + 0.15) * 100) / 100; } },
+            { id: 'skillCdr', tag: '스킬', tagCls: 'skill', icon: '⚡', title: '스킬 쿨타임 -15%', desc: '돌진검기와 치유함성의 재사용 대기시간이 15% 줄어듭니다.', apply: function (r) { r.bonus.cdr = Math.round((r.bonus.cdr + 0.15) * 100) / 100; } },
+            { id: 'healPlus', tag: '스킬', tagCls: 'skill', icon: '💚', title: '치유함성 강화', desc: '치유량 +10%p, 함성 범위 +2m, 효과 지속 +1초.', apply: function (r) { r.bonus.auraBonus = Math.round((r.bonus.auraBonus + 1) * 100) / 100; } },
+            { id: 'moveSpeed', tag: '부대', tagCls: 'team', icon: '👢', title: '행군 속도 +10%', desc: '아군 전체의 이동 속도가 10% 빨라집니다.', apply: function (r) { r.bonus.speedMul = Math.round((r.bonus.speedMul + 0.10) * 100) / 100; } }
+        ];
 
         let scene, camera, renderer;
         const clock = new THREE.Clock();
         let gameStarted = false, gameOver = false;
+        let phase = 'title';   // title | battle | reward | defeat
         let playTime = 0;
 
         let currentCommand = 'gather';
         let skillCooldown = 0;
+        let healCooldown = 0;
 
         let leader = null;
         let allies = [];
@@ -444,6 +692,22 @@
         let corpses = [];
         let projectiles = [];
         let vfxList = [];
+
+        // Stage / save state
+        let currentStage = 1;
+        let stageCfg = null;
+        let activeTheme = STAGE_THEMES[0];
+        let saveData = null;
+        let waveIndex = 0;
+        let waveTimer = 0;
+        let initialNonBoss = 0;
+        let battleKills = 0;
+        let formationSlots = [];
+        let formationDepth = 6.5;
+        let waveToastTimer = 0;
+        let rewardCards = [];
+        let rewardPicked = -1;
+        const tempPos = new THREE.Vector3();
 
         let assetsReady = false;
         let loadedModels = {};
@@ -455,6 +719,7 @@
         let embers = null;
         let sunLight = null;
         let glowTex = null;
+        let isMobileDevice = false;
 
         // Camera
         const CAM_DIR = new THREE.Vector3(0, 0.86, 0.51).normalize();
@@ -474,31 +739,30 @@
         const keys = { up: false, down: false, left: false, right: false };
         const lastMoveDir = new THREE.Vector3(0, 0, -1);
 
-        // Formation slots (gather) — wedge behind the leader (+Z is behind; forward is -Z)
-        const FORMATION = [
-            // 5 shields flank the leader
-            new THREE.Vector3(-3.1, 0, 0.6),
-            new THREE.Vector3(3.1, 0, 0.6),
-            new THREE.Vector3(-3.1, 0, 2.5),
-            new THREE.Vector3(3.1, 0, 2.5),
-            new THREE.Vector3(0, 0, 1.9),
-            // 5 swords
-            new THREE.Vector3(-1.5, 0, 3.5),
-            new THREE.Vector3(1.5, 0, 3.5),
-            new THREE.Vector3(-3.1, 0, 4.2),
-            new THREE.Vector3(3.1, 0, 4.2),
-            new THREE.Vector3(0, 0, 5.0),
-            // 4 archers in the rear
-            new THREE.Vector3(-1.6, 0, 6.0),
-            new THREE.Vector3(1.6, 0, 6.0),
-            new THREE.Vector3(-3.1, 0, 6.9),
-            new THREE.Vector3(3.1, 0, 6.9)
-        ];
-
         // Temp vectors
         const tmpV1 = new THREE.Vector3();
         const tmpV2 = new THREE.Vector3();
         const tmpV3 = new THREE.Vector3();
+
+        // Shared geometry/material caches (perf: no per-hit / per-projectile GPU uploads)
+        const geoCache = {};
+        const matCache = {};
+        function getGeo(key, make) {
+            if (!geoCache[key]) {
+                const g = make();
+                g.userData.shared = true;
+                geoCache[key] = g;
+            }
+            return geoCache[key];
+        }
+        function getMat(key, make) {
+            if (!matCache[key]) {
+                const m = make();
+                m.userData.shared = true;
+                matCache[key] = m;
+            }
+            return matCache[key];
+        }
 
         // DOM refs
         const damageContainer = document.getElementById('damage-container');
@@ -509,11 +773,18 @@
         const bossHudRow = document.getElementById('boss-hud-row');
         const bossHpFill = document.getElementById('boss-hp-fill');
         const bossHpText = document.getElementById('boss-hp-text');
+        const bossNameEl = document.getElementById('boss-name');
+        const stageLabelEl = document.getElementById('stage-label');
+        const hudGoldEl = document.getElementById('hud-gold');
+        const auraIndEl = document.getElementById('aura-ind');
         const skillCdEl = document.getElementById('skill-cd');
+        const healCdEl = document.getElementById('heal-cd');
         const btnSkill = document.getElementById('btn-skill');
+        const btnHeal = document.getElementById('btn-heal');
         const startBtn = document.getElementById('start-btn');
         const loadLabel = document.getElementById('load-label');
         const loadFill = document.getElementById('load-fill');
+        const waveToastEl = document.getElementById('wave-toast');
         const jsBase = document.getElementById('js-base');
         const jsThumb = document.getElementById('js-thumb');
         const jsHint = document.getElementById('js-hint');
@@ -521,6 +792,14 @@
         const jsArrDown = document.getElementById('js-arr-down');
         const jsArrLeft = document.getElementById('js-arr-left');
         const jsArrRight = document.getElementById('js-arr-right');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const rewardOverlay = document.getElementById('reward-overlay');
+        const resultOverlay = document.getElementById('result-overlay');
+        const rewardCardsEl = document.getElementById('reward-cards');
+        const rewardNextBtn = document.getElementById('reward-next-btn');
+        const titleRecordEl = document.getElementById('title-record');
+        const rewardRecordEl = document.getElementById('reward-record');
+        const titleResetBtn = document.getElementById('title-reset-btn');
 
         // ============================================================
         //  Small helpers
@@ -531,9 +810,9 @@
             while (d < -Math.PI) d += Math.PI * 2;
             return a + d * t;
         }
-        function clampPos(pos, bound) {
-            pos.x = THREE.MathUtils.clamp(pos.x, -bound, bound);
-            pos.z = THREE.MathUtils.clamp(pos.z, -bound, bound);
+        function clampPos(pos) {
+            pos.x = THREE.MathUtils.clamp(pos.x, ARENA.xMin, ARENA.xMax);
+            pos.z = THREE.MathUtils.clamp(pos.z, ARENA.zMin, ARENA.zMax);
         }
         function mulberry32(a) {
             return function () {
@@ -555,6 +834,10 @@
             }
             return nearest;
         }
+        function inAttackRange(attacker, target) {
+            const reach = attacker.attackRange + (target.radius || 0) * 0.6;
+            return attacker.pos.distanceTo(target.pos) <= reach;
+        }
         function makeGlowTexture() {
             if (glowTex) return glowTex;
             const c = document.createElement('canvas');
@@ -572,23 +855,155 @@
         }
 
         // ============================================================
+        //  Save / Stage config
+        // ============================================================
+        function makeFreshRun() {
+            return { stage: 1, gold: 0, kills: 0, bonus: Object.assign({}, DEFAULT_BONUS) };
+        }
+        function defaultSave() {
+            return { version: 1, bestStage: 0, totalWins: 0, totalGold: 0, bestTime: null, gold: 0, run: makeFreshRun() };
+        }
+        function loadSave() {
+            const s = defaultSave();
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (raw) {
+                    const d = JSON.parse(raw);
+                    if (d && typeof d === 'object') {
+                        if (typeof d.bestStage === 'number' && isFinite(d.bestStage)) s.bestStage = Math.max(0, Math.floor(d.bestStage));
+                        if (typeof d.totalWins === 'number' && isFinite(d.totalWins)) s.totalWins = Math.max(0, Math.floor(d.totalWins));
+                        if (typeof d.totalGold === 'number' && isFinite(d.totalGold)) s.totalGold = Math.max(0, Math.floor(d.totalGold));
+                        if (typeof d.bestTime === 'number' && isFinite(d.bestTime)) s.bestTime = Math.max(0, Math.floor(d.bestTime));
+                        if (typeof d.gold === 'number' && isFinite(d.gold)) s.gold = Math.max(0, Math.floor(d.gold));
+                        if (d.run && typeof d.run === 'object') {
+                            const st = Math.floor(Number(d.run.stage));
+                            if (isFinite(st)) s.run.stage = Math.max(1, Math.min(999, st));
+                            if (typeof d.run.gold === 'number' && isFinite(d.run.gold)) s.run.gold = Math.max(0, Math.floor(d.run.gold));
+                            if (typeof d.run.kills === 'number' && isFinite(d.run.kills)) s.run.kills = Math.max(0, Math.floor(d.run.kills));
+                            const b = d.run.bonus || {};
+                            Object.keys(DEFAULT_BONUS).forEach(function (k) {
+                                if (typeof b[k] === 'number' && isFinite(b[k])) s.run.bonus[k] = Math.max(0, b[k]);
+                            });
+                        }
+                    }
+                } else {
+                    const legacy = localStorage.getItem(LEGACY_BEST_TIME_KEY);
+                    if (legacy && isFinite(parseInt(legacy, 10))) s.bestTime = parseInt(legacy, 10);
+                }
+            } catch (e) { /* corrupted storage: fall back to fresh save */ }
+            return s;
+        }
+        function persistSave() {
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) { /* storage unavailable */ }
+        }
+        function resetRun() {
+            saveData.run = makeFreshRun();
+            saveData.gold = 0;
+            persistSave();
+            updateTitleUI();
+        }
+        function cdrMul() {
+            return Math.max(0.4, 1 - Math.min(0.6, saveData.run.bonus.cdr || 0));
+        }
+        function auraDuration() {
+            return AURA_DURATION + (saveData.run.bonus.auraBonus || 0);
+        }
+        function healPercent() {
+            return HEAL_BASE_PCT + (saveData.run.bonus.auraBonus || 0) * 0.10;
+        }
+        function healRadius() {
+            return HEAL_BASE_RADIUS + (saveData.run.bonus.auraBonus || 0) * 2.0;
+        }
+
+        function getStageConfig(stage) {
+            const idx = (stage - 1) % STAGE_THEMES.length;
+            const theme = STAGE_THEMES[idx];
+            const over = Math.max(0, stage - 5);
+            const title = stage > STAGE_THEMES.length ? theme.title + ' Lv.' + stage : theme.title;
+            const bossScale = Math.min(2.95, 2.0 + 0.14 * Math.min(stage - 1, 6));
+            const bossHp = Math.round(1100 * Math.pow(1.34, stage - 1));
+            const bossDmg = Math.round(28 * Math.pow(1.15, stage - 1));
+            const totalList = [22, 24, 32, 40, 50];
+            const total = stage <= 5 ? totalList[stage - 1] : Math.min(68, 50 + (stage - 5) * 6);
+            const nonBoss = total - 1;
+            const casters = Math.round(nonBoss * (stage === 1 ? 0.29 : 0.30));
+            const melee = nonBoss - casters;
+            const reserves = [];
+            if (stage >= 2) {
+                const reserveN = stage === 2 ? 5 : stage === 3 ? 9 : stage === 4 ? 13 : Math.min(26, 17 + (stage - 5) * 4);
+                let splits;
+                if (stage <= 3) splits = [reserveN];
+                else if (stage === 4) splits = [6, 7];
+                else splits = [Math.ceil(reserveN / 2), Math.floor(reserveN / 2)];
+                splits.forEach(function (n) {
+                    if (n <= 0) return;
+                    const c = Math.max(1, Math.round(n * 0.34));
+                    reserves.push({ melee: n - c, caster: c });
+                });
+            }
+            const reserveMelee = reserves.reduce(function (a, w) { return a + w.melee; }, 0);
+            const reserveCaster = reserves.reduce(function (a, w) { return a + w.caster; }, 0);
+            return {
+                stage: stage,
+                title: title,
+                land: theme.land,
+                theme: theme,
+                tint: theme.tint,
+                emissive: theme.emissive,
+                accent: theme.accent,
+                bossScale: bossScale,
+                bossHp: bossHp,
+                bossDmg: bossDmg,
+                bossSmashR: 5.6 * (bossScale / 2.0),
+                bossSmashEvery: Math.max(4.6, 7.5 - 0.3 * (stage - 1)),
+                enemyHpMul: Math.pow(1.16, stage - 1),
+                enemyDmgMul: Math.pow(1.12, stage - 1),
+                initMelee: melee - reserveMelee,
+                initCaster: casters - reserveCaster,
+                reserves: reserves,
+                totalEnemies: total
+            };
+        }
+
+        function getAllyCounts(stage, bonus) {
+            const tier = Math.min(9, stage - 1);
+            const c = {
+                shield: 5 + Math.floor(tier * 0.8) + (bonus.shield || 0),
+                sword: 5 + Math.floor(tier * 0.8) + (bonus.sword || 0),
+                archer: 4 + Math.floor(tier * 0.5) + (bonus.archer || 0),
+                barbarian: (stage >= 2 ? 1 + Math.floor((stage - 2) / 3) : 0) + (bonus.barbarian || 0),
+                mage: (stage >= 3 ? 1 + Math.floor((stage - 3) / 3) : 0) + (bonus.mage || 0)
+            };
+            let total = c.shield + c.sword + c.archer + c.barbarian + c.mage;
+            const trim = ['archer', 'shield', 'sword'];
+            let ti = 0;
+            while (total > MAX_ALLIES) {
+                const k = trim[ti % trim.length];
+                if (c[k] > 0) { c[k]--; total--; }
+                ti++;
+                if (ti > 400) break;
+            }
+            return c;
+        }
+
+        // ============================================================
         //  Init: renderer, lights, sky, battlefield
         // ============================================================
         function init() {
             const container = document.getElementById('canvas-container');
-            const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+            isMobileDevice = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
 
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x2b2440);
-            scene.fog = new THREE.Fog(0xb9855f, 46, 118);
+            scene.fog = new THREE.Fog(0xb9855f, 72, 195);
 
-            camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 260);
+            camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 340);
             camera.position.set(0, 17, 24);
             camera.lookAt(0, 1, -2);
 
             renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.8 : 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.75 : 2));
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -606,12 +1021,12 @@
             sunLight = new THREE.DirectionalLight(0xffc98a, 2.0);
             sunLight.position.set(24, 32, 16);
             sunLight.castShadow = true;
-            const sm = isMobile ? 1024 : 2048;
+            const sm = (isMobileDevice || Math.min(window.innerWidth, window.innerHeight) < 500) ? 1024 : 2048;
             sunLight.shadow.mapSize.width = sm;
             sunLight.shadow.mapSize.height = sm;
             sunLight.shadow.camera.near = 1;
-            sunLight.shadow.camera.far = 95;
-            const sd = 26;
+            sunLight.shadow.camera.far = 110;
+            const sd = 30;
             sunLight.shadow.camera.left = -sd;
             sunLight.shadow.camera.right = sd;
             sunLight.shadow.camera.top = sd;
@@ -655,8 +1070,12 @@
         // ============================================================
         //  Battlefield: ground texture + low-poly scenery + KayKit props
         // ============================================================
+        const GROUND_SIZE = 244;
+        const GROUND_TEX = 1024;
+        const PX_PER_M = GROUND_TEX / GROUND_SIZE;   // 4.197 px per meter
+        function worldToCanvasZ(z) { return (z + GROUND_SIZE / 2) * PX_PER_M; }
         function makeGroundTexture() {
-            const size = 1024;
+            const size = GROUND_TEX;
             const c = document.createElement('canvas');
             c.width = size; c.height = size;
             const ctx = c.getContext('2d');
@@ -670,7 +1089,7 @@
 
             const greens = ['#5d8c3c', '#456f2d', '#6b9745', '#3c6527', '#59853a', '#739f4c'];
             const rng = mulberry32(42);
-            for (let i = 0; i < 1400; i++) {
+            for (let i = 0; i < 1700; i++) {
                 const x = rng() * size, y = rng() * size;
                 const r = 8 + rng() * 42;
                 ctx.globalAlpha = 0.12 + rng() * 0.16;
@@ -682,9 +1101,9 @@
             ctx.globalAlpha = 1;
 
             // Dirt road down the middle (x = 512 = world X 0)
-            for (let y = 0; y < size; y += 6) {
+            for (let y = 0; y < size; y += 5) {
                 const wob = Math.sin(y * 0.017) * 12 + Math.sin(y * 0.043) * 6;
-                const w = 40 + Math.sin(y * 0.05) * 9;
+                const w = 42 + Math.sin(y * 0.05) * 9;
                 const g = ctx.createRadialGradient(512 + wob, y, w * 0.15, 512 + wob, y, w * 1.5);
                 g.addColorStop(0, 'rgba(138, 107, 68, 0.95)');
                 g.addColorStop(0.6, 'rgba(118, 91, 58, 0.82)');
@@ -695,23 +1114,24 @@
                 ctx.fill();
             }
 
-            // Worn battle clearing around world center
+            // Worn battle clearing spanning the whole arena (center world z = -20)
             const dirtCols = ['#7d6244', '#8a6d4a', '#6f573b', '#9a7b52'];
-            for (let i = 0; i < 110; i++) {
+            const cy = worldToCanvasZ(-20);
+            for (let i = 0; i < 130; i++) {
                 const a = rng() * Math.PI * 2;
-                const rr = rng() * 175;
-                const x = 512 + Math.cos(a) * rr;
-                const y = 512 + Math.sin(a) * rr * 0.78;
-                ctx.globalAlpha = 0.20 + rng() * 0.24;
+                const rr = Math.sqrt(rng());
+                const x = 512 + Math.cos(a) * rr * 155;
+                const y = cy + Math.sin(a) * rr * 255;
+                ctx.globalAlpha = 0.12 + rng() * 0.22;
                 ctx.fillStyle = dirtCols[(rng() * dirtCols.length) | 0];
                 ctx.beginPath();
-                ctx.ellipse(x, y, 12 + rng() * 28, 8 + rng() * 16, rng() * 3, 0, Math.PI * 2);
+                ctx.ellipse(x, y, 10 + rng() * 30, 7 + rng() * 18, rng() * 3, 0, Math.PI * 2);
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
 
             // Grass speckles / dark dots
-            for (let i = 0; i < 1900; i++) {
+            for (let i = 0; i < 2200; i++) {
                 const x = rng() * size, y = rng() * size;
                 ctx.fillStyle = rng() < 0.5 ? 'rgba(28,52,20,0.42)' : 'rgba(125,170,84,0.32)';
                 ctx.beginPath();
@@ -721,7 +1141,7 @@
             // Grass blades
             ctx.strokeStyle = 'rgba(38,68,26,0.5)';
             ctx.lineWidth = 1.6;
-            for (let i = 0; i < 280; i++) {
+            for (let i = 0; i < 300; i++) {
                 const x = rng() * size, y = rng() * size;
                 ctx.beginPath();
                 ctx.moveTo(x, y);
@@ -729,9 +1149,9 @@
                 ctx.stroke();
             }
             // Pebbles on the road
-            for (let i = 0; i < 240; i++) {
+            for (let i = 0; i < 280; i++) {
                 const y = rng() * size;
-                const x = 512 + (rng() - 0.5) * 92;
+                const x = 512 + (rng() - 0.5) * 96;
                 ctx.fillStyle = 'rgba(178,158,126,0.55)';
                 ctx.beginPath();
                 ctx.ellipse(x, y, 1.5 + rng() * 3, 1 + rng() * 2, 0, 0, Math.PI * 2);
@@ -739,9 +1159,9 @@
             }
 
             // Edge vignette
-            const v = ctx.createRadialGradient(512, 512, 290, 512, 512, 720);
+            const v = ctx.createRadialGradient(512, cy, 340, 512, cy, 760);
             v.addColorStop(0, 'rgba(0,0,0,0)');
-            v.addColorStop(1, 'rgba(10,14,8,0.62)');
+            v.addColorStop(1, 'rgba(10,14,8,0.6)');
             ctx.fillStyle = v;
             ctx.fillRect(0, 0, size, size);
 
@@ -751,39 +1171,45 @@
             return tex;
         }
 
+        // Is a point inside the playable arena (with margin)?
+        function insideArena(x, z, margin) {
+            return x > ARENA.xMin - margin && x < ARENA.xMax + margin && z > ARENA.zMin - margin && z < ARENA.zMax + margin;
+        }
+
         function buildScenery() {
             // Ground
             const groundMat = new THREE.MeshStandardMaterial({ map: makeGroundTexture(), roughness: 1, metalness: 0 });
-            const ground = new THREE.Mesh(new THREE.PlaneGeometry(170, 170), groundMat);
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMat);
             ground.rotation.x = -Math.PI / 2;
+            ground.position.z = -20;
             ground.receiveShadow = true;
             scene.add(ground);
 
             const rng = mulberry32(1337);
 
-            // Stylized low-poly trees
+            // Stylized low-poly trees (only outside the arena rim so nothing blocks the fight)
             const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 1 });
             const leafMats = [0x2e6b3a, 0x377a42, 0x448a4b, 0x2a5f35].map(function (col) {
                 return new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true });
             });
             const treePositions = [];
             let guard = 0;
-            while (treePositions.length < 36 && guard++ < 900) {
-                const x = (rng() - 0.5) * 118;
-                const z = (rng() - 0.5) * 118;
-                if (Math.abs(x) < 9) continue;
-                if (Math.abs(x) < 17 && Math.abs(z) < 36) continue;
+            while (treePositions.length < 70 && guard++ < 4000) {
+                const x = (rng() - 0.5) * 226;
+                const z = (rng() - 0.5) * 226 - 20;
+                if (insideArena(x, z, 9)) continue;                  // keep clear of arena + rim
+                if (Math.abs(x) < 56 && z > -92 && z < 54) continue; // keep the center corridor open
                 let ok = true;
                 for (let i = 0; i < treePositions.length; i++) {
                     const p = treePositions[i];
-                    if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 32) { ok = false; break; }
+                    if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 42) { ok = false; break; }
                 }
                 if (!ok) continue;
                 treePositions.push({ x: x, z: z });
             }
             treePositions.forEach(function (p, i) {
                 const g = new THREE.Group();
-                const s = 0.85 + rng() * 0.8;
+                const s = 0.9 + rng() * 0.85;
                 if (i % 3 === 0) {
                     // Oak: trunk + blob canopy
                     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 2.2, 6), trunkMat);
@@ -810,27 +1236,30 @@
                 scene.add(g);
             });
 
-            // Rocks
+            // Rocks (rim + outer field)
             const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.95, flatShading: true });
             const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x6f747c, roughness: 0.95, flatShading: true });
-            for (let i = 0; i < 30; i++) {
-                const x = (rng() - 0.5) * 104;
-                const z = (rng() - 0.5) * 104;
-                if (Math.abs(x) < 7) continue;
-                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + rng() * 0.9, 0), i % 2 ? rockMat : rockMat2);
+            let rocks = 0, rguard = 0;
+            while (rocks < 54 && rguard++ < 2500) {
+                const x = (rng() - 0.5) * 210;
+                const z = (rng() - 0.5) * 210 - 20;
+                if (insideArena(x, z, 5)) continue;
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + rng() * 0.9, 0), rocks % 2 ? rockMat : rockMat2);
                 rock.position.set(x, 0.22, z);
                 rock.scale.set(1 + rng() * 0.8, 0.5 + rng() * 0.7, 1 + rng() * 0.8);
                 rock.rotation.set(rng() * 3, rng() * 3, rng() * 3);
                 rock.castShadow = true; rock.receiveShadow = true;
                 scene.add(rock);
+                rocks++;
             }
 
-            // Bushes
+            // Bushes (rim + outer field)
             const bushMat = new THREE.MeshStandardMaterial({ color: 0x3d7a3c, roughness: 1, flatShading: true });
-            for (let i = 0; i < 28; i++) {
-                const x = (rng() - 0.5) * 92;
-                const z = (rng() - 0.5) * 92;
-                if (Math.abs(x) < 8) continue;
+            let bushes = 0, bguard = 0;
+            while (bushes < 48 && bguard++ < 2500) {
+                const x = (rng() - 0.5) * 200;
+                const z = (rng() - 0.5) * 200 - 20;
+                if (insideArena(x, z, 4)) continue;
                 const bush = new THREE.Group();
                 for (let k = 0; k < 3; k++) {
                     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + rng() * 0.3, 0), bushMat);
@@ -839,6 +1268,7 @@
                 }
                 bush.position.set(x, 0, z);
                 scene.add(bush);
+                bushes++;
             }
         }
 
@@ -855,8 +1285,8 @@
         }
 
         function makeBannerPole(x, z, rotY, scale) {
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0x5a3b22, roughness: 0.9 });
-            const metalMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.4, metalness: 0.7 });
+            const poleMat = getMat('poleMat', function () { return new THREE.MeshStandardMaterial({ color: 0x5a3b22, roughness: 0.9 }); });
+            const metalMat = getMat('metalMat', function () { return new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.4, metalness: 0.7 }); });
             const g = new THREE.Group();
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.9, 6), poleMat);
             pole.position.y = 2.45; pole.castShadow = true; g.add(pole);
@@ -871,45 +1301,82 @@
             return g;
         }
 
-        function placePropField() {
-            // Blue (ally side, +Z) banners
-            makeBannerPole(-6.2, 9.5, 0, 1.0); placeProp('bannerBlue', -6.2, 9.44, 0, 1.0, 0.95);
-            makeBannerPole(6.2, 9.5, 0, 1.0); placeProp('bannerBlue', 6.2, 9.44, 0, 1.0, 0.95);
-            // Red (enemy side, -Z) banners
-            makeBannerPole(-6.2, -9.5, Math.PI, 1.0); placeProp('bannerRed', -6.2, -9.44, Math.PI, 1.0, 0.95);
-            makeBannerPole(6.2, -9.5, Math.PI, 1.0); placeProp('bannerRed', 6.2, -9.44, Math.PI, 1.0, 0.95);
-            // Blue shield banners near ally start
-            makeBannerPole(-7.4, 17, 0, 1.05); placeProp('bannerShieldBlue', -7.4, 16.94, 0, 1.05, 0.99);
-            makeBannerPole(7.4, 17, 0, 1.05); placeProp('bannerShieldBlue', 7.4, 16.94, 0, 1.05, 0.99);
+        function bannerPair(key, x, z, rotY, scale) {
+            makeBannerPole(x, z, rotY, scale);
+            placeProp(key, x, z - 0.06, rotY, scale, 0.95 * scale);
+        }
 
-            // Camp clutter along road edges
-            placeProp('barrel', -6.0, 3.2, 0.4, 0.85, 0);
-            placeProp('barrel', 5.9, 5.8, 1.2, 0.8, 0);
-            placeProp('barrelStack', 6.6, 15.2, -0.5, 0.85, 0);
-            placeProp('barrelStack', -6.9, 1.2, 0.9, 0.8, 0);
-            placeProp('crates', -7.0, -4.2, 0.3, 0.8, 0);
-            placeProp('crates', 7.2, -5.6, -0.6, 0.85, 0);
-            placeProp('rubble', 9.8, -12.5, 0.2, 0.52, 0);
-            placeProp('rubble', -10.0, 12.5, Math.PI + 0.3, 0.52, 0);
-            placeProp('column', -7.6, 12.4, 0.2, 1.5, 0);
-            placeProp('column', 7.9, -1.2, 0.7, 1.5, 0);
-            placeProp('column', 7.6, 12.2, 0.5, 1.1, 0);
-            placeProp('swordShield', 4.9, 18.2, 0.25, 1.15, 0.82);
-            placeProp('swordShield', -5.0, 19.5, -0.3, 1.15, 0.82);
+        function placePropField() {
+            // Ally camp (blue, +z) gate banners
+            bannerPair('bannerBlue', -8.6, 33.0, 0, 1.05);
+            bannerPair('bannerBlue', 8.6, 33.0, 0, 1.05);
+            bannerPair('bannerShieldBlue', -12.6, 36.4, 0, 1.1);
+            bannerPair('bannerShieldBlue', 12.6, 36.4, 0, 1.1);
+            // Enemy camp (red, -z) gate banners
+            bannerPair('bannerRed', -8.6, -46.0, Math.PI, 1.05);
+            bannerPair('bannerRed', 8.6, -46.0, Math.PI, 1.05);
+            bannerPair('bannerRed', -15.5, -56.5, Math.PI, 1.15);
+            bannerPair('bannerRed', 15.5, -56.5, Math.PI, 1.15);
+
+            // Side-line banners along arena edges (flank readability, x = ±50 outside play bounds)
+            bannerPair('bannerBlue', -50.0, 22.0, Math.PI / 2, 1.05);
+            bannerPair('bannerBlue', 50.0, 22.0, -Math.PI / 2, 1.05);
+            bannerPair('bannerBlue', -50.0, 6.0, Math.PI / 2, 1.0);
+            bannerPair('bannerBlue', 50.0, 6.0, -Math.PI / 2, 1.0);
+            bannerPair('bannerRed', -50.0, -18.0, Math.PI / 2, 1.05);
+            bannerPair('bannerRed', 50.0, -18.0, -Math.PI / 2, 1.05);
+            bannerPair('bannerRed', -50.0, -40.0, Math.PI / 2, 1.1);
+            bannerPair('bannerRed', 50.0, -40.0, -Math.PI / 2, 1.1);
+            bannerPair('bannerRed', -50.0, -64.0, Math.PI / 2, 1.15);
+            bannerPair('bannerRed', 50.0, -64.0, -Math.PI / 2, 1.15);
+
+            // Ruined columns lining the road edges
+            const cols = [
+                [-49.5, 30.0, 0.2, 1.7], [49.5, 30.0, 0.7, 1.7],
+                [-49.0, 14.0, 0.5, 1.5], [49.0, 14.0, 0.1, 1.5],
+                [-49.5, -6.0, 0.3, 1.6], [49.5, -6.0, 0.9, 1.6],
+                [-49.0, -28.0, 0.6, 1.6], [49.0, -28.0, 0.2, 1.6],
+                [-49.5, -52.0, 0.4, 1.8], [49.5, -52.0, 0.8, 1.8],
+                [-48.0, -72.0, 0.1, 1.6], [48.0, -72.0, 0.5, 1.6]
+            ];
+            cols.forEach(function (c) { placeProp('column', c[0], c[1], c[2], c[3], 0); });
+
+            // Ally camp clutter (corners outside the marching lanes)
+            placeProp('barrel', -40.5, 31.0, 0.4, 0.9, 0);
+            placeProp('barrel', 40.2, 32.2, 1.2, 0.85, 0);
+            placeProp('barrelStack', 37.2, 35.2, -0.5, 0.9, 0);
+            placeProp('barrelStack', -37.8, 34.6, 0.9, 0.85, 0);
+            placeProp('crates', -42.5, 24.0, 0.3, 0.9, 0);
+            placeProp('crates', 42.8, 26.0, -0.6, 0.9, 0);
+            placeProp('swordShield', -18.5, 36.2, 0.25, 1.2, 0.85);
+            placeProp('swordShield', 18.5, 36.2, -0.3, 1.2, 0.85);
+
+            // Enemy camp clutter
+            placeProp('crates', -40.5, -45.0, 0.3, 0.9, 0);
+            placeProp('crates', 41.0, -47.5, -0.6, 0.9, 0);
+            placeProp('barrel', -42.0, -60.0, 0.5, 0.9, 0);
+            placeProp('barrelStack', 41.0, -62.0, 0.8, 0.9, 0);
+            placeProp('rubble', -44.5, -72.0, 0.2, 0.7, 0);
+            placeProp('rubble', 44.5, -72.0, Math.PI + 0.3, 0.7, 0);
+            placeProp('rubble', 43.5, 16.0, 0.6, 0.6, 0);
+            placeProp('rubble', -43.5, -14.0, 1.1, 0.6, 0);
+            placeProp('swordShield', -22.0, -62.0, 0.2, 1.25, 0.85);
+            placeProp('swordShield', 22.0, -62.0, -0.2, 1.25, 0.85);
         }
 
         // ============================================================
         //  Ambient embers
         // ============================================================
         let emberSpeeds = null;
+        const EMBER_SPAN = 96;
         function buildEmbers() {
             const count = 150;
             const pos = new Float32Array(count * 3);
             emberSpeeds = new Float32Array(count);
             for (let i = 0; i < count; i++) {
-                pos[i * 3] = (Math.random() - 0.5) * 70;
+                pos[i * 3] = (Math.random() - 0.5) * EMBER_SPAN;
                 pos[i * 3 + 1] = Math.random() * 13 + 0.5;
-                pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * EMBER_SPAN;
                 emberSpeeds[i] = 0.45 + Math.random() * 1.1;
             }
             const geo = new THREE.BufferGeometry();
@@ -928,17 +1395,18 @@
             const attr = embers.geometry.attributes.position;
             const arr = attr.array;
             const fx = leader ? leader.pos.x : 0;
-            const fz = leader ? leader.pos.z : 0;
+            const fz = leader ? leader.pos.z : -20;
             const t = performance.now() * 0.001;
+            const half = EMBER_SPAN / 2;
             for (let i = 0; i < emberSpeeds.length; i++) {
                 const ix = i * 3;
                 arr[ix + 1] += emberSpeeds[i] * dt;
                 arr[ix] += Math.sin(t + i * 1.7) * dt * 0.5;
                 if (arr[ix + 1] > 15) arr[ix + 1] = 0.4;
-                if (arr[ix] < fx - 34) arr[ix] += 68;
-                if (arr[ix] > fx + 34) arr[ix] -= 68;
-                if (arr[ix + 2] < fz - 34) arr[ix + 2] += 68;
-                if (arr[ix + 2] > fz + 34) arr[ix + 2] -= 68;
+                if (arr[ix] < fx - half) arr[ix] += EMBER_SPAN;
+                if (arr[ix] > fx + half) arr[ix] -= EMBER_SPAN;
+                if (arr[ix + 2] < fz - half) arr[ix + 2] += EMBER_SPAN;
+                if (arr[ix + 2] > fz + half) arr[ix + 2] -= EMBER_SPAN;
             }
             attr.needsUpdate = true;
         }
@@ -1000,8 +1468,8 @@
                 loadLabel.textContent = '에셋 ' + okCount + '개 로드 완료 · 전투 준비 완료!';
             }
             startBtn.disabled = false;
-            startBtn.textContent = '⚔ 전투 시작';
             startBtn.classList.add('ready');
+            updateTitleUI();
             console.log('[legion-3d] assets ready. loaded=' + loadedList.join(',') + (failedList.length ? ' failed=' + failedList.join(',') : ''));
         }
 
@@ -1010,7 +1478,8 @@
         // ============================================================
         function makeFallbackModel(type) {
             const g = new THREE.Group();
-            const color = type === 'Skeleton' ? 0xb8b8b8 : 0x3a7bd5;
+            const colorMap = { Skeleton: 0xb8b8b8, Mage: 0x8a4fd8, Barbarian: 0xd35400 };
+            const color = colorMap[type] || 0x3a7bd5;
             const body = new THREE.Mesh(
                 new THREE.CapsuleGeometry(0.45, 1.1, 4, 8),
                 new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 })
@@ -1053,22 +1522,43 @@
             return { holder: holder, model: model, animations: animations };
         }
 
+        function hideWeapons(model, nodes, show) {
+            nodes.forEach(function (n) {
+                const o = model.getObjectByName(n);
+                if (o) o.visible = show.indexOf(n) !== -1;
+            });
+        }
+
         function applyVariant(model, typeKey, variant) {
             if (typeKey === 'Knight') {
                 let show = ['1H_Sword'];
                 if (variant === 'leader') show = ['1H_Sword', 'Rectangle_Shield'];
                 else if (variant === 'shield') show = ['1H_Sword', 'Round_Shield'];
-                WEAPON_NODES.Knight.forEach(function (n) {
-                    const o = model.getObjectByName(n);
-                    if (o) o.visible = show.indexOf(n) !== -1;
-                });
+                hideWeapons(model, WEAPON_NODES.Knight, show);
             } else if (typeKey === 'Rogue') {
-                const show = ['1H_Crossbow'];
-                WEAPON_NODES.Rogue.forEach(function (n) {
-                    const o = model.getObjectByName(n);
-                    if (o) o.visible = show.indexOf(n) !== -1;
-                });
+                hideWeapons(model, WEAPON_NODES.Rogue, ['1H_Crossbow']);
+            } else if (typeKey === 'Barbarian') {
+                // 2H_Axe: big two-handed bruiser axe
+                hideWeapons(model, WEAPON_NODES.Barbarian, ['2H_Axe']);
+            } else if (typeKey === 'Mage') {
+                hideWeapons(model, WEAPON_NODES.Mage, ['2H_Staff']);
             } else if (typeKey === 'Skeleton') {
+                // Stage boss: tint the whole body in the stage theme color
+                if (variant === 'boss') {
+                    const tintCol = new THREE.Color(activeTheme.tint);
+                    const emCol = new THREE.Color(activeTheme.emissive);
+                    model.traverse(function (o) {
+                        if (!o.isMesh || !o.material) return;
+                        const mats = Array.isArray(o.material) ? o.material : [o.material];
+                        mats.forEach(function (m) {
+                            if (m.color) m.color.lerp(tintCol, 0.46);
+                            if (m.emissive) {
+                                m.emissive = emCol.clone();
+                                m.emissiveIntensity = 0.42;
+                            }
+                        });
+                    });
+                }
                 if (variant === 'caster') return;
                 // Skeletons ship without weapons: borrow KayKit blades from the Knight pack into handslot.r
                 const slot = model.getObjectByName('handslot.r');
@@ -1088,9 +1578,9 @@
                             o.castShadow = true;
                             o.material = o.material.clone();
                             if (variant === 'boss') {
-                                o.material.color.setHex(0x9a6bff);
-                                o.material.emissive = new THREE.Color(0x4a148c);
-                                o.material.emissiveIntensity = 0.9;
+                                o.material.color.setHex(activeTheme.tint);
+                                o.material.emissive = new THREE.Color(activeTheme.emissive);
+                                o.material.emissiveIntensity = 0.95;
                             } else {
                                 o.material.color.setHex(0x9aa0a6);
                             }
@@ -1126,7 +1616,12 @@
             A.death = mk(findClip(clips, 'Death_A') || findClip(clips, 'Death_B') || findClip(clips, 'Death_C_Skeletons'));
 
             A.attacks = [];
-            const meleeNames = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
+            let meleeNames;
+            if (unit.kind === 'barbarian' || unit.isBoss) {
+                meleeNames = ['2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Spin', '2H_Melee_Attack_Stab'];
+            } else {
+                meleeNames = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
+            }
             for (let i = 0; i < meleeNames.length; i++) {
                 const c = findClip(clips, meleeNames[i]);
                 if (c) A.attacks.push(unit.mixer.clipAction(c));
@@ -1254,6 +1749,8 @@
             return m;
         }
 
+        const buffRingGeo = new THREE.RingGeometry(0.86, 1.1, 28);
+
         function buildUnit(opts) {
             const root = new THREE.Group();
             const cloned = cloneCharacter(opts.modelKey, opts.variant);
@@ -1296,7 +1793,15 @@
                 fading: false,
                 moving: false,
                 slot: opts.slot || 0,
-                arrowOpacity: 0
+                arrowOpacity: 0,
+                auraTime: 0,
+                cleaveMax: opts.cleaveMax || 1,
+                cleaveCos: opts.cleaveCos === undefined ? 0.35 : opts.cleaveCos,
+                cleaveRatio: opts.cleaveRatio === undefined ? 0.55 : opts.cleaveRatio,
+                aoe: opts.aoe || 0,
+                buffRing: null,
+                bossRingScale: opts.isBoss ? (opts.scale / 2.0) : 1,
+                smashRadius: opts.isBoss ? (5.6 * (opts.scale / 2.0)) : 0
             };
 
             holder.traverse(function (o) {
@@ -1316,24 +1821,28 @@
             // Ground ring
             let ring;
             if (unit.isBoss) {
+                const bs = unit.bossRingScale;
                 ring = makeRingMesh(2.3, 3.0, 0xc06bff, 0.95);
                 const inner = makeRingMesh(1.58, 1.82, 0xff4060, 0.9);
-                const discMat = new THREE.MeshBasicMaterial({ color: 0x7a2bd6, transparent: true, opacity: 0.11, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+                const discMat = new THREE.MeshBasicMaterial({ color: activeTheme.emissive, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
                 const disc = new THREE.Mesh(new THREE.CircleGeometry(2.75, 40), discMat);
                 disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; disc.renderOrder = 1;
+                ring.scale.setScalar(bs); inner.scale.setScalar(bs); disc.scale.setScalar(bs);
+                ring.material.color.setHex(activeTheme.tint);
                 root.add(ring); root.add(inner); root.add(disc);
                 unit.auraInner = inner;
                 unit.ringDisc = disc;
-                // boss warning ring
+                // boss warning ring (radius tracks smash radius)
                 const wMat = new THREE.MeshBasicMaterial({ color: 0xff2440, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-                const wRing = new THREE.Mesh(new THREE.RingGeometry(4.9, 5.25, 56), wMat);
+                const wRing = new THREE.Mesh(getGeo('bossWarnRing', function () { return new THREE.RingGeometry(5.35, 5.72, 56); }), wMat);
                 wRing.rotation.x = -Math.PI / 2; wRing.position.y = 0.08; wRing.renderOrder = 4; wRing.visible = false;
+                wRing.scale.setScalar(bs);
                 root.add(wRing);
                 unit.warningRing = wRing;
                 // purple aura sprite
-                const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0x9b4dff, transparent: true, opacity: 0.24, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
+                const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: activeTheme.tint, transparent: true, opacity: 0.24, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
                 const asp = new THREE.Sprite(am);
-                asp.scale.set(8, 8, 1); asp.position.set(0, 0.9, 0); asp.renderOrder = 1;
+                asp.scale.set(8 * bs, 8 * bs, 1); asp.position.set(0, 0.9, 0); asp.renderOrder = 1;
                 root.add(asp);
                 unit.auraSprite = asp;
             } else {
@@ -1360,6 +1869,14 @@
                     halo.renderOrder = 6;
                     holder.add(halo);
                     unit.halo = halo;
+                } else if (unit.team === 'ally') {
+                    // Golden buff ring shown during 치유함성 aura
+                    const bm = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+                    const br = new THREE.Mesh(buffRingGeo, bm);
+                    br.rotation.x = -Math.PI / 2; br.position.y = 0.08; br.renderOrder = 3; br.visible = false;
+                    br.scale.setScalar(unit.scale);
+                    root.add(br);
+                    unit.buffRing = br;
                 }
             }
             unit.ring = ring;
@@ -1387,7 +1904,7 @@
             }
 
             // HP bar sprites
-            const w = unit.isBoss ? 4.0 : (unit.isLeader ? 1.6 : 1.05);
+            const w = unit.isBoss ? 4.0 * unit.bossRingScale : (unit.isLeader ? 1.6 : 1.05);
             const h = unit.isBoss ? 0.28 : 0.11;
             const hy = 2.3 * unit.scale + 0.55;
             const bgMat = new THREE.SpriteMaterial({ color: 0x0b0a12, opacity: 0.78, transparent: true, depthTest: false, depthWrite: false });
@@ -1396,7 +1913,7 @@
             bg.position.set(0, hy, 0);
             bg.renderOrder = 20;
             bg.visible = false;
-            const fillColor = unit.team === 'ally' ? 0x58c7ff : (unit.isBoss ? 0xd06bff : 0xff5a48);
+            const fillColor = unit.team === 'ally' ? 0x58c7ff : (unit.isBoss ? activeTheme.tint : 0xff5a48);
             const fillMat = new THREE.SpriteMaterial({ color: fillColor, opacity: 0.98, transparent: true, depthTest: false, depthWrite: false });
             const fill = new THREE.Sprite(fillMat);
             fill.scale.set(w, h, 1);
@@ -1422,24 +1939,37 @@
         }
 
         // ============================================================
-        //  Spawning
+        //  Spawning (stage-driven armies, formations, bosses, waves)
         // ============================================================
+        function removeUnitObjects(u) {
+            if (!u) return;
+            if (u.root) scene.remove(u.root);
+            if (u.allMaterials) u.allMaterials.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+            if (u.buffRing && u.buffRing.material) u.buffRing.material.dispose();
+            if (u.hpBg && u.hpBg.material) u.hpBg.material.dispose();
+            if (u.hpFill && u.hpFill.material) u.hpFill.material.dispose();
+            if (u.ring && u.ring.material) u.ring.material.dispose();
+            if (u.leaderOuterRing && u.leaderOuterRing.material) u.leaderOuterRing.material.dispose();
+            if (u.dirArrow && u.dirArrow.material) u.dirArrow.material.dispose();
+            if (u.halo && u.halo.material) u.halo.material.dispose();
+            if (u.auraSprite && u.auraSprite.material) u.auraSprite.material.dispose();
+            if (u.warningRing && u.warningRing.material) u.warningRing.material.dispose();
+            if (u.ringDisc && u.ringDisc.material) u.ringDisc.material.dispose();
+            if (u.auraInner && u.auraInner.material) u.auraInner.material.dispose();
+        }
+
         function clearBattlefield() {
-            const removeUnit = function (u) {
-                if (!u) return;
-                if (u.root) scene.remove(u.root);
-                if (u.allMaterials) u.allMaterials.forEach(function (m) { if (m && m.dispose) m.dispose(); });
-            };
-            if (leader) removeUnit(leader);
-            allies.forEach(removeUnit);
-            enemies.forEach(removeUnit);
-            if (boss) removeUnit(boss);
-            corpses.forEach(removeUnit);
+            if (leader) removeUnitObjects(leader);
+            allies.forEach(removeUnitObjects);
+            enemies.forEach(removeUnitObjects);
+            if (boss) removeUnitObjects(boss);
+            corpses.forEach(removeUnitObjects);
             leader = null; allies = []; enemies = []; boss = null; corpses = [];
             projectiles.forEach(function (p) { scene.remove(p.mesh); disposeObject(p.mesh); });
             projectiles = [];
             vfxList.forEach(function (v) { scene.remove(v.mesh); disposeObject(v.mesh); });
             vfxList = [];
+            formationSlots = [];
             damageContainer.innerHTML = '';
         }
 
@@ -1447,83 +1977,206 @@
             if (!obj) return;
             obj.traverse(function (o) {
                 if (o.isMesh || o.isSprite) {
-                    if (o.geometry && o.geometry.dispose) o.geometry.dispose();
-                    if (o.material && o.material.dispose) o.material.dispose();
+                    if (o.geometry && o.geometry.dispose && !o.geometry.userData.shared) o.geometry.dispose();
+                    if (o.material) {
+                        const mats = Array.isArray(o.material) ? o.material : [o.material];
+                        mats.forEach(function (m) { if (m && m.dispose && !m.userData.shared) m.dispose(); });
+                    }
                 }
             });
         }
 
-        function spawnGameUnits() {
-            // 1. Leader (Knight, gold aura ring, larger scale)
-            leader = buildUnit({
-                team: 'ally', kind: 'leader', modelKey: 'Knight', variant: 'leader',
-                scale: 1.35, pos: new THREE.Vector3(0, 0, 8), facing: Math.PI,
-                hp: 300, speed: 13.5, radius: 0.9, attackRange: 3.3,
-                damage: 30, attackInterval: 0.5, isLeader: true, attackCooldown: 0
-            });
+        // Wedge formation behind the leader (+Z is behind; forward is -Z).
+        // Returns slots in creation order: shield -> sword -> barbarian -> archer -> mage
+        function pickCentered(cols, k) {
+            if (k >= cols.length) return cols.slice();
+            const left = cols.filter(function (c) { return c < -0.001; }).sort(function (a, b) { return b - a; });
+            const right = cols.filter(function (c) { return c > 0.001; }).sort(function (a, b) { return a - b; });
+            const hasZero = cols.some(function (c) { return Math.abs(c) <= 0.001; });
+            const out = [];
+            let need = k;
+            if (hasZero && need % 2 === 1) { out.push(0); need--; }
+            let li = 0, ri = 0;
+            while (need > 0 && (li < left.length || ri < right.length)) {
+                if (li < left.length) { out.push(left[li++]); need--; }
+                if (need > 0 && ri < right.length) { out.push(right[ri++]); need--; }
+            }
+            return out.sort(function (a, b) { return a - b; });
+        }
 
-            // 2. Allies: 5 shield knights, 5 sword knights, 4 hooded crossbow rogues
-            const allyPlan = [
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
-                { type: 'shield', modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: 2.5, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
-                { type: 'sword', modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: 2.4, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
-                { type: 'archer', modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.4, range: 15, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 }
-            ];
-            allyPlan.forEach(function (p, idx) {
-                const slot = FORMATION[idx];
-                const pos = new THREE.Vector3(leader.pos.x + slot.x, 0, leader.pos.z + slot.z);
-                const ally = buildUnit({
-                    team: 'ally', kind: p.type, modelKey: p.modelKey, variant: p.variant,
-                    scale: p.scale, pos: pos, facing: Math.PI,
-                    hp: p.hp, speed: p.speed, radius: p.radius, attackRange: p.range,
-                    damage: p.dmg, attackInterval: p.interval, ranged: p.ranged, slot: idx
-                });
-                allies.push(ally);
-            });
+        function buildFormationSlots(counts) {
+            const slots = [];
+            const place = function (n, firstCols, cols, zStart, zStep) {
+                if (n <= 0) return null;
+                let remaining = n;
+                let row = 0;
+                while (remaining > 0) {
+                    const pool = row === 0 ? firstCols : cols;
+                    const take = Math.min(pool.length, remaining);
+                    const chosen = pickCentered(pool, take);
+                    for (let i = 0; i < chosen.length; i++) {
+                        slots.push(new THREE.Vector3(chosen[i], 0, zStart + row * zStep));
+                    }
+                    remaining -= take;
+                    row++;
+                }
+                return zStart + Math.max(0, row - 1) * zStep;
+            };
+            // Shields: front row flanks the leader (no one on center line right behind the leader)
+            let z = 0.5;
+            let end;
+            end = place(counts.shield, [-5.9, -2.95, 2.95, 5.9], [-5.9, -2.95, 0, 2.95, 5.9], 0.8, 1.85);
+            if (end !== null) z = end;
+            end = place(counts.sword, [-7.0, -4.2, -1.4, 0, 1.4, 4.2, 7.0], [-7.0, -4.2, -1.4, 0, 1.4, 4.2, 7.0], z + 1.75, 1.68);
+            if (end !== null) z = end;
+            end = place(counts.barbarian, [-6.3, -2.1, 2.1, 6.3], [-6.3, -2.1, 2.1, 6.3], z + 1.95, 2.3);
+            if (end !== null) z = end;
+            end = place(counts.archer, [-5.6, -2.8, 0, 2.8, 5.6], [-5.6, -2.8, 0, 2.8, 5.6], z + 1.85, 1.5);
+            if (end !== null) z = end;
+            end = place(counts.mage, [-4.2, -1.4, 1.4, 4.2], [-4.2, -1.4, 1.4, 4.2], z + 1.55, 1.6);
+            if (end !== null) z = end;
+            return { slots: slots, depth: z };
+        }
 
-            // 3. Enemies: 18 skeleton melee + 6 skeleton casters
-            const rng = mulberry32(777);
-            for (let i = 0; i < 18; i++) {
-                const row = Math.floor(i / 6);
-                const col = i % 6;
-                const pos = new THREE.Vector3((col - 2.5) * 2.4 + (rng() - 0.5) * 0.8, 0, -2.0 - row * 2.4 + (rng() - 0.5) * 0.8);
-                enemies.push(buildUnit({
+        const ALLY_STATS = {
+            shield: { modelKey: 'Knight', variant: 'shield', hp: 150, speed: 12.0, range: RANGES.shield, dmg: 14, interval: 0.9, scale: 1.05, ranged: false, radius: 0.85, cleaveMax: 2, cleaveCos: 0.3, cleaveRatio: 0.55 },
+            sword: { modelKey: 'Knight', variant: 'sword', hp: 110, speed: 12.8, range: RANGES.sword, dmg: 20, interval: 0.8, scale: 1.0, ranged: false, radius: 0.8, cleaveMax: 2, cleaveCos: 0.4, cleaveRatio: 0.5 },
+            barbarian: { modelKey: 'Barbarian', variant: 'barbarian', hp: 210, speed: 12.5, range: RANGES.barbarian, dmg: 30, interval: 1.05, scale: 1.22, ranged: false, radius: 0.95, cleaveMax: 4, cleaveCos: 0.05, cleaveRatio: 0.75 },
+            archer: { modelKey: 'Rogue', variant: 'archer', hp: 70, speed: 11.6, range: RANGES.archer, dmg: 13, interval: 0.95, scale: 0.98, ranged: true, radius: 0.72 },
+            mage: { modelKey: 'Mage', variant: 'mage', hp: 80, speed: 11.0, range: RANGES.mage, dmg: 26, interval: 1.65, scale: 1.02, ranged: true, isCaster: true, radius: 0.75, aoe: 2.7 }
+        };
+
+        function makeEnemyUnit(kind, pos, cfg) {
+            if (kind === 'skel_melee') {
+                return buildUnit({
                     team: 'enemy', kind: 'skel_melee', modelKey: 'Skeleton', variant: 'minion',
                     scale: 1.05, pos: pos, facing: 0,
-                    hp: 55, speed: 8.8, radius: 0.78, attackRange: 2.3,
-                    damage: 7, attackInterval: 1.2
-                }));
+                    hp: Math.round(90 * cfg.enemyHpMul), speed: 8.8 + Math.min(1.6, 0.12 * (cfg.stage - 1)),
+                    radius: 0.78, attackRange: RANGES.skelMelee,
+                    damage: 7 * cfg.enemyDmgMul, attackInterval: 1.2, cleaveMax: 1
+                });
             }
-            for (let i = 0; i < 6; i++) {
-                const pos = new THREE.Vector3((i - 2.5) * 3.1, 0, -10.5 - (i % 2) * 1.6);
-                enemies.push(buildUnit({
-                    team: 'enemy', kind: 'skel_caster', modelKey: 'Skeleton', variant: 'caster',
-                    scale: 1.0, pos: pos, facing: 0,
-                    hp: 45, speed: 8.0, radius: 0.72, attackRange: 12.5,
-                    damage: 6, attackInterval: 2.0, ranged: true, isCaster: true
-                }));
+            return buildUnit({
+                team: 'enemy', kind: 'skel_caster', modelKey: 'Skeleton', variant: 'caster',
+                scale: 1.0, pos: pos, facing: 0,
+                hp: Math.round(68 * cfg.enemyHpMul), speed: 8.0,
+                radius: 0.72, attackRange: RANGES.skelCaster,
+                damage: 6 * cfg.enemyDmgMul, attackInterval: 2.0, ranged: true, isCaster: true
+            });
+        }
+
+        function spawnStageUnits(cfg) {
+            const run = saveData.run;
+            const bonus = run.bonus;
+
+            // 1. Leader (Knight, gold aura ring, larger scale) with reward-scaled stats
+            leader = buildUnit({
+                team: 'ally', kind: 'leader', modelKey: 'Knight', variant: 'leader',
+                scale: 1.35, pos: new THREE.Vector3(ALLY_START.x, 0, ALLY_START.z), facing: Math.PI,
+                hp: 300 + (bonus.leaderMaxHp || 0), speed: 13.5, radius: 0.9, attackRange: RANGES.leader,
+                damage: 30 * (1 + (bonus.dmgMul || 0)), attackInterval: 0.5, isLeader: true, attackCooldown: 0,
+                cleaveMax: 3, cleaveCos: 0.12, cleaveRatio: 0.65
+            });
+
+            // 2. Allies from stage roster + reward bonuses
+            const counts = getAllyCounts(cfg.stage, bonus);
+            const form = buildFormationSlots(counts);
+            formationSlots = form.slots;
+            formationDepth = form.depth;
+            const order = [
+                ['shield', counts.shield],
+                ['sword', counts.sword],
+                ['barbarian', counts.barbarian],
+                ['archer', counts.archer],
+                ['mage', counts.mage]
+            ];
+            let slotIdx = 0;
+            const dmgMul = 1 + (bonus.dmgMul || 0);
+            const spdMul = 1 + (bonus.speedMul || 0);
+            order.forEach(function (entry) {
+                const type = entry[0], n = entry[1];
+                const st = ALLY_STATS[type];
+                for (let i = 0; i < n; i++) {
+                    const slot = formationSlots[slotIdx] || new THREE.Vector3((i % 5 - 2) * 2.6, 0, 10 + Math.floor(i / 5) * 1.8);
+                    const pos = new THREE.Vector3(leader.pos.x + slot.x, 0, leader.pos.z + slot.z);
+                    const ally = buildUnit({
+                        team: 'ally', kind: type, modelKey: st.modelKey, variant: st.variant,
+                        scale: st.scale, pos: pos, facing: Math.PI,
+                        hp: st.hp, speed: st.speed * spdMul, radius: st.radius, attackRange: st.range,
+                        damage: st.dmg * dmgMul, attackInterval: st.interval, ranged: !!st.ranged, isCaster: !!st.isCaster,
+                        slot: slotIdx, cleaveMax: st.cleaveMax || 1, cleaveCos: st.cleaveCos === undefined ? 0.35 : st.cleaveCos,
+                        cleaveRatio: st.cleaveRatio === undefined ? 0.55 : st.cleaveRatio, aoe: st.aoe || 0
+                    });
+                    allies.push(ally);
+                    slotIdx++;
+                }
+            });
+
+            // 3. Initial enemy line (front rows) — front row starts ~34m ahead of the ally camp
+            const rng = mulberry32(777 + cfg.stage * 13);
+            const meleeN = cfg.initMelee;
+            const casterN = cfg.initCaster;
+            const perRow = meleeN > 20 ? 8 : 6;
+            const frontZ = -10;
+            for (let i = 0; i < meleeN; i++) {
+                const row = Math.floor(i / perRow);
+                const col = i % perRow;
+                const inRow = Math.min(perRow, meleeN - row * perRow);
+                const x = (col - (inRow - 1) / 2) * 2.75 + (rng() - 0.5) * 0.9;
+                const z = frontZ - row * 2.55 + (rng() - 0.5) * 0.9;
+                enemies.push(makeEnemyUnit('skel_melee', new THREE.Vector3(x, 0, z), cfg));
+            }
+            const casterPerRow = casterN > 10 ? 6 : 4;
+            const casterFrontZ = frontZ - Math.ceil(meleeN / perRow) * 2.55 - 2.5;
+            for (let i = 0; i < casterN; i++) {
+                const row = Math.floor(i / casterPerRow);
+                const col = i % casterPerRow;
+                const inRow = Math.min(casterPerRow, casterN - row * casterPerRow);
+                const x = (col - (inRow - 1) / 2) * 3.2 + (rng() - 0.5) * 0.8;
+                const z = casterFrontZ - row * 2.3 - (i % 2) * 1.0;
+                enemies.push(makeEnemyUnit('skel_caster', new THREE.Vector3(x, 0, z), cfg));
             }
 
-            // 4. Boss: 해골 군주 (Skeleton Warrior, ~2x scale, purple/crimson aura)
+            // 4. Stage boss (scaled + tinted)
+            const bs = cfg.bossScale;
             boss = buildUnit({
                 team: 'enemy', kind: 'boss', modelKey: 'Skeleton', variant: 'boss',
-                scale: 2.0, pos: new THREE.Vector3(0, 0, -19), facing: 0,
-                hp: 700, speed: 6.2, radius: 2.2, attackRange: 4.2,
-                damage: 28, attackInterval: 1.8, isBoss: true, attackCooldown: 1.0
+                scale: bs, pos: new THREE.Vector3(0, 0, -41), facing: 0,
+                hp: cfg.bossHp, speed: 6.2 + Math.min(1.8, 0.15 * (cfg.stage - 1)), radius: 2.2 * (bs / 2.0),
+                attackRange: Math.min(5.8, RANGES.bossBase * (bs / 2.0)),
+                damage: cfg.bossDmg, attackInterval: Math.max(1.35, 1.8 - 0.05 * (cfg.stage - 1)),
+                isBoss: true, attackCooldown: 1.0, cleaveMax: 3, cleaveCos: 0.1, cleaveRatio: 0.6
             });
-            boss.smashTimer = 7.5;
+            boss.smashTimer = Math.max(3.6, 6.5 - 0.35 * (cfg.stage - 1));
             boss.isSmashing = false;
             boss.smashT = 0;
+
+            initialNonBoss = meleeN + casterN;
+            waveIndex = 0;
+            waveTimer = 0;
+        }
+
+        function spawnReserveWave(spec) {
+            const cfg = stageCfg;
+            const total = spec.melee + spec.caster;
+            const baseZ = Math.max(ARENA.zMin + 6, Math.min(-16, leader.pos.z - 34));
+            const rng = mulberry32(1000 + currentStage * 31 + waveIndex * 7);
+            const count = total;
+            let idx = 0;
+            for (let i = 0; i < spec.melee; i++) {
+                const x = THREE.MathUtils.clamp(leader.pos.x + (idx - (count - 1) / 2) * 2.6 + (rng() - 0.5), ARENA.xMin + 2, ARENA.xMax - 2);
+                const z = THREE.MathUtils.clamp(baseZ - (i % 2) * 2.2 + (rng() - 0.5), ARENA.zMin + 3, ARENA.zMax);
+                enemies.push(makeEnemyUnit('skel_melee', new THREE.Vector3(x, 0, z), cfg));
+                idx++;
+            }
+            for (let i = 0; i < spec.caster; i++) {
+                const x = THREE.MathUtils.clamp(leader.pos.x + (idx - (count - 1) / 2) * 2.8 + (rng() - 0.5), ARENA.xMin + 2, ARENA.xMax - 2);
+                const z = THREE.MathUtils.clamp(baseZ - 4.5 - (i % 2) * 2.0, ARENA.zMin + 3, ARENA.zMax);
+                enemies.push(makeEnemyUnit('skel_caster', new THREE.Vector3(x, 0, z), cfg));
+                idx++;
+            }
+            // arrival flash
+            spawnShockwave(new THREE.Vector3(THREE.MathUtils.clamp(leader.pos.x, ARENA.xMin + 4, ARENA.xMax - 4), 0, baseZ), 0xc06bff, 9);
         }
 
         // ============================================================
@@ -1539,8 +2192,9 @@
             }
         }
 
-        function showDamageNumber(pos, amount, color, scale) {
-            if (damageContainer.childElementCount > 46) {
+        function showFloatNumber(pos, amount, color, scale, prefix, isHeal) {
+            if (damageContainer.childElementCount > 36) {
+                if (!isHeal) return;
                 damageContainer.removeChild(damageContainer.firstChild);
             }
             const v = tmpV3.set(pos.x, 1.8 + (scale || 1) * 1.35, pos.z);
@@ -1549,17 +2203,17 @@
             const x = (v.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 26;
             const y = (v.y * -0.5 + 0.5) * window.innerHeight + (Math.random() - 0.5) * 10;
             const el = document.createElement('div');
-            el.className = 'dmg-num';
+            el.className = 'dmg-num' + (isHeal ? ' heal' : '');
             el.style.left = x.toFixed(0) + 'px';
             el.style.top = y.toFixed(0) + 'px';
             el.style.color = color || '#ffffff';
             const fs = Math.max(14, Math.min(28, 13 + (scale || 1) * 4.5));
-            el.style.fontSize = fs.toFixed(0) + 'px';
-            el.textContent = String(Math.round(amount));
+            el.style.fontSize = (isHeal ? fs + 2 : fs).toFixed(0) + 'px';
+            el.textContent = (prefix || '') + String(Math.round(amount));
             damageContainer.appendChild(el);
             window.setTimeout(function () {
                 if (el.parentNode) el.parentNode.removeChild(el);
-            }, 800);
+            }, 950);
         }
 
         function damageUnit(unit, amount, color) {
@@ -1567,16 +2221,27 @@
             unit.hp -= amount;
             unit.flashTimer = 0.13;
             if (!unit.flashOn) setFlash(unit, true);
-            showDamageNumber(unit.pos, amount, color, unit.scale);
+            showFloatNumber(unit.pos, amount, color, unit.scale, '', false);
             updateHpBarFor(unit);
             if (unit === boss) addShake(0.14, 0.16);
             if (unit.hp <= 0) killUnit(unit);
+        }
+
+        function healUnit(unit, amount, showNumber) {
+            if (!unit || unit.dead) return 0;
+            const before = unit.hp;
+            unit.hp = Math.min(unit.maxHp, unit.hp + amount);
+            const got = Math.round(unit.hp - before);
+            updateHpBarFor(unit);
+            if (got > 0 && showNumber) showFloatNumber(unit.pos, got, '#8dffb0', unit.scale, '+', true);
+            return got;
         }
 
         function killUnit(unit) {
             if (unit.dead) return;
             unit.dead = true;
             unit.hp = 0;
+            if (unit.team === 'enemy') battleKills++;
             unit.animLock = 9999;
             unit.flashTimer = 0;
             if (unit.flashOn) setFlash(unit, false);
@@ -1587,6 +2252,7 @@
             if (unit.auraSprite) unit.auraSprite.visible = false;
             if (unit.warningRing) { unit.warningRing.visible = false; unit.warningRing.material.opacity = 0; }
             if (unit.dirArrow) unit.dirArrow.visible = false;
+            if (unit.buffRing) unit.buffRing.visible = false;
             if (unit.hpBg) { unit.hpBg.visible = false; unit.hpFill.visible = false; }
             unit.isSmashing = false;
 
@@ -1597,9 +2263,14 @@
             } else if (unit.holder) {
                 unit.holder.rotation.z = Math.PI / 2;
             }
-            unit.deathDur = Math.max(0.55, Math.min(dur * 0.85, 1.35));
+            unit.deathDur = Math.max(0.5, Math.min(dur * 0.85, 1.2));
             unit.deathTimer = 0;
             corpses.push(unit);
+            // Recycle oldest corpses early to keep mobile draw calls tight
+            while (corpses.length > MAX_CORPSES) {
+                const old = corpses.shift();
+                removeUnitObjects(old);
+            }
         }
 
         function updateCorpses(dt) {
@@ -1608,7 +2279,7 @@
                 c.deathTimer += dt;
                 if (c.mixer) c.mixer.update(dt);
                 if (c.deathTimer > c.deathDur) {
-                    const fade = (c.deathTimer - c.deathDur) / 0.9;
+                    const fade = (c.deathTimer - c.deathDur) / 0.75;
                     if (c.holder) c.holder.position.y = -fade * 1.5;
                     if (!c.fading) {
                         c.fading = true;
@@ -1620,48 +2291,140 @@
                         c.allMaterials[m].opacity = Math.max(0, 1 - fade);
                     }
                     if (fade >= 1) {
-                        scene.remove(c.root);
+                        removeUnitObjects(c);
                         corpses.splice(i, 1);
                     }
                 }
             }
         }
 
+        // Melee cleave: primary target + extra targets inside the wider blade arc
+        function pickCleaveTargets(attacker, primary, pool, maxDist, cosHalf, maxCount) {
+            const out = [primary];
+            if (maxCount <= 1) return out;
+            const fx = Math.sin(attacker.facing), fz = Math.cos(attacker.facing);
+            const cands = [];
+            for (let i = 0; i < pool.length; i++) {
+                const t = pool[i];
+                if (!t || t === primary || t.dead || t.hp <= 0) continue;
+                const dx = t.pos.x - attacker.pos.x, dz = t.pos.z - attacker.pos.z;
+                const d = Math.hypot(dx, dz);
+                if (d > maxDist + (t.radius || 0) * 0.6) continue;
+                const dot = d > 0.001 ? (dx * fx + dz * fz) / d : 1;
+                if (dot < cosHalf) continue;
+                cands.push({ t: t, d: d });
+            }
+            cands.sort(function (a, b) { return a.d - b.d; });
+            for (let i = 0; i < cands.length && out.length < maxCount; i++) out.push(cands[i].t);
+            return out;
+        }
+
         // ============================================================
         //  VFX
         // ============================================================
         function addVfx(mesh, dur, update) {
+            if (vfxList.length >= MAX_VFX + 8) return;
             scene.add(mesh);
             vfxList.push({ mesh: mesh, t: 0, dur: dur, update: update });
         }
 
         function spawnHitBurst(pos, color) {
+            if (vfxList.length >= MAX_VFX) return;
             const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.3, 16), mat);
+            const ring = new THREE.Mesh(getGeo('hitBurst', function () { return new THREE.RingGeometry(0.16, 0.3, 16); }), mat);
             ring.position.set(pos.x, 1.45, pos.z);
             ring.lookAt(camera.position);
             addVfx(ring, 0.24, function (m, k) {
-                m.scale.setScalar(1 + k * 2.6);
+                m.scale.setScalar(1 + k * 2.9);
                 m.material.opacity = 0.95 * (1 - k);
             });
         }
 
-        function spawnShockwave(pos, color, radius) {
-            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 48), mat);
+        // Wide crescent slash arc matching melee reach
+        function spawnSlashArc(pos, facing, radius, color) {
+            if (vfxList.length >= MAX_VFX) return;
+            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            const geo = getGeo('slashArc', function () { return new THREE.RingGeometry(0.58, 1.0, 22, 1, Math.PI / 2 - 0.95, 1.9); });
+            const arc = new THREE.Mesh(geo, mat);
+            arc.rotation.x = Math.PI / 2;
+            arc.position.set(pos.x, 0.17, pos.z);
+            arc.rotation.z = 0;
+            // orient: rotation.x then y via order YXZ so facing applies around world up
+            arc.rotation.order = 'YXZ';
+            arc.rotation.y = facing;
+            arc.renderOrder = 5;
+            const base = radius * 0.96;
+            arc.scale.set(base, base, 1);
+            addVfx(arc, 0.19, function (m, k) {
+                const e = 1 - Math.pow(1 - k, 2);
+                const s = base * (0.88 + 0.16 * e);
+                m.scale.set(s, s, 1);
+                m.material.opacity = 0.72 * (1 - k);
+            });
+        }
+
+        function spawnShockwave(pos, color, radius, dur) {
+            const rKey = Math.round(radius * 4) / 4;
+            const ringMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            const ring = new THREE.Mesh(getGeo('shockRing', function () { return new THREE.RingGeometry(0.75, 1.0, 48); }), ringMat);
             ring.rotation.x = -Math.PI / 2;
             ring.position.set(pos.x, 0.14, pos.z);
-            addVfx(ring, 0.55, function (m, k) {
+            addVfx(ring, dur || 0.55, function (m, k) {
                 const s = (0.35 + 0.65 * k) * radius;
                 m.scale.set(s, s, 1);
                 m.material.opacity = 0.85 * (1 - k);
             });
-            const matD = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-            const disc = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.88, 40), matD);
+            const discMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+            const disc = new THREE.Mesh(getGeo('shockDisc_' + rKey, function () { return new THREE.CircleGeometry(rKey * 0.88, 40); }), discMat);
             disc.rotation.x = -Math.PI / 2;
             disc.position.set(pos.x, 0.1, pos.z);
-            addVfx(disc, 0.7, function (m, k) {
+            addVfx(disc, (dur || 0.55) + 0.12, function (m, k) {
                 m.material.opacity = 0.32 * (1 - k);
+            });
+        }
+
+        // Golden expanding rings + rising sparks for 치유함성
+        function spawnHealBurst(pos, radius) {
+            const group = new THREE.Group();
+            group.position.set(pos.x, 0.15, pos.z);
+            const mkRingMat = function (color, op) {
+                return new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            };
+            const ringGeo = getGeo('healRing', function () { return new THREE.RingGeometry(0.84, 1.0, 56); });
+            const m1 = mkRingMat(0xffd75e, 0.95);
+            const m2 = mkRingMat(0xfff3b8, 0.9);
+            const r1 = new THREE.Mesh(ringGeo, m1);
+            r1.rotation.x = -Math.PI / 2; r1.renderOrder = 6;
+            const r2 = new THREE.Mesh(ringGeo, m2);
+            r2.rotation.x = -Math.PI / 2; r2.position.y = 0.03; r2.renderOrder = 6;
+            group.add(r1); group.add(r2);
+
+            const sparks = [];
+            const sparkGeo = getGeo('healSpark', function () { return new THREE.SphereGeometry(0.11, 6, 6); });
+            for (let i = 0; i < 16; i++) {
+                const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+                const rr = radius * (0.2 + Math.random() * 0.72);
+                const sm = new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffe066 : 0xfff6c8, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+                const sp = new THREE.Mesh(sparkGeo, sm);
+                sp.position.set(Math.cos(a) * rr, 0.3 + Math.random() * 0.8, Math.sin(a) * rr);
+                sp.userData = { y0: sp.position.y, drift: 1.6 + Math.random() * 2.0 };
+                group.add(sp);
+                sparks.push(sp);
+            }
+            addVfx(group, 0.85, function (m, k) {
+                const e = 1 - Math.pow(1 - k, 2.2);
+                const s1 = radius * (0.08 + 0.92 * e);
+                r1.scale.set(s1, s1, 1);
+                m1.opacity = 0.95 * (1 - k * k);
+                const s2 = radius * 0.62 * (0.08 + 0.92 * e);
+                r2.scale.set(s2, s2, 1);
+                m2.opacity = 0.9 * (1 - k * k);
+                for (let i = 0; i < sparks.length; i++) {
+                    const sp = sparks[i];
+                    sp.position.y = sp.userData.y0 + sp.userData.drift * e;
+                    sp.material.opacity = 0.95 * (1 - k);
+                    sp.scale.setScalar(1 - 0.5 * k);
+                }
             });
         }
 
@@ -1672,18 +2435,18 @@
             group.rotation.y = angle;
 
             const mat1 = new THREE.MeshBasicMaterial({ color: 0xffc32e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const arc1 = new THREE.Mesh(new THREE.RingGeometry(1.4, 5.9, 48, 1, Math.PI / 2 - 0.95, 1.9), mat1);
+            const arc1 = new THREE.Mesh(getGeo('skillArc1', function () { return new THREE.RingGeometry(1.6, 8.4, 56, 1, Math.PI / 2 - 0.95, 1.9); }), mat1);
             arc1.rotation.x = Math.PI / 2;
             arc1.renderOrder = 5;
 
             const mat2 = new THREE.MeshBasicMaterial({ color: 0xfff3b8, transparent: true, opacity: 1.0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const arc2 = new THREE.Mesh(new THREE.RingGeometry(3.4, 5.9, 40, 1, Math.PI / 2 - 0.5, 1.0), mat2);
+            const arc2 = new THREE.Mesh(getGeo('skillArc2', function () { return new THREE.RingGeometry(4.8, 8.4, 48, 1, Math.PI / 2 - 0.5, 1.0); }), mat2);
             arc2.rotation.x = Math.PI / 2;
             arc2.position.y = 0.04;
             arc2.renderOrder = 6;
 
             const mat3 = new THREE.MeshBasicMaterial({ color: 0xff9a1f, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 48), mat3);
+            const ring = new THREE.Mesh(getGeo('skillRing', function () { return new THREE.RingGeometry(0.9, 1.25, 48); }), mat3);
             ring.rotation.x = -Math.PI / 2;
             ring.position.y = 0.01;
             ring.renderOrder = 4;
@@ -1692,42 +2455,61 @@
             addVfx(group, 0.55, function (m, k) {
                 const e = 1 - Math.pow(1 - k, 2);
                 m.rotation.y = angle - 0.55 + 1.1 * e;
-                const s = 0.72 + 0.4 * e;
+                const s = 0.72 + 0.38 * e;
                 arc1.scale.set(s, s, 1);
                 arc2.scale.set(s, s, 1);
                 mat1.opacity = 0.9 * (1 - k);
                 mat2.opacity = 1 - k;
-                const rs = 0.6 + 4.6 * e;
+                const rs = 0.6 + 8.2 * e;
                 ring.scale.set(rs, rs, 1);
                 mat3.opacity = 0.75 * Math.pow(1 - k, 1.5);
             });
         }
 
-        function makeArrowMesh(color) {
+        function makeArrowMesh(colorHex) {
             const g = new THREE.Group();
-            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5), new THREE.MeshBasicMaterial({ color: color }));
+            const key = colorHex.toString(16);
+            const shaft = new THREE.Mesh(
+                getGeo('arrowShaft', function () { return new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5); }),
+                getMat('arrowShaft_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex }); })
+            );
             shaft.rotation.x = Math.PI / 2;
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            const tip = new THREE.Mesh(
+                getGeo('arrowTip', function () { return new THREE.ConeGeometry(0.1, 0.3, 5); }),
+                getMat('arrowTip', function () { return new THREE.MeshBasicMaterial({ color: 0xffffff }); })
+            );
             tip.rotation.x = Math.PI / 2;
             tip.position.z = 0.62;
-            const glow = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+            const glow = new THREE.Mesh(
+                getGeo('arrowGlow', function () { return new THREE.SphereGeometry(0.14, 6, 6); }),
+                getMat('arrowGlow_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); })
+            );
             glow.position.z = -0.25;
             g.add(shaft); g.add(tip); g.add(glow);
             return g;
         }
 
-        function makeBoltMesh(color) {
+        function makeBoltMesh(colorHex) {
             const g = new THREE.Group();
-            const core = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf3d4ff }));
-            const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+            const key = colorHex.toString(16);
+            const core = new THREE.Mesh(
+                getGeo('boltCore', function () { return new THREE.SphereGeometry(0.2, 10, 10); }),
+                getMat('boltCoreMat', function () { return new THREE.MeshBasicMaterial({ color: 0xf3d4ff }); })
+            );
+            const halo = new THREE.Mesh(
+                getGeo('boltHalo', function () { return new THREE.SphereGeometry(0.42, 10, 10); }),
+                getMat('boltHalo_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); })
+            );
             g.add(core); g.add(halo);
             return g;
         }
 
         function spawnProjectile(shooter, target) {
-            const isBolt = shooter.isCaster || shooter.team === 'enemy';
-            const colorHex = shooter.team === 'ally' ? 0xffe08a : 0xc06bff;
+            const isMage = shooter.kind === 'mage';
+            const isBolt = isMage || shooter.isCaster || shooter.team === 'enemy';
+            const colorHex = isMage ? 0xff7a2a : (shooter.team === 'ally' ? 0xffe08a : 0xc06bff);
             const mesh = isBolt ? makeBoltMesh(colorHex) : makeArrowMesh(colorHex);
+            if (isMage) mesh.scale.setScalar(1.35);
             const start = new THREE.Vector3(shooter.pos.x, 1.55 * shooter.scale + 0.3, shooter.pos.z);
             const end = new THREE.Vector3(target.pos.x, 1.3 * target.scale + 0.25, target.pos.z);
             const dist = start.distanceTo(end);
@@ -1739,12 +2521,20 @@
                 lastTarget: end.clone(),
                 target: target,
                 t: 0,
-                dur: Math.max(0.16, dist / (isBolt ? 19 : 25)),
+                dur: Math.max(0.18, dist / (isBolt ? 19 : 25)),
                 arc: isBolt ? Math.min(1.2, dist * 0.05) : Math.min(2.4, dist * 0.13),
-                damage: shooter.damage,
-                color: shooter.team === 'ally' ? '#ffe066' : '#d18cff',
-                bolt: isBolt
+                damage: shooter.damage * (shooter.auraTime > 0 ? 1.2 : 1),
+                color: isMage ? '#ff9a4a' : (shooter.team === 'ally' ? '#ffe066' : '#d18cff'),
+                bolt: isBolt,
+                aoe: isMage ? shooter.aoe : 0
             });
+        }
+
+        function collectEnemies() {
+            const list = [];
+            for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) list.push(enemies[i]);
+            if (boss && !boss.dead) list.push(boss);
+            return list;
         }
 
         function updateProjectiles(dt) {
@@ -1761,7 +2551,23 @@
                 p.mesh.position.set(px, py, pz);
                 p.mesh.lookAt(p.lastTarget.x, p.lastTarget.y, p.lastTarget.z);
                 if (k >= 1) {
-                    if (p.target && !p.target.dead) {
+                    if (p.aoe > 0) {
+                        // Fireball detonation: splash around impact point
+                        const ix = p.lastTarget.x, iz = p.lastTarget.z;
+                        const pool = collectEnemies();
+                        let hitAny = false;
+                        for (let j = 0; j < pool.length; j++) {
+                            const t = pool[j];
+                            const dd = Math.hypot(t.pos.x - ix, t.pos.z - iz);
+                            if (dd <= p.aoe + (t.radius || 0)) {
+                                damageUnit(t, t === p.target ? p.damage : p.damage * 0.6, p.color);
+                                hitAny = true;
+                            }
+                        }
+                        tempPos.set(ix, 0, iz);
+                        spawnShockwave(tempPos, 0xff7a2a, p.aoe + 0.7, 0.42);
+                        if (hitAny) spawnHitBurst(tempPos, 0xffb14a);
+                    } else if (p.target && !p.target.dead) {
                         damageUnit(p.target, p.damage, p.color);
                         spawnHitBurst(p.target.pos, p.bolt ? 0xb56bff : 0xffe08a);
                     }
@@ -1797,18 +2603,22 @@
                 }
             }
             if (boss && !boss.dead) {
-                if (boss.ring) boss.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
-                if (boss.auraInner) boss.auraInner.scale.setScalar(1 + Math.sin(t * 5 + 1) * 0.09);
+                const bs = boss.bossRingScale;
+                if (boss.ring) boss.ring.scale.setScalar(bs * (1 + Math.sin(t * 3) * 0.06));
+                if (boss.auraInner) boss.auraInner.scale.setScalar(bs * (1 + Math.sin(t * 5 + 1) * 0.09));
                 if (boss.auraSprite) boss.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.2) * 0.07;
             }
         }
 
         // ============================================================
-        //  Leader skill: 돌진검기
+        //  Leader skills: 돌진검기 (dash slash) & 치유함성 (heal shout)
         // ============================================================
+        const DASH_RANGE = 9.2;      // forward sweep reach
+        const DASH_DIST = 9.0;       // dash distance
+
         function triggerLeaderSkill() {
-            if (!gameStarted || gameOver || !leader || leader.dead || skillCooldown > 0) return;
-            skillCooldown = SKILL_MAX_CD;
+            if (!gameStarted || gameOver || phase !== 'battle' || !leader || leader.dead || skillCooldown > 0) return;
+            skillCooldown = SKILL_MAX_CD * cdrMul();
 
             // Direction: current drag direction if any, else facing
             let dir = tmpV1.set(0, 0, 0);
@@ -1825,32 +2635,63 @@
             camKick = 0.7;
 
             // Dash
-            leader.skillDash = { t: 0, dur: 0.24, dist: 7.0, dir: dashDir };
+            leader.skillDash = { t: 0, dur: 0.26, dist: DASH_DIST, dir: dashDir };
             const act = leader.actions.attacks && leader.actions.attacks.length ? leader.actions.attacks[0] : null;
             const dur = playOneShot(leader, act, false, 1.35);
             leader.animLock = Math.max(0.3, Math.min(dur * 0.8, 0.55));
+            leader.auraTime = Math.max(leader.auraTime, 0);
 
-            // AOE damage + knockback
-            const targets = [];
-            for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) targets.push(enemies[i]);
-            if (boss && !boss.dead) targets.push(boss);
-            const R = 7.2;
+            // Generous forward sweep: 9.2m reach, ~190° front arc + full close circle
+            const targets = collectEnemies();
+            const R = DASH_RANGE;
+            const baseDmg = 95 * (1 + (saveData.run.bonus.dmgMul || 0)) * (leader.auraTime > 0 ? 1.2 : 1);
+            let hitCount = 0;
             for (let i = 0; i < targets.length; i++) {
                 const t = targets[i];
-                if (t.pos.distanceTo(leader.pos) <= R) {
-                    damageUnit(t, 95, '#ffd700');
-                    if (!t.dead) {
-                        const kb = tmpV2.subVectors(t.pos, leader.pos).setY(0);
-                        if (kb.lengthSq() < 0.0001) kb.set(dashDir.x, 0, dashDir.z);
-                        kb.normalize();
-                        const force = t.isBoss ? 1.5 : 4.5;
-                        t.pos.addScaledVector(kb, force);
-                        clampPos(t.pos, ENEMY_BOUND);
-                    }
-                    spawnHitBurst(t.pos, 0xffd75e);
+                if (t.dead) continue;
+                const dx = t.pos.x - leader.pos.x, dz = t.pos.z - leader.pos.z;
+                const d = Math.hypot(dx, dz);
+                if (d > R + (t.radius || 0)) continue;
+                const dot = d > 0.01 ? (dx * dashDir.x + dz * dashDir.z) / d : 1;
+                if (dot < -0.25 && d > 4.5) continue;
+                damageUnit(t, baseDmg, '#ffd700');
+                hitCount++;
+                if (!t.dead) {
+                    const kb = tmpV2.subVectors(t.pos, leader.pos).setY(0);
+                    if (kb.lengthSq() < 0.0001) kb.set(dashDir.x, 0, dashDir.z);
+                    kb.normalize();
+                    const force = t.isBoss ? 1.5 : 4.8;
+                    t.pos.addScaledVector(kb, force);
+                    clampPos(t.pos);
                 }
+                spawnHitBurst(t.pos, 0xffd75e);
             }
-            console.log('[legion-3d] skill 돌진검기 used; hit targets=' + targets.filter(function (t) { return t.pos.distanceTo(leader.pos) <= R + 0.01; }).length);
+            console.log('[legion-3d] skill 돌진검기 used; cd=' + skillCooldown.toFixed(2) + ' hit=' + hitCount);
+        }
+
+        function triggerHealShout() {
+            if (!gameStarted || gameOver || phase !== 'battle' || !leader || leader.dead || healCooldown > 0) return;
+            healCooldown = HEAL_MAX_CD * cdrMul();
+            const R = healRadius();
+            const pct = healPercent();
+            const dur = auraDuration();
+            const all = [leader].concat(allies);
+            let healedCount = 0, totalHealed = 0;
+            for (let i = 0; i < all.length; i++) {
+                const a = all[i];
+                if (!a || a.dead) continue;
+                if (a !== leader && a.pos.distanceTo(leader.pos) > R) continue;
+                const heal = Math.round(a.maxHp * pct);
+                const got = healUnit(a, heal, true);
+                totalHealed += got;
+                healedCount++;
+                a.auraTime = dur;
+                if (a.buffRing) { a.buffRing.visible = true; a.buffRing.material.opacity = 0.85; }
+            }
+            spawnHealBurst(leader.pos, R);
+            addShake(0.16, 0.12);
+            camKick = Math.max(camKick, 0.22);
+            console.log('[legion-3d] skill 치유함성 used; cd=' + healCooldown.toFixed(2) + ' healed=' + healedCount + ' total=' + totalHealed + ' aura=' + dur.toFixed(1) + 's');
         }
 
         // ============================================================
@@ -1872,6 +2713,9 @@
                 }
             }
 
+            if (leader.auraTime > 0) leader.auraTime = Math.max(0, leader.auraTime - dt);
+            const buffed = leader.auraTime > 0;
+
             let moving = false;
             if (leader.skillDash) {
                 const d = leader.skillDash;
@@ -1879,7 +2723,7 @@
                 const step = (d.dist / d.dur) * dt;
                 leader.pos.x += d.dir.x * step;
                 leader.pos.z += d.dir.z * step;
-                clampPos(leader.pos, PLAY_BOUND);
+                clampPos(leader.pos);
                 leader.facing = Math.atan2(d.dir.x, d.dir.z);
                 moving = true;
                 if (d.t >= d.dur) leader.skillDash = null;
@@ -1893,7 +2737,7 @@
                 leader.vel.z += (tz - leader.vel.z) * s;
                 leader.pos.x += leader.vel.x * dt;
                 leader.pos.z += leader.vel.z * dt;
-                clampPos(leader.pos, PLAY_BOUND);
+                clampPos(leader.pos);
                 leader.facing = lerpAngle(leader.facing, Math.atan2(leader.vel.x, leader.vel.z), Math.min(1, dt * 16));
                 moving = true;
                 if (leader.vel.x * leader.vel.x + leader.vel.z * leader.vel.z > 4) {
@@ -1905,7 +2749,7 @@
                 leader.vel.z *= damp;
                 leader.pos.x += leader.vel.x * dt;
                 leader.pos.z += leader.vel.z * dt;
-                clampPos(leader.pos, PLAY_BOUND);
+                clampPos(leader.pos);
                 if (leader.vel.x * leader.vel.x + leader.vel.z * leader.vel.z > 1) moving = true;
             }
 
@@ -1922,17 +2766,22 @@
                 }
             }
 
-            // Leader melee auto-attack
+            // Leader melee auto-attack with wide cleave arc
             if (!leader.skillDash) {
-                leader.attackCooldown -= dt;
+                leader.attackCooldown -= dt * (buffed ? 1.35 : 1);
                 if (leader.attackCooldown <= 0) {
                     const near = findNearest(leader.pos, targets);
-                    if (near && leader.pos.distanceTo(near.pos) <= leader.attackRange) {
+                    if (near && inAttackRange(leader, near)) {
                         leader.attackCooldown = leader.attackInterval;
                         if (!moving) leader.facing = Math.atan2(near.pos.x - leader.pos.x, near.pos.z - leader.pos.z);
                         playUnitAttack(leader, 1.2);
-                        damageUnit(near, 26 + Math.random() * 8, '#ffe066');
-                        spawnHitBurst(near.pos, 0xffd75e);
+                        const base = (26 + Math.random() * 8) * (1 + (saveData.run.bonus.dmgMul || 0)) * (buffed ? 1.2 : 1);
+                        const hits = pickCleaveTargets(leader, near, targets, leader.attackRange + 0.5, leader.cleaveCos, leader.cleaveMax);
+                        for (let i = 0; i < hits.length; i++) {
+                            damageUnit(hits[i], i === 0 ? base : base * leader.cleaveRatio, '#ffe066');
+                            spawnHitBurst(hits[i].pos, 0xffd75e);
+                        }
+                        spawnSlashArc(leader.pos, leader.facing, leader.attackRange * 1.02, 0xffd75e);
                     }
                 }
             }
@@ -1946,7 +2795,13 @@
             for (let i = 0; i < allies.length; i++) {
                 const ally = allies[i];
                 if (ally.dead) continue;
-                ally.attackCooldown -= dt;
+                if (ally.auraTime > 0) {
+                    ally.auraTime = Math.max(0, ally.auraTime - dt);
+                    if (ally.auraTime <= 0 && ally.buffRing) ally.buffRing.visible = false;
+                }
+                const buffed = ally.auraTime > 0;
+                if (buffed && ally.buffRing) ally.buffRing.material.opacity = 0.65 + 0.3 * Math.sin(performance.now() * 0.012 + i);
+                ally.attackCooldown -= dt * (buffed ? 1.35 : 1);
 
                 const target = enemyList.length ? findNearest(ally.pos, enemyList) : null;
                 let engage = null;
@@ -1957,53 +2812,64 @@
                     if (target) { dest.set(target.pos.x, 0, target.pos.z); hasDest = true; engage = target; }
                     else { dest.set(leader.pos.x, 0, leader.pos.z - 14); hasDest = true; }
                 } else if (currentCommand === 'gather') {
-                    const slot = FORMATION[ally.slot];
+                    const slot = formationSlots[ally.slot] || FORMATION_FALLBACK;
                     dest.set(leader.pos.x + slot.x, 0, leader.pos.z + slot.z);
                     hasDest = true;
                     if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 4.5) engage = target;
                 } else {
-                    const slot = FORMATION[ally.slot];
+                    const slot = formationSlots[ally.slot] || FORMATION_FALLBACK;
                     dest.set(leader.pos.x + slot.x * 0.8, 0, leader.pos.z + slot.z + 8);
                     hasDest = true;
                     if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 0.6) engage = target;
                 }
 
                 let moving = false;
-                const canAttack = engage && ally.pos.distanceTo(engage.pos) <= ally.attackRange;
+                const canAttack = engage && inAttackRange(ally, engage);
                 if (canAttack) {
                     ally.facing = lerpAngle(ally.facing, Math.atan2(engage.pos.x - ally.pos.x, engage.pos.z - ally.pos.z), Math.min(1, dt * 12));
                     if (ally.attackCooldown <= 0) {
                         ally.attackCooldown = ally.attackInterval;
-                        playUnitAttack(ally, 1.12);
+                        playUnitAttack(ally, ally.kind === 'barbarian' ? 0.98 : 1.12);
                         if (ally.ranged) {
                             spawnProjectile(ally, engage);
                         } else {
-                            damageUnit(engage, ally.damage, '#7fd3ff');
-                            spawnHitBurst(engage.pos, 0x7fd3ff);
+                            const base = ally.damage * (buffed ? 1.2 : 1);
+                            const hits = pickCleaveTargets(ally, engage, enemyList, ally.attackRange + 0.45, ally.cleaveCos, ally.cleaveMax);
+                            for (let h = 0; h < hits.length; h++) {
+                                damageUnit(hits[h], h === 0 ? base : base * ally.cleaveRatio, '#7fd3ff');
+                                spawnHitBurst(hits[h].pos, 0x7fd3ff);
+                            }
+                            spawnSlashArc(ally.pos, ally.facing, ally.attackRange * 0.99, ally.kind === 'barbarian' ? 0xffa040 : 0x7fd3ff);
                         }
                     }
                 } else if (hasDest) {
-                    const d = ally.pos.distanceTo(dest);
-                    const stopDist = engage ? ally.attackRange * 0.82 : 0.5;
+                    let d = ally.pos.distanceTo(dest);
+                    if (currentCommand === 'charge' && engage) {
+                        // Halt at ~86% of reach from the enemy center so units swing instead of stacking
+                        const reach = ally.attackRange + (engage.radius || 0) * 0.6;
+                        d = Math.max(0, ally.pos.distanceTo(engage.pos) - reach * 0.86);
+                    }
+                    const stopDist = engage ? 0.35 : 0.45;
                     if (d > stopDist) {
                         const dir = tmpV2.subVectors(dest, ally.pos).setY(0);
                         if (dir.lengthSq() > 0.0001) {
                             dir.normalize();
                             let sp = ally.speed;
-                            if (currentCommand === 'gather' && d > 4) sp *= 1.38;
+                            if (currentCommand === 'gather' && ally.pos.distanceTo(dest) > 4) sp *= 1.38;
+                            if (currentCommand === 'charge') sp *= 1.12;
                             ally.pos.addScaledVector(dir, sp * dt);
                             ally.facing = lerpAngle(ally.facing, Math.atan2(dir.x, dir.z), Math.min(1, dt * 10));
                             moving = true;
                         }
                     }
                 }
-                clampPos(ally.pos, PLAY_BOUND + 4);
+                clampPos(ally.pos);
                 ally.root.position.copy(ally.pos);
                 ally.root.rotation.y = ally.facing;
                 updateUnitAnim(ally, dt, moving);
             }
-
         }
+        const FORMATION_FALLBACK = new THREE.Vector3(0, 0, 10);
 
         // Keep bodies from stacking into one blob (all alive units, boss pushes lightly)
         function separateUnits() {
@@ -2023,14 +2889,15 @@
                         const d = Math.sqrt(d2);
                         const push = (minD - d) * 0.5;
                         const nx = dx / d, nz = dz / d;
-                        const wa = a.isBoss ? 0.15 : 1;
-                        const wb = b.isBoss ? 0.15 : 1;
+                        const wa = a.isLeader ? 0 : (a.isBoss ? 0.12 : 1);
+                        const wb = b.isLeader ? 0 : (b.isBoss ? 0.12 : 1);
                         a.pos.x -= nx * push * wa; a.pos.z -= nz * push * wa;
                         b.pos.x += nx * push * wb; b.pos.z += nz * push * wb;
                     }
                 }
             }
             for (let i = 0; i < list.length; i++) {
+                clampPos(list[i].pos);
                 list[i].root.position.copy(list[i].pos);
             }
         }
@@ -2047,8 +2914,9 @@
                     const dz = target.pos.z - enemy.pos.z;
                     const d = Math.hypot(dx, dz);
                     const ang = Math.atan2(dx, dz);
+                    const effR = enemy.attackRange + (target.radius || 0) * 0.6;
                     if (enemy.ranged) {
-                        if (d > enemy.attackRange) {
+                        if (d > effR) {
                             const inv = 1 / d;
                             enemy.pos.x += dx * inv * enemy.speed * dt;
                             enemy.pos.z += dz * inv * enemy.speed * dt;
@@ -2069,7 +2937,7 @@
                             }
                         }
                     } else {
-                        if (d > enemy.attackRange) {
+                        if (d > effR) {
                             const inv = 1 / d;
                             enemy.pos.x += dx * inv * enemy.speed * dt;
                             enemy.pos.z += dz * inv * enemy.speed * dt;
@@ -2082,11 +2950,12 @@
                                 playUnitAttack(enemy, 1.0);
                                 damageUnit(target, enemy.damage, '#ff6b5e');
                                 spawnHitBurst(target.pos, 0xff6b5e);
+                                spawnSlashArc(enemy.pos, enemy.facing, enemy.attackRange * 0.98, 0xff5a48);
                             }
                         }
                     }
                 }
-                clampPos(enemy.pos, ENEMY_BOUND);
+                clampPos(enemy.pos);
                 enemy.root.position.copy(enemy.pos);
                 enemy.root.rotation.y = enemy.facing;
                 updateUnitAnim(enemy, dt, moving);
@@ -2096,35 +2965,37 @@
         function updateBoss(dt, allyTargets) {
             if (!boss || boss.dead) return;
             boss.attackCooldown -= dt;
+            const bs = boss.bossRingScale;
 
             if (boss.isSmashing) {
                 boss.smashT += dt;
                 const k = Math.min(1, boss.smashT / BOSS_SMASH_TIME);
                 boss.warningRing.visible = true;
                 boss.warningRing.material.opacity = 0.32 + 0.48 * Math.abs(Math.sin(boss.smashT * 16));
-                boss.warningRing.scale.setScalar(0.35 + 0.65 * k);
+                boss.warningRing.scale.setScalar(bs * (0.35 + 0.65 * k));
                 if (k >= 1) {
                     boss.isSmashing = false;
                     boss.warningRing.visible = false;
                     boss.warningRing.material.opacity = 0;
-                    // AOE smash
+                    // AOE smash (radius scales with boss size)
+                    const smR = boss.smashRadius;
                     const all = [leader].concat(allies);
                     for (let i = 0; i < all.length; i++) {
                         const a = all[i];
                         if (!a || a.dead) continue;
-                        if (a.pos.distanceTo(boss.pos) <= 5.6) {
-                            damageUnit(a, 45, '#ff5b4d');
+                        if (a.pos.distanceTo(boss.pos) <= smR + (a.radius || 0) * 0.5) {
+                            damageUnit(a, Math.round(boss.damage * 1.6), '#ff5b4d');
                             if (!a.dead) {
                                 const kb = tmpV2.subVectors(a.pos, boss.pos).setY(0);
                                 if (kb.lengthSq() > 0.0001) {
                                     kb.normalize();
                                     a.pos.addScaledVector(kb, 4.2);
-                                    clampPos(a.pos, PLAY_BOUND + 2);
+                                    clampPos(a.pos);
                                 }
                             }
                         }
                     }
-                    spawnShockwave(boss.pos, 0xc06bff, 6.5);
+                    spawnShockwave(boss.pos, 0xc06bff, smR + 1.1);
                     addShake(0.5, 0.9);
                 }
                 boss.root.position.copy(boss.pos);
@@ -2140,15 +3011,16 @@
                 const dz = target.pos.z - boss.pos.z;
                 const d = Math.hypot(dx, dz);
                 const ang = Math.atan2(dx, dz);
+                const effR = boss.attackRange + (target.radius || 0) * 0.6;
 
-                if (boss.smashTimer <= 0 && d < 11) {
+                if (boss.smashTimer <= 0 && d < 11 + (bs - 2.0) * 2) {
                     boss.isSmashing = true;
                     boss.smashT = 0;
-                    boss.smashTimer = 7.5;
+                    boss.smashTimer = stageCfg.bossSmashEvery;
                     let spin = boss.actions.spin || boss.actions.idle;
                     const dur = playOneShot(boss, spin, true, 0.85);
                     boss.animLock = Math.max(BOSS_SMASH_TIME + 0.15, dur * 0.85);
-                } else if (d > boss.attackRange) {
+                } else if (d > effR) {
                     const inv = 1 / d;
                     boss.pos.x += dx * inv * boss.speed * dt;
                     boss.pos.z += dz * inv * boss.speed * dt;
@@ -2159,16 +3031,134 @@
                     if (boss.attackCooldown <= 0) {
                         boss.attackCooldown = boss.attackInterval;
                         playUnitAttack(boss, 0.92);
-                        damageUnit(target, boss.damage, '#ff5b4d');
-                        spawnHitBurst(target.pos, 0xc06bff);
+                        const hits = pickCleaveTargets(boss, target, allyTargets, boss.attackRange + 0.7, boss.cleaveCos, boss.cleaveMax);
+                        for (let h = 0; h < hits.length; h++) {
+                            damageUnit(hits[h], h === 0 ? boss.damage : Math.round(boss.damage * boss.cleaveRatio), '#ff5b4d');
+                            spawnHitBurst(hits[h].pos, 0xc06bff);
+                        }
+                        spawnSlashArc(boss.pos, boss.facing, boss.attackRange * 0.98, 0xc06bff);
                         addShake(0.18, 0.32);
                     }
                 }
             }
-            clampPos(boss.pos, ENEMY_BOUND);
+            clampPos(boss.pos);
             boss.root.position.copy(boss.pos);
             boss.root.rotation.y = boss.facing;
             updateUnitAnim(boss, dt, moving);
+        }
+
+        // ============================================================
+        //  Waves, notifications, record lines
+        // ============================================================
+        function showWaveToast(text) {
+            waveToastEl.textContent = text;
+            waveToastEl.classList.add('show');
+            if (waveToastTimer) window.clearTimeout(waveToastTimer);
+            waveToastTimer = window.setTimeout(function () {
+                waveToastEl.classList.remove('show');
+                waveToastTimer = 0;
+            }, 2300);
+        }
+
+        function updateRecordLine(el, withRun, runLabel) {
+            if (!el) return;
+            const parts = [];
+            if (withRun && saveData.run.stage > 1) {
+                const cfg = getStageConfig(saveData.run.stage);
+                parts.push((runLabel || '현재 원정') + ' <b>STAGE ' + saveData.run.stage + ' · ' + cfg.title + '</b>');
+            }
+            if (saveData.bestStage > 0) parts.push('최고 기록 <b>STAGE ' + saveData.bestStage + '</b>');
+            else parts.push('아직 클리어 기록 없음');
+            if (saveData.totalWins > 0) parts.push('누적 승리 <b>' + saveData.totalWins + '회</b>');
+            parts.push('보유 골드 <b>' + saveData.gold + '💰</b>');
+            el.innerHTML = parts.join(' · ');
+        }
+
+        function updateGoldHud() {
+            hudGoldEl.textContent = '💰 ' + saveData.gold;
+        }
+
+        function updateWaves(dt) {
+            if (!stageCfg) return;
+            const reserves = stageCfg.reserves;
+            if (waveIndex >= reserves.length) return;
+            waveTimer += dt;
+            let alive = 0;
+            for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) alive++;
+            const threshold = waveIndex === 0 ? Math.max(4, Math.round(initialNonBoss * 0.55)) : Math.max(3, Math.round(initialNonBoss * 0.22));
+            const timeLimit = waveIndex === 0 ? 20 + stageCfg.stage * 1.2 : 15;
+            if (alive <= threshold || waveTimer > timeLimit || alive === 0) {
+                const spec = reserves[waveIndex];
+                const n = spec.melee + spec.caster;
+                spawnReserveWave(spec);
+                waveIndex++;
+                waveTimer = 0;
+                showWaveToast('⚠ 적 증원 부대 접근!  +' + n);
+                console.log('[legion-3d] reinforcement wave ' + waveIndex + '/' + reserves.length + ' spawned: +' + n);
+            }
+        }
+
+        // ============================================================
+        //  Reward 3-pick logic
+        // ============================================================
+        function rollRewardCards() {
+            const nextStage = saveData.run.stage;
+            const counts = getAllyCounts(nextStage, saveData.run.bonus);
+            const totalAllies = counts.shield + counts.sword + counts.archer + counts.barbarian + counts.mage;
+            const pool = REWARD_POOL.filter(function (c) {
+                if (!c.allyAdd) return true;
+                let add = 0;
+                for (const k in c.allyAdd) add += c.allyAdd[k];
+                return totalAllies + add <= MAX_ALLIES;
+            });
+            const arr = pool.slice();
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+            }
+            return arr.slice(0, 3);
+        }
+
+        function renderRewardCards() {
+            rewardCards = rollRewardCards();
+            rewardPicked = -1;
+            rewardCardsEl.innerHTML = '';
+            rewardCards.forEach(function (c, i) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'reward-card';
+                btn.setAttribute('data-id', c.id);
+                btn.innerHTML = '<span class="rc-icon">' + c.icon + '</span>' +
+                    '<span class="rc-body"><span class="rc-head"><span class="rc-title">' + c.title + '</span>' +
+                    '<span class="rc-tag ' + c.tagCls + '">' + c.tag + '</span></span>' +
+                    '<span class="rc-desc">' + c.desc + '</span></span>';
+                btn.addEventListener('click', function () { pickReward(i); });
+                rewardCardsEl.appendChild(btn);
+            });
+            rewardNextBtn.style.display = 'none';
+            rewardNextBtn.classList.remove('shown');
+            const nextCfg = getStageConfig(saveData.run.stage);
+            rewardNextBtn.textContent = '⚔ STAGE ' + saveData.run.stage + ' · ' + nextCfg.title + ' 도전';
+        }
+
+        function pickReward(i) {
+            if (phase !== 'reward' || rewardPicked >= 0) return;
+            const c = rewardCards[i];
+            if (!c) return;
+            rewardPicked = i;
+            c.apply(saveData.run);
+            persistSave();
+            const nodes = rewardCardsEl.children;
+            for (let k = 0; k < nodes.length; k++) {
+                nodes[k].classList.add(k === i ? 'picked' : 'dim');
+                nodes[k].disabled = true;
+            }
+            const nextCfg = getStageConfig(saveData.run.stage);
+            rewardNextBtn.textContent = '⚔ STAGE ' + saveData.run.stage + ' · ' + nextCfg.title + ' 도전';
+            rewardNextBtn.style.display = 'block';
+            rewardNextBtn.classList.add('shown');
+            updateRecordLine(rewardRecordEl, true, '다음 원정');
+            console.log('[legion-3d] reward picked: ' + c.id + ' (' + c.title + ') nextStage=' + saveData.run.stage);
         }
 
         // ============================================================
@@ -2177,17 +3167,29 @@
         function updatePreviewCamera(dt) {
             previewT += dt;
             const a = previewT * 0.07;
-            const r = 30;
-            camera.position.set(Math.sin(a) * r, 19, Math.cos(a) * r);
-            camera.lookAt(0, 1.2, -2);
+            const r = 44;
+            camera.position.set(Math.sin(a) * r, 24, Math.cos(a) * r * 0.85 - 16);
+            camera.lookAt(0, 1.2, -12);
+        }
+
+        // Portrait: center on the leader (bias back so the whole wedge reads above the thumb bar)
+        // Landscape/desktop: look slightly ahead toward the approaching enemy line
+        function camAhead() {
+            if (camera.aspect < 0.75) return -Math.min(4.8, 1.4 + formationDepth * 0.32);
+            return 2.2;
+        }
+
+        function camDistNow() {
+            const vFov = THREE.MathUtils.degToRad(camera.fov);
+            const halfW = 7.4 + clashPull * 0.6;
+            const distW = halfW / (Math.tan(vFov / 2) * camera.aspect);
+            return THREE.MathUtils.clamp(distW, 25, 44) + clashPull * 1.0;
         }
 
         function snapCameraToLeader() {
-            camLook.set(leader.pos.x, 1.0, leader.pos.z - 0.3);
-            const vFov = THREE.MathUtils.degToRad(camera.fov);
-            const distW = 5.8 / (Math.tan(vFov / 2) * camera.aspect);
-            const dist = THREE.MathUtils.clamp(distW, 24, 34);
-            camera.position.copy(camLook).addScaledVector(CAM_DIR, dist);
+            clashPull = 0;
+            camLook.set(leader.pos.x, 1.0, leader.pos.z - camAhead());
+            camera.position.copy(camLook).addScaledVector(CAM_DIR, camDistNow());
             camera.lookAt(camLook);
         }
 
@@ -2195,7 +3197,7 @@
             if (!leader) return;
             const k = 1 - Math.exp(-dt * 8);
             camLook.x += (leader.pos.x - camLook.x) * k;
-            camLook.z += ((leader.pos.z - 0.3) - camLook.z) * k;
+            camLook.z += ((leader.pos.z - camAhead()) - camLook.z) * k;
             camLook.y = 1.0;
 
             // Clash pull-back: if enemies are close, widen the shot slightly
@@ -2209,14 +3211,11 @@
                 const d = boss.pos.distanceTo(leader.pos);
                 if (d < nearD) nearD = d;
             }
-            const clashTarget = nearD < 11 ? 1 : 0;
+            const clashTarget = nearD < 13 ? 1 : 0;
             clashPull += (clashTarget - clashPull) * Math.min(1, dt * 2.2);
             if (camKick > 0) camKick = Math.max(0, camKick - dt * 4.0);
 
-            const vFov = THREE.MathUtils.degToRad(camera.fov);
-            const halfW = 5.8 + clashPull * 1.2;
-            const distW = halfW / (Math.tan(vFov / 2) * camera.aspect);
-            const dist = THREE.MathUtils.clamp(distW, 24, 34) + clashPull * 1.2 - camKick * 1.8;
+            const dist = camDistNow() - camKick * 1.8;
             const desired = tmpV1.copy(camLook).addScaledVector(CAM_DIR, dist);
             const s = 1 - Math.exp(-dt * 6);
             camera.position.x += (desired.x - camera.position.x) * s;
@@ -2266,6 +3265,26 @@
                     btnSkill.classList.add('cooldown');
                 }
             }
+            if (healCooldown > 0) {
+                healCooldown -= dt;
+                if (healCooldown <= 0) {
+                    healCooldown = 0;
+                    healCdEl.innerText = 'READY';
+                    btnHeal.classList.remove('cooldown');
+                } else {
+                    healCdEl.innerText = healCooldown.toFixed(1) + 's';
+                    btnHeal.classList.add('cooldown');
+                }
+            }
+
+            // Aura indicator
+            const auraT = (leader && !leader.dead) ? leader.auraTime : 0;
+            if (auraT > 0) {
+                const txt = '✨ 함성 ' + auraT.toFixed(1) + 's';
+                if (auraIndEl.textContent !== txt) auraIndEl.textContent = txt;
+            } else if (auraIndEl.textContent) {
+                auraIndEl.textContent = '';
+            }
 
             // Target lists
             const enemyList = [];
@@ -2279,7 +3298,7 @@
             // 1. Leader
             if (!leader.dead) updateLeader(dt, enemyList);
             if (leader.dead) {
-                triggerGameOver(false);
+                triggerDefeat();
                 updateCamera(dt);
                 return;
             }
@@ -2292,6 +3311,9 @@
 
             // 4. Boss
             updateBoss(dt, allyTargets);
+
+            // 4.2 Reinforcement waves
+            updateWaves(dt);
 
             // 4.5 Body separation
             separateUnits();
@@ -2311,10 +3333,11 @@
             if (totalEnemiesLeft !== lastEnemyCount) { enemyCountEl.innerText = String(totalEnemiesLeft); lastEnemyCount = totalEnemiesLeft; }
 
             const leaderHpInt = Math.max(0, Math.round(leader.hp));
-            if (leaderHpInt !== lastLeaderHp) {
+            const leaderHpKey = leaderHpInt * 10000 + Math.round(leader.maxHp);
+            if (leaderHpKey !== lastLeaderHp) {
                 leaderHpText.innerText = leaderHpInt + '/' + leader.maxHp;
                 leaderHpFill.style.width = Math.max(0, (leader.hp / leader.maxHp) * 100) + '%';
-                lastLeaderHp = leaderHpInt;
+                lastLeaderHp = leaderHpKey;
             }
 
             if (boss) {
@@ -2329,9 +3352,10 @@
                 bossHudRow.style.display = 'none';
             }
 
-            // 8. Win / Lose
-            if (totalEnemiesLeft === 0) {
-                triggerGameOver(true);
+            // 8. Win check (pending waves must also be exhausted)
+            const wavesPending = stageCfg && waveIndex < stageCfg.reserves.length;
+            if (totalEnemiesLeft === 0 && !wavesPending) {
+                triggerStageClear();
                 updateCamera(dt);
                 return;
             }
@@ -2339,43 +3363,60 @@
             updateCamera(dt);
         }
 
-        function triggerGameOver(isWin) {
+        function triggerDefeat() {
             if (gameOver) return;
             gameOver = true;
+            phase = 'defeat';
             document.body.classList.remove('playing');
             if (joystickActive) joyEnd(joystickPointerId);
-            if (isWin) {
-                // Leader survives; just stop
-            } else if (leader && !leader.dead) {
-                killUnit(leader);
-            }
-
-            const resultOverlay = document.getElementById('result-overlay');
-            const resultTitle = document.getElementById('result-title');
-            const resultDesc = document.getElementById('result-desc');
-            const resTime = document.getElementById('res-time');
-            const resAllies = document.getElementById('res-allies');
-            const resBest = document.getElementById('res-best');
-
-            const finalTime = Math.round(playTime);
-            resTime.innerText = finalTime + '초';
-            resAllies.innerText = (allies.filter(function (a) { return !a.dead; }).length + (leader && !leader.dead ? 1 : 0)) + '명';
-
-            let bestTime = localStorage.getItem('legion_3d_best_time');
-            if (isWin) {
-                resultTitle.innerText = '전투 승리!';
-                resultDesc.innerText = '해골 군주와 적 부대를 모두 격파했습니다!';
-                if (!bestTime || finalTime < parseInt(bestTime, 10)) {
-                    bestTime = finalTime;
-                    localStorage.setItem('legion_3d_best_time', String(bestTime));
-                }
-            } else {
-                resultTitle.innerText = '전투 패배...';
-                resultDesc.innerText = '리더가 쓰러졌습니다. 다시 도전하세요!';
-            }
-            resBest.innerText = bestTime ? bestTime + '초' : '-';
+            if (leader && !leader.dead) killUnit(leader);
+            const survivors = allies.filter(function (a) { return !a.dead; }).length;
+            document.getElementById('fail-stage').innerText = String(currentStage);
+            document.getElementById('fail-boss').innerText = stageCfg.title;
+            document.getElementById('fail-time').innerText = Math.round(playTime) + '초';
+            document.getElementById('fail-allies').innerText = survivors + '명';
+            document.getElementById('fail-best').innerText = saveData.bestStage > 0 ? 'STAGE ' + saveData.bestStage : '-';
+            document.getElementById('fail-gold').innerText = saveData.gold + ' 💰';
             resultOverlay.style.display = 'flex';
-            console.log('[legion-3d] game over. win=' + isWin + ' time=' + finalTime + 's allies=' + allies.length);
+            console.log('[legion-3d] defeat stage=' + currentStage + ' time=' + Math.round(playTime) + 's allies=' + survivors);
+        }
+
+        function triggerStageClear() {
+            if (gameOver) return;
+            gameOver = true;
+            phase = 'reward';
+            document.body.classList.remove('playing');
+            if (joystickActive) joyEnd(joystickPointerId);
+            const finalTime = Math.round(playTime);
+            const survivors = allies.filter(function (a) { return !a.dead; }).length + ((leader && !leader.dead) ? 1 : 0);
+            const goldGain = 100 + currentStage * 50 + survivors * 10;
+            const run = saveData.run;
+            if (currentStage > saveData.bestStage) saveData.bestStage = currentStage;
+            saveData.totalWins += 1;
+            saveData.totalGold += goldGain;
+            saveData.gold += goldGain;
+            run.gold += goldGain;
+            run.kills += battleKills;
+            run.stage = currentStage + 1;
+            if (!saveData.bestTime || finalTime < saveData.bestTime) saveData.bestTime = finalTime;
+            persistSave();
+
+            document.getElementById('reward-kicker').innerText = 'STAGE ' + currentStage + ' CLEAR · ' + stageCfg.land;
+            document.getElementById('reward-title').innerText = stageCfg.title + ' 격파!';
+            document.getElementById('res-time').innerText = finalTime + '초';
+            document.getElementById('res-allies').innerText = survivors + '명';
+            document.getElementById('res-gold').innerText = '+' + goldGain;
+            document.getElementById('res-kills').innerText = String(battleKills);
+            renderRewardCards();
+            updateRecordLine(rewardRecordEl, true, '다음 원정');
+            const rReset = document.getElementById('reward-reset-btn');
+            rReset.classList.remove('confirm');
+            rReset.textContent = '새로 시작';
+            rewardOverlay.style.display = 'flex';
+            rewardOverlay.scrollTop = 0;
+            updateGoldHud();
+            updateTitleUI();
+            console.log('[legion-3d] stage clear stage=' + currentStage + ' time=' + finalTime + 's survivors=' + survivors + ' gold=' + goldGain + ' kills=' + battleKills);
         }
 
         // ============================================================
@@ -2385,7 +3426,7 @@
             jsBase.style.left = x + 'px';
             jsBase.style.top = y + 'px';
             jsHint.style.left = x + 'px';
-            jsHint.style.top = (y - 88) + 'px';
+            jsHint.style.top = (y - 86) + 'px';
         }
         function setThumbPos(x, y) {
             jsThumb.style.left = x + 'px';
@@ -2394,7 +3435,14 @@
         function placeJoystickIdle() {
             if (joystickActive) return;
             const x = window.innerWidth * 0.5;
-            const y = window.innerHeight - 172;
+            let y = window.innerHeight - 190;
+            const bar = document.getElementById('hud-bottom');
+            if (bar) {
+                const rect = bar.getBoundingClientRect();
+                // Sit 16px above the bottom thumb bar so the ring NEVER overlaps the buttons
+                if (rect.height > 0 && rect.top > 100) y = rect.top - 76;
+            }
+            y = Math.max(120, Math.min(y, window.innerHeight - 110));
             idleCenter.x = x;
             idleCenter.y = y;
             setBasePos(x, y);
@@ -2434,7 +3482,7 @@
             highlightArrow(dx / JOY_MAX, dy / JOY_MAX);
         }
         function joyStart(clientX, clientY, pid) {
-            if (!gameStarted || gameOver || joystickActive) return;
+            if (!gameStarted || gameOver || phase !== 'battle' || joystickActive) return;
             joystickActive = true;
             joystickPointerId = pid;
             const dx = clientX - idleCenter.x;
@@ -2527,13 +3575,15 @@
                 window.addEventListener('mouseup', function () { joyEnd('mouse'); });
             }
 
-            // Keyboard convenience (desktop)
+            // Keyboard convenience (desktop): WASD/arrows move, Q = 돌진검기, E = 치유함성
             window.addEventListener('keydown', function (e) {
                 const k = e.key;
                 if (k === 'ArrowUp' || k === 'w' || k === 'W') keys.up = true;
                 else if (k === 'ArrowDown' || k === 's' || k === 'S') keys.down = true;
                 else if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = true;
                 else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = true;
+                else if (!e.repeat && (k === 'q' || k === 'Q')) triggerLeaderSkill();
+                else if (!e.repeat && (k === 'e' || k === 'E')) triggerHealShout();
             });
             window.addEventListener('keyup', function (e) {
                 const k = e.key;
@@ -2559,9 +3609,69 @@
             }
         }
 
+        function bindResetButton(btn, onReset) {
+            let armedUntil = 0;
+            let timer = 0;
+            const disarm = function () {
+                armedUntil = 0;
+                btn.classList.remove('confirm');
+                btn.textContent = '새로 시작';
+                if (timer) { window.clearTimeout(timer); timer = 0; }
+            };
+            btn.addEventListener('click', function () {
+                const now = performance.now();
+                if (now < armedUntil) {
+                    disarm();
+                    onReset();
+                } else {
+                    armedUntil = now + 3500;
+                    btn.classList.add('confirm');
+                    btn.textContent = '한 번 더 누르면 초기화';
+                    if (timer) window.clearTimeout(timer);
+                    timer = window.setTimeout(disarm, 3500);
+                }
+            });
+        }
+
+        function updateTitleUI() {
+            if (!saveData) return;
+            updateRecordLine(titleRecordEl, true);
+            updateGoldHud();
+            if (!startBtn) return;
+            if (assetsReady) {
+                const run = saveData.run;
+                const hasBonus = Object.keys(DEFAULT_BONUS).some(function (k) { return (run.bonus[k] || 0) > 0; });
+                const hasProgress = run.stage > 1 || hasBonus || saveData.gold > 0;
+                startBtn.textContent = hasProgress ? ('⚔ STAGE ' + run.stage + ' 이어서 시작') : '⚔ 전투 시작';
+                titleResetBtn.style.display = hasProgress ? 'inline-block' : 'none';
+            }
+        }
+
+        function showTitle() {
+            clearBattlefield();
+            phase = 'title';
+            gameStarted = false;
+            gameOver = false;
+            document.body.classList.remove('playing');
+            rewardOverlay.style.display = 'none';
+            resultOverlay.style.display = 'none';
+            loadingOverlay.style.display = 'flex';
+            updateTitleUI();
+            placeJoystickIdle();
+            clock.getDelta();
+        }
+
         function setupUI() {
-            startBtn.addEventListener('click', function () { startBtn.blur(); startBattle(); });
-            document.getElementById('restart-btn').addEventListener('click', function (e) { e.currentTarget.blur(); startBattle(); });
+            startBtn.addEventListener('click', function () { startBtn.blur(); startStage(saveData.run.stage); });
+            document.getElementById('restart-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                startStage(saveData.run.stage);
+            });
+            rewardNextBtn.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                if (phase !== 'reward' || rewardPicked < 0) return;
+                startStage(saveData.run.stage);
+            });
 
             const btns = document.querySelectorAll('.cmd-btn[data-cmd]');
             for (let i = 0; i < btns.length; i++) {
@@ -2575,24 +3685,54 @@
                 e.currentTarget.blur();
                 triggerLeaderSkill();
             });
+            btnHeal.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                triggerHealShout();
+            });
+
+            bindResetButton(titleResetBtn, function () {
+                resetRun();
+                showTitle();
+            });
+            bindResetButton(document.getElementById('reward-reset-btn'), function () {
+                resetRun();
+                showTitle();
+            });
+            bindResetButton(document.getElementById('fail-reset-btn'), function () {
+                resetRun();
+                showTitle();
+            });
         }
 
-        function startBattle() {
+        function startStage(stage) {
             if (!assetsReady) return;
-            document.getElementById('loading-overlay').style.display = 'none';
-            document.getElementById('result-overlay').style.display = 'none';
+            stage = Math.max(1, Math.floor(Number(stage) || 1));
+            saveData.run.stage = stage;
+            persistSave();
+            currentStage = stage;
+            stageCfg = getStageConfig(stage);
+            activeTheme = stageCfg.theme;
+
+            loadingOverlay.style.display = 'none';
+            rewardOverlay.style.display = 'none';
+            resultOverlay.style.display = 'none';
 
             clearBattlefield();
-            spawnGameUnits();
+            spawnStageUnits(stageCfg);
 
+            phase = 'battle';
             gameStarted = true;
             gameOver = false;
             playTime = 0;
+            battleKills = 0;
             currentCommand = 'gather';
             setCommand('gather');
             skillCooldown = 0;
+            healCooldown = 0;
             skillCdEl.innerText = 'READY';
             btnSkill.classList.remove('cooldown');
+            healCdEl.innerText = 'READY';
+            btnHeal.classList.remove('cooldown');
             lastAllyCount = -1; lastEnemyCount = -1; lastLeaderHp = -1; lastBossHp = -1;
             clashPull = 0; camKick = 0; shakeTime = 0; shakeAmp = 0;
             joystickActive = false; joystickPointerId = null;
@@ -2604,9 +3744,20 @@
             jsHint.classList.remove('used');
 
             document.body.classList.add('playing');
+
+            stageLabelEl.textContent = 'STAGE ' + stage + ' · ' + stageCfg.title;
+            bossNameEl.textContent = stageCfg.title;
+            bossNameEl.style.color = stageCfg.accent;
+            bossHudRow.style.display = 'none';
+            bossHpText.innerText = stageCfg.bossHp + '/' + stageCfg.bossHp;
+            bossHpFill.style.width = '100%';
+            auraIndEl.textContent = '';
+            updateGoldHud();
+
             placeJoystickIdle();
             clock.getDelta();
             snapCameraToLeader();
+            console.log('[legion-3d] stage start ' + stage + ' (' + stageCfg.title + ') allies=' + (allies.length + 1) + ' enemies=' + stageCfg.totalEnemies + ' waves=' + stageCfg.reserves.length);
         }
 
         function onWindowResize() {
@@ -2629,6 +3780,7 @@
         //  Boot
         // ============================================================
         const boot = function () {
+            saveData = loadSave();
             try {
                 init();
             } catch (e) {
@@ -2651,16 +3803,56 @@
             get ready() { return assetsReady; },
             get started() { return gameStarted; },
             get over() { return gameOver; },
+            get phase() { return phase; },
+            get stage() { return currentStage; },
+            get time() { return Number(playTime.toFixed(1)); },
             get loaded() { return { loaded: loadedList.slice(), failed: failedList.slice() }; },
             get errors() { return window.__legionErrors.slice(); },
+            get cfg() {
+                if (!stageCfg) return null;
+                return {
+                    stage: stageCfg.stage, title: stageCfg.title, land: stageCfg.land,
+                    bossHp: stageCfg.bossHp, bossScale: stageCfg.bossScale, bossRange: boss ? boss.attackRange : null,
+                    totalEnemies: stageCfg.totalEnemies, ranges: Object.assign({}, RANGES),
+                    waves: stageCfg.reserves.map(function (w) { return w.melee + w.caster; })
+                };
+            },
+            get skills() {
+                return {
+                    dashCd: Number(skillCooldown.toFixed(2)), healCd: Number(healCooldown.toFixed(2)),
+                    dashMax: Number((SKILL_MAX_CD * cdrMul()).toFixed(2)), healMax: Number((HEAL_MAX_CD * cdrMul()).toFixed(2)),
+                    aura: leader ? Number(leader.auraTime.toFixed(2)) : 0,
+                    auraDur: auraDuration(), healRadius: healRadius(), healPct: healPercent()
+                };
+            },
+            get save() { return JSON.parse(JSON.stringify(saveData)); },
+            get cam() {
+                return {
+                    x: Number(camera.position.x.toFixed(2)), y: Number(camera.position.y.toFixed(2)), z: Number(camera.position.z.toFixed(2)),
+                    lookZ: Number(camLook.z.toFixed(2)), ahead: Number(camAhead().toFixed(2)), dist: Number(camDistNow().toFixed(2)),
+                    aspect: Number(camera.aspect.toFixed(3)), formationDepth: Number(formationDepth.toFixed(2))
+                };
+            },
+            get overlays() {
+                return {
+                    title: loadingOverlay.style.display !== 'none',
+                    reward: rewardOverlay.style.display !== 'none',
+                    result: resultOverlay.style.display !== 'none',
+                    cards: rewardCards.map(function (c) { return c.id; }),
+                    picked: rewardPicked
+                };
+            },
             get leader() {
                 return leader ? {
                     x: Number(leader.pos.x.toFixed(2)),
                     z: Number(leader.pos.z.toFixed(2)),
                     hp: Math.round(leader.hp),
+                    maxHp: leader.maxHp,
                     facing: Number(leader.facing.toFixed(2)),
                     anim: leader.currentAction && leader.currentAction.getClip ? leader.currentAction.getClip().name : null,
-                    moving: leader.moving
+                    moving: leader.moving,
+                    attackRange: leader.attackRange,
+                    aura: Number(leader.auraTime.toFixed(2))
                 } : null;
             },
             get joystick() {
@@ -2675,16 +3867,94 @@
                 };
             },
             get counts() {
+                const roster = { shield: 0, sword: 0, barbarian: 0, archer: 0, mage: 0 };
+                let allyAlive = 0;
+                for (let i = 0; i < allies.length; i++) {
+                    if (allies[i].dead) continue;
+                    allyAlive++;
+                    if (roster[allies[i].kind] !== undefined) roster[allies[i].kind]++;
+                }
+                let enemyAlive = 0;
+                for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) enemyAlive++;
+                const enemiesByKind = { melee: 0, caster: 0 };
+                for (let i = 0; i < enemies.length; i++) {
+                    if (enemies[i].dead) continue;
+                    if (enemies[i].kind === 'skel_caster') enemiesByKind.caster++; else enemiesByKind.melee++;
+                }
                 return {
-                    allies: allies.filter(function (a) { return !a.dead; }).length,
-                    enemies: enemies.filter(function (e) { return !e.dead; }).length,
+                    allies: allyAlive,
+                    enemies: enemyAlive,
+                    roster: roster,
+                    enemiesByKind: enemiesByKind,
                     bossHp: boss ? Math.round(boss.hp) : null,
+                    bossMaxHp: boss ? boss.maxHp : null,
+                    wavesSpawned: waveIndex,
+                    wavesTotal: stageCfg ? stageCfg.reserves.length : 0,
+                    kills: battleKills,
                     projectiles: projectiles.length,
                     vfx: vfxList.length,
                     corpses: corpses.length
                 };
             }
         };
+
+        // Optional test helper — only attached with ?debug=1 (no visible UI, not loaded for players)
+        if (/[?&]debug=1(&|$)/.test(location.search)) {
+            window.__legionDebug = {
+                fastClear: function () {
+                    if (phase !== 'battle') return 'not in battle';
+                    if (stageCfg) waveIndex = stageCfg.reserves.length;
+                    const pool = collectEnemies();
+                    for (let i = 0; i < pool.length; i++) damageUnit(pool[i], 999999, '#fff');
+                    return 'killed ' + pool.length;
+                },
+                clearInitialNoBoss: function () {
+                    if (phase !== 'battle') return 'not in battle';
+                    let n = 0;
+                    for (let i = 0; i < enemies.length; i++) {
+                        if (!enemies[i].dead) { damageUnit(enemies[i], 999999, '#fff'); n++; }
+                    }
+                    return 'killed ' + n;
+                },
+                killBoss: function () {
+                    if (boss && !boss.dead) damageUnit(boss, 999999, '#fff');
+                    return boss ? Math.round(boss.hp) : 'no boss';
+                },
+                hurtLeader: function (amount) {
+                    if (!leader) return null;
+                    leader.hp = Math.max(1, leader.hp - amount);
+                    updateHpBarFor(leader);
+                    return Math.round(leader.hp);
+                },
+                killLeader: function () {
+                    if (leader && !leader.dead) damageUnit(leader, 999999, '#fff');
+                    return 'leader down';
+                },
+                goStage: function (n) { startStage(n); return currentStage; },
+                setLeaderPos: function (x, z) {
+                    if (!leader) return null;
+                    leader.pos.set(x, 0, z);
+                    clampPos(leader.pos);
+                    leader.root.position.copy(leader.pos);
+                    camLook.set(leader.pos.x, 1.0, leader.pos.z - camAhead());
+                    return { x: leader.pos.x, z: leader.pos.z };
+                },
+                teleportSquad: function (x, z) {
+                    if (!leader) return null;
+                    const dx = x - leader.pos.x, dz = z - leader.pos.z;
+                    leader.pos.set(x, 0, z); clampPos(leader.pos); leader.root.position.copy(leader.pos);
+                    for (let i = 0; i < allies.length; i++) {
+                        const a = allies[i];
+                        if (a.dead) continue;
+                        a.pos.x += dx; a.pos.z += dz; clampPos(a.pos); a.root.position.copy(a.pos);
+                    }
+                    camLook.set(leader.pos.x, 1.0, leader.pos.z - camAhead());
+                    return { x: leader.pos.x, z: leader.pos.z, allies: allies.length };
+                },
+                addGold: function (n) { saveData.gold += n; persistSave(); updateGoldHud(); updateTitleUI(); return saveData.gold; },
+                resetStorage: function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} saveData = defaultSave(); updateTitleUI(); return 'cleared'; }
+            };
+        }
     </script>
 </body>
 </html>
