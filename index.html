@@ -7549,12 +7549,12 @@
                     units: list,
                     projectiles: projectiles.map(function (p) { return { team: p.team, bolt: p.bolt, shooter: p.shooterName || p.shooterKind, dmg: Number((p.damage || 0).toFixed(1)) }; })
                 };
-            }
+            },
             get formation() {
                 const out = {};
                 (saveData.squads || []).forEach(function (q) { out[q.id] = ROSTER.squadFormationId(q); });
                 return { squads: out, activeSquad: activeSquadId, depth: formationDepth, slots: formationSlots.map(function (v) { return [Number(v.x.toFixed(1)), Number(v.z.toFixed(1))]; }) };
-            }
+            },
             get joystick() {
                 return {
                     active: joystickActive,
