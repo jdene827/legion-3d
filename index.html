@@ -8849,7 +8849,7 @@
                         });
                         if (best) worldMap.selectSquad(best.id);
                         worldMap.selectTown(inv.invTownId);
-                        worldToast(best ? ('🛡 ' + best.id + '부대 선택 완료 — [🚩 파견·주둔]으로 ' + (t.name || '') + ' 방어 대기!') : '영웅이 있는 대기 부대가 없습니다 — 🏰 본진 주점에서 영웅을 모집하세요');
+                        worldToast(best ? ('🛡 ' + best.id + '부대 선택 완료 — [🚩 파견 수련·주둔]으로 ' + (t.name || '') + ' 방어 대기!') : '영웅이 있는 대기 부대가 없습니다 — 🏰 본진 주점에서 영웅을 모집하세요');
                     }
                 };
             }
@@ -8887,7 +8887,7 @@
                     run: function () {
                         worldMap.selectSquad(sq.id);
                         worldMap.selectTown('home');
-                        worldToast('💚 ' + sq.id + '부대 선택 — 🏰 여명의 성채를 탭해 행군하거나 [🚩 파견·주둔]으로 회복!');
+                        worldToast('💚 ' + sq.id + '부대 선택 — 🏰 여명의 성채를 탭해 행군하거나 [🚩 파견 수련·주둔]으로 회복!');
                     }
                 };
             }
@@ -8901,7 +8901,7 @@
                     run: function () {
                         worldMap.selectSquad(idleAt.id);
                         worldMap.selectTown(t.id);
-                        worldToast('👉 ' + idleAt.id + '부대 선택 — 지도를 탭해 행군하거나 [🚩 파견·주둔]으로 수련!');
+                        worldToast('👉 ' + idleAt.id + '부대 선택 — 지도를 탭해 행군하거나 [🚩 파견 수련·주둔]으로 수련!');
                     }
                 };
             }
@@ -9020,9 +9020,11 @@
             }
             let btns = '';
             if (cap) {
+                const trainPerH = Math.round(worldMap.trainRateAt(t.id) * 3600);
+                html += '<div class="td-desc">🛡 <b>파견 수련</b>: 병사당 <b>+' + trainPerH + ' EXP/h</b> · 오프라인 최대 ' + FQ4.offlineCapHours + '시간</div>';
                 if (dispatched.length) html += '<div><span class="td-badge siege-ok">🛡 ' + dispatched.map(function (q) { return q.id + '부대 ' + q.name; }).join(', ') + ' 수비/수련 중 · 산출 +25%</span></div>';
                 if (selSq && selSq.dispatchTown === t.id) btns += '<button class="td-btn blue" data-act="recall">↩ 복귀 / 출격 (' + selSq.id + '부대)</button>';
-                else btns += '<button class="td-btn green" data-act="dispatch"' + (selAlive ? '' : ' disabled') + '>🚩 파견·주둔 (' + (selSqId || '-') + '부대)</button>';
+                else btns += '<button class="td-btn green" data-act="dispatch"' + (selAlive ? '' : ' disabled') + '>🚩 파견 수련·주둔 (' + (selSqId || '-') + '부대)</button>';
                 if (t.hq) {
                     btns += '<button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="forge">🔨 대장간</button><button class="td-btn" data-act="shrine">✝ 신전</button><button class="td-btn" data-act="conscript">📯 징병</button>';
                     if (ROSTER.canEmergencyHero(saveData)) {
@@ -10834,8 +10836,8 @@
             if (!rep) return '';
             const h = rep.seconds / 3600;
             const dur = h >= 1 ? (Math.round(h * 10) / 10) + '시간' : Math.round(rep.seconds / 60) + '분';
-            const parts = (rep.squads || []).map(function (q) { return q.id + '부대 Lv.' + q.lvBefore + '→' + q.lvAfter; });
-            return '🛡 파견 훈련 완료: +' + rep.totalExp + ' EXP (' + dur + ' · 최대 4시간)' + (parts.length ? ' — ' + parts.join(', ') : '');
+            const parts = (rep.squads || []).map(function (q) { return q.id + '부대 +' + q.exp + ' EXP (Lv.' + q.lvBefore + '→' + q.lvAfter + ')'; });
+            return '🛡 파견 훈련 완료: +' + rep.totalExp + ' EXP (' + dur + ' · 최대 ' + FQ4.offlineCapHours + '시간)' + (parts.length ? ' — ' + parts.join(', ') : '');
         }
         if (document.readyState === 'loading') {
             window.addEventListener('DOMContentLoaded', boot);

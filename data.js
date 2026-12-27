@@ -372,7 +372,7 @@ export const FQ4 = {
     maxSquadSize: 16,               // v6: 부대 1개 최대 인원 (한 부대 56명 뭉치기 방지 — 다부대 편성·공성 유도)
     maxSoldiers: 60,
     maxLevel: 10,
-    offlineCapHours: 4,             // v6: 오프라인 파견 훈련 정산 상한 4시간 (밤새 방치로 만렙 찍기 방지)
+    offlineCapHours: 8,             // v7: 오프라인 파견 훈련 정산 상한 8시간 (밤샘·출근 시간대 수련 보상 — 본진 8h ≈ 1,613 EXP)
     garrisonOutputBonus: 0.25,      // 파견 부대가 있는 거점 산출 +25%
     convertEliteChance: 0.30,       // 정예 포로 전향 확률 30%
     convertCaptainChance: 0.32,     // 부대장 포로 전향 확률 32% (첫 부대장은 확정)
@@ -384,8 +384,8 @@ export const FQ4 = {
     engageAutoRange: 8,             // 적 부대와 이 거리 안이면 즉시 전투
     engageShowRange: 20,            // 이 거리 안이면 ⚔ 전투 진입 버튼 표시
     townRegenPctPerSec: 0.03,       // 아군 거점 휴식: 초당 최대 HP 3% 회복
-    dispatchExpBase: 0.012,         // v6: 파견 훈련: 초당 경험치 — 기존의 ~1/4 (tier 보정 → tier1 0.017/s ≒ 61/h · 4h 오프라인 ≈ 245 EXP)
-    dispatchExpPerTier: 0.005,
+    dispatchExpBase: 0.056,         // v7: 파견 훈련: 초당 경험치 — tier 보정 (본진 tier0 0.056/s ≒ 202/h · tier1 0.074/s ≒ 266/h · tier2 331/h · tier3 396/h)
+    dispatchExpPerTier: 0.018,
     invasionIntervalMs: 75000,      // 적 부대 침공 쿨다운 기준 (1× 기준 75~95초)
     invasionCooldownMinMs: 75000,   // 침공과 다음 침공 사이 최소 쿨다운
     invasionCooldownMaxMs: 95000,   // 침공과 다음 침공 사이 최대 쿨다운
