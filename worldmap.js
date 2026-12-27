@@ -754,7 +754,7 @@ export function createWorldMap(opts) {
         sq.pos.x = rp.x; sq.pos.y = rp.y;
         sq.trail = [];
         if (hooks.onChange) hooks.onChange();
-        if (hooks.onToast) hooks.onToast('🛡 ' + squadId + '부대 · ' + sq.name + ' → ' + t.icon + ' ' + t.name + ' 파견 (수비·수련 중 · 산출 +25%)');
+        if (hooks.onToast) hooks.onToast('🛡 ' + squadId + '부대 · ' + sq.name + ' → ' + t.icon + ' ' + t.name + ' 파견 수련 (병사당 +' + Math.round(trainRate(t) * 3600) + ' EXP/h · 산출 +25%)');
         return true;
     }
 
@@ -984,11 +984,15 @@ export function createWorldMap(opts) {
                     if (whole > 0) {
                         state.trainingAcc[sq.id] -= whole;
                         if (applyTraining(sq, whole, true)) dirty = true;
-                        state.floatAcc['e' + sq.id] = (state.floatAcc['e' + sq.id] || 0) + simDt;
-                        if (state.floatAcc['e' + sq.id] > 1.6) {
-                            state.floatAcc['e' + sq.id] = 0;
-                            addFloat(sq.pos.x, sq.pos.y - 16, '+EXP ' + whole, '#9fe8ff', 10);   // v6: 실제 지급량 그대로 표시
-                        }
+                        state.floatAcc['e' + sq.id + '_exp'] = (state.floatAcc['e' + sq.id + '_exp'] || 0) + whole;
+                    }
+                    // v7: 1.6초마다 그 사이 실제로 지급된 누적 EXP를 그대로 표시 (표시 = 지급)
+                    state.floatAcc['e' + sq.id] = (state.floatAcc['e' + sq.id] || 0) + simDt;
+                    if (state.floatAcc['e' + sq.id] > 1.6) {
+                        state.floatAcc['e' + sq.id] = 0;
+                        const shown = state.floatAcc['e' + sq.id + '_exp'] || 0;
+                        state.floatAcc['e' + sq.id + '_exp'] = 0;
+                        if (shown > 0) addFloat(sq.pos.x, sq.pos.y - 16, '+EXP ' + shown, '#9fe8ff', 10);
                     }
                     regenSquad(sq, simDt);
                 }
@@ -1974,6 +1978,7 @@ export function createWorldMap(opts) {
         squadSummary: squadSummary, levelCue: levelCue,
         enemyById: enemyById, launchInvasion: launchInvasion,
         applyOfflineProgress: applyOfflineProgress,
+        trainRateAt: function (townId) { return trainRate(TOWN_MAP[townId] || null); },
         addFloat: addFloat,
         getEnemies: function () { return state.enemies; },
         getTown: function (id) { return TOWN_MAP[id] || null; },
