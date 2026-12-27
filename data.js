@@ -348,6 +348,11 @@ export const ACT1_DIALOGUES = {
     castle: [
         { speaker: '심연의 마왕', icon: '👑', side: 'boss', text: '마지막 기사단장이여, 왕국은 이미 끝났다.' },
         { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '무너진 왕국… 마지막 검을 들어라!' }
+    ],
+    // v7: FQ4 심연의 마왕성 첫 입성 보스 인트로 (마왕 초상 portrait-demon-lord.png 사용)
+    abyss: [
+        { speaker: '심연의 마왕', icon: '👑', side: 'boss', text: '마지막 기사단장이여, 왕국은 이미 끝났다. 네 뼈까지 내 왕좌의 장식이 되리라!' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '무너진 왕국… 마지막 검을 들어라! 대륙의 새벽을 여기서 맞이한다!' }
     ]
 };
 
