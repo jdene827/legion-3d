@@ -76,6 +76,7 @@
         }
         #joystick-zone:active { cursor: grabbing; }
         body:not(.playing) #joystick-zone { pointer-events: none; }
+        body:not(.playing) #ui-layer { visibility: hidden; }
         body:not(.playing) #js-base,
         body:not(.playing) #js-thumb,
         body:not(.playing) #js-hint { opacity: 0; }
@@ -387,7 +388,7 @@
             touch-action: pan-y;
             padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
         }
-        #reward-overlay h1 { font-size: 32px; }
+        #reward-overlay h1 { font-size: 32px; margin-top: 4px; }
         .reward-stats {
             display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
             margin-top: 10px; width: 100%; max-width: 420px;
@@ -458,6 +459,277 @@
         #reward-next-btn { display: none; }
         #reward-next-btn.shown { display: block; animation: btnPulse 1.9s ease-in-out infinite; }
         #reward-reset-btn { margin-top: 10px; }
+
+        /* ===== HUD: hero badges + AUTO toggle ===== */
+        .hero-auto-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            min-height: 28px;
+        }
+        .hero-badges { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+        .hero-chip {
+            font-size: 10px; font-weight: 900; letter-spacing: 0.01em;
+            padding: 3px 8px; border-radius: 999px; border: 1.5px solid; white-space: nowrap;
+            line-height: 1.15;
+        }
+        .hero-chip.garen { color: #d9fcff; border-color: #5fe7ff; background: rgba(22, 96, 124, 0.6); text-shadow: 0 0 7px rgba(95, 231, 255, 0.75); }
+        .hero-chip.lina { color: #f4e6ff; border-color: #c88bff; background: rgba(86, 44, 140, 0.62); text-shadow: 0 0 7px rgba(192, 123, 255, 0.75); }
+        .hero-chip.brak { color: #ffe3e6; border-color: #ff6b7a; background: rgba(142, 30, 44, 0.62); text-shadow: 0 0 7px rgba(255, 107, 122, 0.75); }
+        .hero-chip.dead { opacity: 0.32; text-decoration: line-through; filter: grayscale(0.7); }
+
+        .auto-toggle {
+            pointer-events: auto; flex: 0 0 auto;
+            display: inline-flex; align-items: center; gap: 5px;
+            min-height: 30px; padding: 4px 9px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(255, 225, 160, 0.42);
+            background: linear-gradient(180deg, rgba(46, 40, 66, 0.95), rgba(20, 16, 32, 0.95));
+            color: #cfc7e2; font-weight: 900; font-size: 11px; letter-spacing: 0.05em;
+            cursor: pointer; font-family: inherit;
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+            transition: border-color .15s, background .15s, color .15s, box-shadow .15s, transform .08s;
+        }
+        .auto-toggle:active { transform: scale(0.95); }
+        .auto-toggle .auto-dot { width: 8px; height: 8px; border-radius: 50%; background: #6f6a85; box-shadow: inset 0 0 2px #000; }
+        .auto-toggle .auto-state {
+            font-size: 9.5px; font-weight: 900; padding: 1px 5px; border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14); color: #bdb6d0;
+        }
+        .auto-toggle.on {
+            border-color: #8dffbc; color: #ecfff4;
+            background: linear-gradient(180deg, rgba(22, 132, 78, 0.96), rgba(8, 58, 34, 0.96));
+            box-shadow: 0 0 16px rgba(100, 255, 168, 0.6), inset 0 0 10px rgba(140, 255, 190, 0.22);
+            animation: autoGlow 1.8s ease-in-out infinite;
+        }
+        .auto-toggle.on .auto-dot { background: #8dffbc; box-shadow: 0 0 9px #8dffbc; }
+        .auto-toggle.on .auto-state { background: #8dffbc; color: #063d22; }
+        @keyframes autoGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(100, 255, 168, 0.45), inset 0 0 10px rgba(140, 255, 190, 0.2); }
+            50% { box-shadow: 0 0 22px rgba(130, 255, 184, 0.85), inset 0 0 12px rgba(140, 255, 190, 0.3); }
+        }
+
+        /* ===== Title / reward ghost button rows ===== */
+        .title-ghost-row, .reward-foot { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+        .title-ghost-row .ghost-btn, .reward-foot .ghost-btn { margin-top: 0; }
+        #reward-reset-btn { margin-top: 0; }
+        #reward-map-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+        /* ===== Territory Map Overlay ===== */
+        #map-overlay { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); background: radial-gradient(ellipse at 50% 22%, #2a2048 0%, #140f26 46%, #08060f 100%); }
+        .map-wrap { width: 100%; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+        .map-head { display: flex; flex-direction: column; gap: 2px; }
+        .map-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+        .map-h1 {
+            font-size: 26px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.05;
+            background: linear-gradient(180deg, #ffe9a8 0%, #f1a832 58%, #c0561b 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 10px rgba(255, 150, 40, 0.3));
+        }
+        .map-head .overlay-kicker { margin-bottom: 1px; font-size: 9.5px; letter-spacing: 0.28em; }
+        .map-progress {
+            flex: 0 0 auto; display: flex; align-items: baseline; gap: 5px;
+            padding: 3px 10px 4px; border-radius: 999px;
+            background: rgba(255, 205, 120, 0.1); border: 1px solid rgba(255, 205, 120, 0.4);
+            color: #ffe1a8; font-size: 11px; font-weight: 800;
+        }
+        .map-progress b { font-size: 16px; font-weight: 900; color: #ffe066; }
+        .map-sub { display: flex; gap: 10px; font-size: 11px; font-weight: 800; color: #d8cdeb; }
+        .map-sub #map-gold { color: #ffe08a; }
+        .map-sub #map-hero-count { color: #d6b6ff; }
+
+        .hero-tracker {
+            background: rgba(19, 14, 34, 0.82);
+            border: 1px solid rgba(255, 205, 120, 0.26);
+            border-radius: 14px; padding: 7px 9px 8px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        .ht-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 800; }
+        .ht-title { color: #ffe1a8; white-space: nowrap; }
+        .ht-next { color: #cfc3e6; font-size: 10.5px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ht-next b { color: #ffe066; }
+        .ht-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); margin: 6px 0 7px; }
+        .ht-fill { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #c07bff, #ffd75e); transition: width 0.35s ease; box-shadow: 0 0 10px rgba(255, 200, 100, 0.5); }
+        .ht-tick { position: absolute; top: -2px; width: 2px; height: 12px; background: #ffe27a; border-radius: 1px; opacity: 0.75; }
+        .ht-tick.reached { background: #8dffbc; opacity: 1; }
+        .ht-heroes { display: flex; gap: 6px; }
+        .ht-hero {
+            flex: 1 1 0; min-width: 0;
+            display: flex; align-items: center; gap: 5px;
+            padding: 4px 6px; border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            text-align: left;
+        }
+        .ht-hero .hi { font-size: 16px; line-height: 1; flex: 0 0 auto; }
+        .ht-hero .hb { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+        .ht-hero .hn { font-size: 11px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ht-hero .hc { font-size: 9px; font-weight: 700; color: #b3a8c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ht-hero.locked { opacity: 0.72; filter: saturate(0.45); }
+        .ht-hero.locked .hi { filter: grayscale(0.5); }
+        .ht-hero.unlocked { border-color: rgba(255, 215, 120, 0.75); background: linear-gradient(180deg, rgba(118, 86, 28, 0.8), rgba(46, 32, 10, 0.85)); box-shadow: 0 0 12px rgba(255, 200, 80, 0.3); }
+        .ht-hero.unlocked .hc { color: #ffe9a8; }
+
+        .map-board {
+            position: relative; width: 100%; margin: 0 auto;
+            height: min(457px, calc(100dvh - 330px));
+            aspect-ratio: 360 / 460;
+            border-radius: 18px;
+            background:
+                radial-gradient(ellipse at 50% 30%, rgba(88, 66, 138, 0.42) 0%, rgba(30, 22, 54, 0.55) 46%, rgba(10, 8, 18, 0.9) 100%),
+                repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 14px);
+            border: 1px solid rgba(255, 205, 120, 0.28);
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65), 0 8px 24px rgba(0, 0, 0, 0.45);
+            overflow: hidden;
+        }
+        .map-roads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .road-base { fill: none; stroke: rgba(8, 6, 14, 0.88); stroke-width: 11; stroke-linecap: round; }
+        .road-line { fill: none; stroke-width: 3.2; stroke-linecap: round; }
+        .road-line.locked { stroke: rgba(150, 140, 180, 0.32); stroke-dasharray: 2 10; }
+        .road-line.frontier { stroke: #ffb347; stroke-dasharray: 3 9; filter: drop-shadow(0 0 4px rgba(255, 170, 60, 0.9)); animation: roadFlow 1.4s linear infinite; }
+        .road-line.captured { stroke: #ffd75e; stroke-dasharray: 7 12; filter: drop-shadow(0 0 5px rgba(255, 205, 80, 0.85)); }
+        @keyframes roadFlow { to { stroke-dashoffset: -24; } }
+        .map-nodes { position: absolute; inset: 0; }
+        .map-node {
+            position: absolute; transform: translate(-50%, -50%);
+            width: 92px; padding: 0; border: none; background: none;
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            color: #fff; cursor: pointer; pointer-events: auto;
+            font-family: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+        }
+        .map-node .mn-emblem {
+            position: relative; width: 44px; height: 44px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 21px; line-height: 1;
+            background: radial-gradient(circle at 35% 30%, #3d3260, #151026);
+            border: 2px solid rgba(190, 172, 230, 0.38);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+        }
+        .map-node .mn-name {
+            font-size: 11px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15;
+            text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.8);
+            white-space: nowrap;
+        }
+        .map-node .mn-status {
+            font-size: 9px; font-weight: 900; letter-spacing: 0.01em;
+            padding: 1.5px 6px; border-radius: 999px; white-space: nowrap;
+            background: rgba(20, 16, 34, 0.85); border: 1px solid rgba(160, 150, 190, 0.3); color: #b6add0;
+        }
+        .map-node.captured .mn-emblem {
+            border-color: #ffd75e;
+            background: radial-gradient(circle at 35% 30%, #5b7fc7 0%, #2b3f7d 45%, #151c3e 100%);
+            box-shadow: 0 0 16px rgba(255, 205, 80, 0.55), 0 3px 10px rgba(0, 0, 0, 0.55), inset 0 0 10px rgba(255, 225, 140, 0.28);
+        }
+        .map-node.captured .mn-status {
+            color: #ffe9a8; background: rgba(112, 78, 16, 0.85); border-color: rgba(255, 215, 120, 0.7);
+        }
+        .map-node.attackable .mn-emblem {
+            border-color: #ffb347; background: radial-gradient(circle at 35% 30%, #6a3c1c 0%, #37200f 55%, #1a0f08 100%);
+            animation: nodePulse 1.5s ease-in-out infinite;
+        }
+        .map-node.attackable .mn-status {
+            color: #fff3dc; background: linear-gradient(180deg, #c2410c, #7c2d12); border-color: #ffb066;
+            animation: statusPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes nodePulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(255, 150, 50, 0.55), 0 3px 10px rgba(0, 0, 0, 0.55); }
+            50% { box-shadow: 0 0 24px rgba(255, 185, 80, 0.95), 0 0 38px rgba(255, 110, 40, 0.45), 0 3px 10px rgba(0, 0, 0, 0.55); }
+        }
+        @keyframes statusPulse {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(1.35); }
+        }
+        .map-node.locked { opacity: 0.62; filter: saturate(0.4); }
+        .map-node.final .mn-emblem { border-color: rgba(255, 90, 150, 0.7); background: radial-gradient(circle at 35% 30%, #5a1e4a 0%, #2a0f2a 55%, #120714 100%); font-size: 23px; }
+        .map-node.final.attackable .mn-emblem { border-color: #ff7dc4; animation: nodePulse 1.2s ease-in-out infinite; }
+        .map-node.selected .mn-emblem {
+            box-shadow: 0 0 0 3px rgba(255, 226, 122, 0.95), 0 0 18px rgba(255, 226, 122, 0.85), 0 3px 10px rgba(0, 0, 0, 0.55);
+            animation: selRing 1.2s ease-in-out infinite;
+        }
+        @keyframes selRing { 0%, 100% { filter: brightness(1.05); } 50% { filter: brightness(1.35); } }
+
+        .map-detail {
+            width: 100%; background: rgba(20, 15, 36, 0.9);
+            border: 1px solid rgba(255, 205, 120, 0.3); border-radius: 14px;
+            padding: 7px 10px 8px; display: flex; flex-direction: column; gap: 6px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        .md-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .md-icon { font-size: 22px; line-height: 1; flex: 0 0 auto; }
+        .md-text { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+        .md-name { font-size: 13.5px; font-weight: 900; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .md-diff { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(255, 220, 150, 0.4); color: #ffe1a8; background: rgba(255, 205, 120, 0.1); }
+        .md-desc { font-size: 11px; color: #cfc6b8; line-height: 1.3; }
+        .md-desc.locked { color: #a79fbb; }
+        .md-go {
+            width: 100%; min-width: 0; min-height: 42px; padding: 8px 14px; font-size: 15px; border-radius: 12px;
+            font-family: inherit;
+        }
+        .md-go:disabled { display: none; }
+        .map-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
+        .map-foot .ghost-btn { margin-top: 0; flex: 1; padding: 8px 10px; font-size: 12px; }
+
+        /* ===== Hero Unlock Overlay ===== */
+        #hero-overlay { background: radial-gradient(ellipse at 50% 42%, rgba(90, 60, 130, 0.95) 0%, rgba(18, 10, 30, 0.97) 60%, rgba(5, 3, 10, 0.99) 100%); }
+        .hero-card {
+            width: 100%; max-width: 340px;
+            background: linear-gradient(180deg, rgba(60, 44, 100, 0.95), rgba(22, 14, 38, 0.97));
+            border: 2px solid #ffd75e; border-radius: 22px;
+            padding: 20px 18px 18px; text-align: center;
+            box-shadow: 0 0 40px rgba(255, 200, 80, 0.45), 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 26px rgba(255, 220, 130, 0.12);
+            animation: heroCardIn 0.55s cubic-bezier(.2, .9, .3, 1.2) both;
+        }
+        @keyframes heroCardIn {
+            0% { transform: scale(0.7) translateY(24px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .hero-emblem {
+            width: 92px; height: 92px; margin: 0 auto 10px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-size: 44px;
+            background: radial-gradient(circle at 36% 30%, #6a5aa8, #251848 62%, #120a24 100%);
+            border: 3px solid #ffd75e;
+            box-shadow: 0 0 30px rgba(255, 210, 100, 0.65), inset 0 0 18px rgba(255, 230, 150, 0.3);
+            animation: emblemFloat 2.2s ease-in-out infinite;
+        }
+        @keyframes emblemFloat { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.04); } }
+        #hero-overlay .overlay-kicker { color: #ffd75e; letter-spacing: 0.26em; margin-bottom: 4px; }
+        .hero-unlock-name {
+            font-size: 30px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.1;
+            background: linear-gradient(180deg, #fff3c4 0%, #ffd75e 55%, #e08a1e 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 3px 10px rgba(255, 170, 50, 0.5));
+        }
+        .hero-unlock-epithet { font-size: 12px; font-weight: 800; color: #e3d4ff; letter-spacing: 0.08em; margin-top: 3px; }
+        .hero-unlock-cond { display: inline-block; margin-top: 9px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; color: #ffe9a8; background: rgba(255, 205, 120, 0.14); border: 1px solid rgba(255, 215, 120, 0.5); }
+        .hero-skills { list-style: none; margin: 12px 0 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+        .hero-skills li {
+            font-size: 12px; font-weight: 700; color: #f1e9ff; line-height: 1.35;
+            padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 220, 150, 0.2);
+        }
+        #hero-join-btn { animation: btnPulse 1.9s ease-in-out infinite; }
+
+        /* ===== Victory Overlay ===== */
+        #victory-overlay { background: radial-gradient(ellipse at 50% 36%, rgba(96, 70, 30, 0.94) 0%, rgba(20, 13, 28, 0.97) 60%, rgba(6, 4, 10, 0.99) 100%); }
+        .victory-banner {
+            width: 100%; max-width: 360px; padding: 20px 18px 18px; border-radius: 22px;
+            background: linear-gradient(180deg, rgba(74, 54, 24, 0.95), rgba(24, 15, 10, 0.97));
+            border: 2px solid #ffd75e;
+            box-shadow: 0 0 46px rgba(255, 200, 80, 0.5), 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 0 28px rgba(255, 225, 140, 0.12);
+            animation: heroCardIn 0.6s cubic-bezier(.2, .9, .3, 1.2) both;
+        }
+        .victory-banner .overlay-kicker { color: #ffd75e; }
+        .victory-title {
+            font-size: 40px; font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; margin: 2px 0 4px;
+            background: linear-gradient(180deg, #fff6d0 0%, #ffd75e 52%, #d97a14 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 14px rgba(255, 170, 40, 0.55));
+        }
+        .victory-sub { font-size: 13px; font-weight: 800; color: #f3e3b8; margin-bottom: 12px; }
+        .victory-stats { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+        .victory-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: #e6dcc6; padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 220, 150, 0.2); text-align: left; }
+        .victory-row span { white-space: nowrap; flex: 0 0 auto; }
+        .victory-row b { color: #ffe066; font-weight: 900; text-align: right; font-size: 12.5px; }
+        .victory-actions { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+        .victory-actions .ghost-btn { margin-top: 0; }
     </style>
     <!-- Import Map for Three.js + addons -->
     <script type="importmap">
@@ -490,8 +762,12 @@
     <div id="ui-layer">
         <div class="hud-top">
             <div class="stage-line">
-                <span id="stage-label">STAGE 1 · 해골 군주</span>
+                <span id="stage-label">🏰 여명의 성채</span>
                 <span class="stage-right"><span id="aura-ind"></span><span id="hud-gold">💰 0</span></span>
+            </div>
+            <div class="hero-auto-row">
+                <div id="hud-heroes" class="hero-badges"></div>
+                <button class="auto-toggle" id="btn-auto" type="button" aria-pressed="false" title="자동전투 켜기/끄기 (R)"><span class="auto-dot"></span><span>AUTO</span><span class="auto-state" id="auto-state">OFF</span></button>
             </div>
             <div class="hud-row">
                 <span>리더 HP</span>
@@ -524,23 +800,26 @@
 
     <!-- Loading / Title Overlay -->
     <div id="loading-overlay" class="overlay">
-        <div class="overlay-kicker">Low-Poly 3D Horde Battle</div>
+        <div class="overlay-kicker">Territory Conquest RPG</div>
         <h1>LEGION 3D</h1>
         <div class="divider"></div>
-        <p>화면 아무 곳이나 <b>드래그로 리더 이동</b> · 5개 버튼으로 지휘와 스킬 사용<br>스테이지를 돌파할 때마다 <b>3장의 보상</b> 중 하나를 골라 부대를 성장시키세요!</p>
+        <p>거점을 점령해 대륙을 통일하세요!<br><b>드래그로 리더 이동</b> · <b>AUTO</b> 자동전투 · 특수 영웅 합류</p>
         <div class="load-box">
             <div class="load-label" id="load-label">모델 불러오는 중... 0%</div>
             <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
         </div>
         <button class="big-btn" id="start-btn" disabled>모델 불러오는 중...</button>
-        <button class="ghost-btn" id="title-reset-btn" style="display:none;">새로 시작</button>
+        <div class="title-ghost-row">
+            <button class="ghost-btn" id="title-map-btn" style="display:none;">🗺 지도</button>
+            <button class="ghost-btn" id="title-reset-btn" style="display:none;">새로 시작</button>
+        </div>
         <div class="title-record" id="title-record"></div>
         <div class="overlay-foot">KayKit CC0 에셋 · Three.js</div>
     </div>
 
-    <!-- Reward Overlay (stage clear -> 3-pick) -->
+    <!-- Reward Overlay (territory captured -> 3-pick) -->
     <div id="reward-overlay" class="overlay" style="display:none;">
-        <div class="overlay-kicker" id="reward-kicker">STAGE 1 CLEAR</div>
+        <div class="overlay-kicker" id="reward-kicker">거점 점령!</div>
         <h1 id="reward-title">전장 제압!</h1>
         <div class="reward-stats">
             <span class="rs-chip">⏱ <b id="res-time">0초</b></span>
@@ -549,26 +828,97 @@
             <span class="rs-chip">⚔ <b id="res-kills">0</b> 격파</span>
         </div>
         <div class="divider"></div>
-        <div class="reward-prompt">보상을 <b>하나</b> 선택해 부대를 성장시키세요</div>
+        <div class="reward-prompt" id="reward-prompt">보상을 <b>하나</b> 선택해 부대를 성장시키세요</div>
         <div class="reward-cards" id="reward-cards"></div>
-        <button class="big-btn interactive" id="reward-next-btn">⚔ 다음 스테이지</button>
-        <button class="ghost-btn" id="reward-reset-btn">새로 시작</button>
+        <button class="big-btn interactive" id="reward-next-btn">🗺 지도로 돌아가기</button>
+        <div class="reward-foot">
+            <button class="ghost-btn" id="reward-map-btn">🗺 지도</button>
+            <button class="ghost-btn" id="reward-reset-btn">새로 시작</button>
+        </div>
         <div class="title-record" id="reward-record"></div>
     </div>
 
     <!-- Defeat Overlay -->
     <div id="result-overlay" class="overlay" style="display:none;">
-        <div class="overlay-kicker">STAGE <span id="fail-stage">1</span> · <span id="fail-boss">해골 군주</span></div>
+        <div class="overlay-kicker"><span id="fail-stage">곡창 평야</span> · <span id="fail-boss">해골 군주</span></div>
         <h1 id="result-title">전투 패배...</h1>
         <p id="result-desc">리더가 쓰러졌습니다. 다시 도전하세요!</p>
         <div class="stats-box">
             <div class="stats-row"><span>버틴 시간:</span> <span id="fail-time">0초</span></div>
             <div class="stats-row"><span>남은 아군:</span> <span id="fail-allies">0명</span></div>
-            <div class="stats-row"><span>최고 기록:</span> <span id="fail-best">-</span></div>
+            <div class="stats-row"><span>점령 거점:</span> <span id="fail-best">1 / 7</span></div>
             <div class="stats-row"><span>보유 골드:</span> <span id="fail-gold">0</span></div>
         </div>
         <button class="big-btn interactive" id="restart-btn">⚔ 다시 도전</button>
-        <button class="ghost-btn interactive" id="fail-reset-btn">새로 시작</button>
+        <div class="reward-foot">
+            <button class="ghost-btn interactive" id="fail-map-btn">🗺 지도</button>
+            <button class="ghost-btn interactive" id="fail-reset-btn">새로 시작</button>
+        </div>
+    </div>
+
+    <!-- Territory Map Overlay -->
+    <div id="map-overlay" class="overlay" style="display:none;">
+        <div class="map-wrap">
+            <div class="map-head">
+                <div class="map-title-row">
+                    <div>
+                        <div class="overlay-kicker">Territory Conquest</div>
+                        <div class="map-h1">대륙 원정 지도</div>
+                    </div>
+                    <div class="map-progress"><span>점령</span><b id="map-captured-count">1 / 7</b></div>
+                </div>
+                <div class="map-sub"><span id="map-gold">💰 0</span><span id="map-hero-count">★ 특수 영웅 0 / 3</span></div>
+            </div>
+            <div class="hero-tracker">
+                <div class="ht-top">
+                    <span class="ht-title">★ 특수 영웅 해금</span>
+                    <span class="ht-next" id="ht-next">다음: 철벽 가렌 (적 거점 0/2)</span>
+                </div>
+                <div class="ht-bar"><div class="ht-fill" id="ht-fill"></div><span class="ht-tick" style="left:33.33%"></span><span class="ht-tick" style="left:66.67%"></span><span class="ht-tick" style="left:83.33%"></span></div>
+                <div class="ht-heroes" id="ht-heroes"></div>
+            </div>
+            <div class="map-board" id="map-board">
+                <svg class="map-roads" id="map-roads" viewBox="0 0 360 460" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div class="map-nodes" id="map-nodes"></div>
+            </div>
+            <div class="map-detail" id="map-detail"></div>
+            <div class="map-foot">
+                <button class="ghost-btn interactive" id="map-back-btn">← 타이틀</button>
+                <button class="ghost-btn interactive" id="map-reset-btn">새로 시작</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Unlock Overlay -->
+    <div id="hero-overlay" class="overlay" style="display:none;">
+        <div class="hero-card">
+            <div class="overlay-kicker">특수 영웅 합류</div>
+            <div class="hero-emblem" id="hero-emblem">🛡️</div>
+            <div class="hero-unlock-name" id="hero-unlock-name">철벽 가렌</div>
+            <div class="hero-unlock-epithet" id="hero-unlock-epithet">철벽의 수호기사</div>
+            <div class="hero-unlock-cond" id="hero-unlock-cond">적 거점 2곳 점령 달성!</div>
+            <ul class="hero-skills" id="hero-skills"></ul>
+            <button class="big-btn interactive" id="hero-join-btn">⚔ 전장에 합류!</button>
+        </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victory-overlay" class="overlay" style="display:none;">
+        <div class="victory-banner">
+            <div class="overlay-kicker">Victory · 대륙 통일</div>
+            <div class="victory-title">대륙 통일!</div>
+            <div class="victory-sub">7개의 거점을 모두 점령하고 심연의 마왕을 쓰러뜨렸습니다</div>
+            <div class="victory-stats">
+                <div class="victory-row"><span>⏱ 총 시간</span><b id="vic-time">0초</b></div>
+                <div class="victory-row"><span>★ 보유 영웅</span><b id="vic-heroes">0명</b></div>
+                <div class="victory-row"><span>💰 누적 골드</span><b id="vic-gold">0</b></div>
+                <div class="victory-row"><span>🏰 점령 거점</span><b id="vic-territories">7 / 7</b></div>
+            </div>
+            <div class="victory-actions">
+                <button class="big-btn interactive" id="victory-restart-btn">🔄 새 원정 시작</button>
+                <button class="ghost-btn interactive" id="victory-map-btn">🗺 지도 보기</button>
+            </div>
+        </div>
     </div>
 
     <script type="module">
@@ -675,11 +1025,114 @@
             { id: 'moveSpeed', tag: '부대', tagCls: 'team', icon: '👢', title: '행군 속도 +10%', desc: '아군 전체의 이동 속도가 10% 빨라집니다.', apply: function (r) { r.bonus.speedMul = Math.round((r.bonus.speedMul + 0.10) * 100) / 100; } }
         ];
 
+        // ============================================================
+        //  Territory Conquest (First Queen 4-inspired campaign map)
+        // ============================================================
+        const TERRITORIES = [
+            {
+                id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지',
+                desc: '원정대가 출발하는 아군의 시작 거점', x: 180, y: 398, links: ['plains', 'forest'], start: true
+            },
+            {
+                id: 'plains', name: '곡창 평야', icon: '🌾', tier: 1, difficulty: '쉬움',
+                desc: '보상: 골드 + 병력', x: 286, y: 312, links: ['home', 'fortress'], rewardBias: 'troops', goldBonus: 150,
+                boss: { title: '해골 군주', land: '곡창 평야', tint: 0x9a6bff, emissive: 0x4a148c, accent: '#d98cff' }
+            },
+            {
+                id: 'forest', name: '고대 숲', icon: '🌲', tier: 2, difficulty: '쉬움~보통',
+                desc: '보상: 궁수·마법사 영입 유리', x: 74, y: 312, links: ['home', 'fortress'], rewardBias: 'ranged',
+                boss: { title: '핏빛 기사', land: '고대 숲', tint: 0xff4b4b, emissive: 0x6e0d12, accent: '#ff8074' }
+            },
+            {
+                id: 'fortress', name: '철광산 요새', icon: '⚒️', tier: 3, difficulty: '보통',
+                desc: '★ 철벽 가렌 해금 조건: 적 거점 2곳 점령', x: 180, y: 232, links: ['plains', 'forest', 'temple'],
+                boss: { title: '강철 해골왕', land: '철광산 요새', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff' }
+            },
+            {
+                id: 'temple', name: '불타는 신전', icon: '🔥', tier: 4, difficulty: '보통~어려움',
+                desc: '★ 폭풍 리나 해금 조건: 적 거점 4곳 점령', x: 96, y: 150, links: ['fortress', 'canyon'],
+                boss: { title: '잿빛 학살자', land: '불타는 신전', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866' }
+            },
+            {
+                id: 'canyon', name: '핏빛 협곡', icon: '🩸', tier: 5, difficulty: '어려움',
+                desc: '★ 광전사 브락 해금 조건: 적 거점 5곳 점령', x: 264, y: 150, links: ['temple', 'castle'],
+                boss: { title: '심연의 해골대왕', land: '핏빛 협곡', tint: 0xff3355, emissive: 0x5a0a1e, accent: '#ff6b84' }
+            },
+            {
+                id: 'castle', name: '심연의 마왕성', icon: '👑', tier: 6, difficulty: '최종 보스',
+                desc: '대륙 통일의 최후 결전', x: 180, y: 52, links: ['canyon'], final: true,
+                boss: { title: '심연의 마왕', land: '심연의 마왕성', tint: 0xff3b8e, emissive: 0x520a4a, accent: '#ff7dc4' }
+            }
+        ];
+        const TERRITORY_MAP = {};
+        TERRITORIES.forEach(function (t) { TERRITORY_MAP[t.id] = t; });
+        const ROAD_PATHS = (function () {
+            const paths = [];
+            const seen = {};
+            TERRITORIES.forEach(function (t) {
+                t.links.forEach(function (lid) {
+                    const key = t.id < lid ? t.id + '|' + lid : lid + '|' + t.id;
+                    if (seen[key]) return;
+                    seen[key] = true;
+                    const o = TERRITORY_MAP[lid];
+                    if (!o) return;
+                    const mx = (t.x + o.x) / 2, my = (t.y + o.y) / 2;
+                    const dx = o.x - t.x, dy = o.y - t.y;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const bend = len * 0.15;
+                    const cx = mx + (-dy / len) * bend, cy = my + (dx / len) * bend;
+                    paths.push({ a: t.id, b: lid, d: 'M ' + t.x + ' ' + t.y + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + o.x + ' ' + o.y });
+                });
+            });
+            return paths;
+        })();
+
+        // Special heroes unlocked at 2 / 4 / 5 captured enemy territories
+        const HEROES = [
+            {
+                id: 'garen', name: '철벽 가렌', short: '가렌', tag: '★ 가렌', epithet: '철벽의 수호기사', icon: '🛡️', threshold: 2,
+                modelKey: 'Knight', variant: 'hero_garen', scale: 1.38,
+                ringColor: 0x5fe7ff, hpColor: 0x5fe7ff, chipClass: 'garen',
+                hp: 560, speed: 11.0, range: 4.5, dmg: 36, interval: 1.2, radius: 1.1,
+                cleaveMax: 5, cleaveCos: 0.0, cleaveRatio: 0.7,
+                auraRadius: 9.0, auraDmgMul: 0.78, bashEvery: 6.5,
+                skills: ['패시브: 주변 9m 아군 받는 피해 −22%', '광역 방패 강타 (5m · 넉백)', '높은 체력으로 최전선을 지켜냅니다']
+            },
+            {
+                id: 'lina', name: '폭풍 리나', short: '리나', tag: '★ 리나', epithet: '폭풍의 대마도사', icon: '🌩️', threshold: 4,
+                modelKey: 'Mage', variant: 'hero_lina', scale: 1.32,
+                ringColor: 0xc07bff, hpColor: 0xc07bff, chipClass: 'lina',
+                hp: 260, speed: 10.6, range: RANGES.mage, dmg: 48, interval: 1.55, radius: 0.85,
+                aoe: 3.6, pulseEvery: 9.0, pulseRadius: 10.5, pulseDuration: 3.2,
+                skills: ['대형 화염구 (광역 3.6m)', '주기적 아군 공속·공격력 버프 펄스', '후방에서 대규모 광역 화력을 퍼붓습니다']
+            },
+            {
+                id: 'brak', name: '광전사 브락', short: '브락', tag: '★ 브락', epithet: '핏빛 광전사', icon: '🪓', threshold: 5,
+                modelKey: 'Barbarian', variant: 'hero_brak', scale: 1.40,
+                ringColor: 0xff4b5c, hpColor: 0xff6b7a, chipClass: 'brak',
+                hp: 400, speed: 12.4, range: 4.8, dmg: 54, interval: 0.95, radius: 1.2,
+                cleaveMax: 6, cleaveCos: -0.15, cleaveRatio: 0.8,
+                lifesteal: 0.22, spinEvery: 5.6, spinRadius: 5.4, spinMul: 1.35,
+                skills: ['공격 시 체력 흡수 (흡혈 22%)', '광역 회전 베기 (5.4m)', '거대한 양손 도끼로 적 전열을 분쇄합니다']
+            }
+        ];
+        const HERO_MAP = {};
+        HEROES.forEach(function (h) { HERO_MAP[h.id] = h; });
+        const HERO_SLOTS = {
+            garen: new THREE.Vector3(-3.1, 0, 1.0),
+            brak: new THREE.Vector3(3.1, 0, 1.0),
+            lina: new THREE.Vector3(0, 0, 6.4)
+        };
+
         let scene, camera, renderer;
         const clock = new THREE.Clock();
         let gameStarted = false, gameOver = false;
-        let phase = 'title';   // title | battle | reward | defeat
+        let phase = 'title';   // title | map | battle | reward | hero | victory | defeat
         let playTime = 0;
+        let autoBattle = false;          // AUTO 자동전투 toggle (persisted)
+        let autoActive = false;          // AI steering this frame
+        let autoOrbitDir = 1;
+        let autoOrbitTimer = 0;
 
         let currentCommand = 'gather';
         let skillCooldown = 0;
@@ -696,6 +1149,9 @@
         // Stage / save state
         let currentStage = 1;
         let stageCfg = null;
+        let currentTerritory = null;
+        let pendingHeroUnlock = null;
+        let selectedMapNodeId = null;
         let activeTheme = STAGE_THEMES[0];
         let saveData = null;
         let waveIndex = 0;
@@ -854,14 +1310,66 @@
             return glowTex;
         }
 
+        // Floating nameplate tag for special heroes (★ 가렌 / ★ 리나 / ★ 브락)
+        const nameplateTex = {};
+        function getNameplateTexture(text, id) {
+            if (nameplateTex[id]) return nameplateTex[id];
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 72;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 8, 0, 64);
+            g.addColorStop(0, 'rgba(24, 16, 40, 0.88)');
+            g.addColorStop(1, 'rgba(10, 7, 18, 0.92)');
+            ctx.fillStyle = g;
+            const r = 28;
+            ctx.beginPath();
+            ctx.moveTo(14 + r, 8); ctx.lineTo(242 - r, 8); ctx.quadraticCurveTo(250, 8, 250, 16);
+            ctx.lineTo(250, 56); ctx.quadraticCurveTo(250, 64, 242, 64); ctx.lineTo(14 + r, 64);
+            ctx.quadraticCurveTo(6, 64, 6, 56); ctx.lineTo(6, 16); ctx.quadraticCurveTo(6, 8, 14 + r, 8);
+            ctx.closePath(); ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(255, 210, 110, 0.92)';
+            ctx.stroke();
+            const cols = { garen: ['#fff6c8', '#5fe7ff'], lina: ['#fff6c8', '#c88bff'], brak: ['#fff6c8', '#ff6b7a'] };
+            const col = cols[id] || ['#ffe27a', '#ffd75e'];
+            const lg = ctx.createLinearGradient(0, 16, 0, 58);
+            lg.addColorStop(0, col[0]); lg.addColorStop(1, col[1]);
+            ctx.font = '900 38px "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(10, 7, 4, 0.95)';
+            ctx.strokeText(text, 128, 38);
+            ctx.fillStyle = lg;
+            ctx.fillText(text, 128, 38);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 4;
+            nameplateTex[id] = tex;
+            return tex;
+        }
+
         // ============================================================
-        //  Save / Stage config
+        //  Save / Territory config
         // ============================================================
         function makeFreshRun() {
-            return { stage: 1, gold: 0, kills: 0, bonus: Object.assign({}, DEFAULT_BONUS) };
+            return { bonus: Object.assign({}, DEFAULT_BONUS) };
         }
         function defaultSave() {
-            return { version: 1, bestStage: 0, totalWins: 0, totalGold: 0, bestTime: null, gold: 0, run: makeFreshRun() };
+            return {
+                version: 2,
+                gold: 0, totalGold: 0, totalWins: 0, bestTime: null,
+                captured: ['home'],
+                totalTime: 0,
+                heroes: [],
+                autoBattle: false,
+                victory: false,
+                run: makeFreshRun()
+            };
+        }
+        function enemyCapturedCount() {
+            if (!saveData || !Array.isArray(saveData.captured)) return 0;
+            let n = 0;
+            for (let i = 0; i < saveData.captured.length; i++) if (saveData.captured[i] !== 'home') n++;
+            return Math.min(6, n);
         }
         function loadSave() {
             const s = defaultSave();
@@ -870,35 +1378,54 @@
                 if (raw) {
                     const d = JSON.parse(raw);
                     if (d && typeof d === 'object') {
-                        if (typeof d.bestStage === 'number' && isFinite(d.bestStage)) s.bestStage = Math.max(0, Math.floor(d.bestStage));
+                        if (Array.isArray(d.captured)) {
+                            // v2 territory save
+                            const seen = { home: true };
+                            if (d.captured.indexOf('home') === -1) d.captured.unshift('home');
+                            d.captured.forEach(function (id) {
+                                if (TERRITORY_MAP[id] && !seen[id]) { seen[id] = true; s.captured.push(id); }
+                            });
+                            if (Array.isArray(d.heroes)) {
+                                d.heroes.forEach(function (id) { if (HERO_MAP[id] && s.heroes.indexOf(id) === -1) s.heroes.push(id); });
+                            }
+                            if (typeof d.totalTime === 'number' && isFinite(d.totalTime)) s.totalTime = Math.max(0, Math.floor(d.totalTime));
+                            if (typeof d.victory === 'boolean') s.victory = d.victory;
+                            if (typeof d.autoBattle === 'boolean') s.autoBattle = d.autoBattle;
+                        } else {
+                            // Clean migration from v1 linear-stage save: keep gold/upgrades, restart the map at 여명의 성채
+                            if (typeof d.autoBattle === 'boolean') s.autoBattle = d.autoBattle;
+                        }
                         if (typeof d.totalWins === 'number' && isFinite(d.totalWins)) s.totalWins = Math.max(0, Math.floor(d.totalWins));
                         if (typeof d.totalGold === 'number' && isFinite(d.totalGold)) s.totalGold = Math.max(0, Math.floor(d.totalGold));
                         if (typeof d.bestTime === 'number' && isFinite(d.bestTime)) s.bestTime = Math.max(0, Math.floor(d.bestTime));
                         if (typeof d.gold === 'number' && isFinite(d.gold)) s.gold = Math.max(0, Math.floor(d.gold));
-                        if (d.run && typeof d.run === 'object') {
-                            const st = Math.floor(Number(d.run.stage));
-                            if (isFinite(st)) s.run.stage = Math.max(1, Math.min(999, st));
-                            if (typeof d.run.gold === 'number' && isFinite(d.run.gold)) s.run.gold = Math.max(0, Math.floor(d.run.gold));
-                            if (typeof d.run.kills === 'number' && isFinite(d.run.kills)) s.run.kills = Math.max(0, Math.floor(d.run.kills));
-                            const b = d.run.bonus || {};
-                            Object.keys(DEFAULT_BONUS).forEach(function (k) {
-                                if (typeof b[k] === 'number' && isFinite(b[k])) s.run.bonus[k] = Math.max(0, b[k]);
-                            });
-                        }
+                        const b = (d.run && d.run.bonus) || {};
+                        Object.keys(DEFAULT_BONUS).forEach(function (k) {
+                            if (typeof b[k] === 'number' && isFinite(b[k])) s.run.bonus[k] = Math.max(0, b[k]);
+                        });
                     }
                 } else {
                     const legacy = localStorage.getItem(LEGACY_BEST_TIME_KEY);
                     if (legacy && isFinite(parseInt(legacy, 10))) s.bestTime = parseInt(legacy, 10);
                 }
             } catch (e) { /* corrupted storage: fall back to fresh save */ }
+            // Defensive: heroes always match captured-territory milestones
+            let enemyCnt = 0;
+            for (let i = 0; i < s.captured.length; i++) if (s.captured[i] !== 'home') enemyCnt++;
+            HEROES.forEach(function (h) {
+                if (enemyCnt >= h.threshold && s.heroes.indexOf(h.id) === -1) s.heroes.push(h.id);
+            });
+            if (s.captured.indexOf('castle') !== -1) s.victory = true;
             return s;
         }
         function persistSave() {
             try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) { /* storage unavailable */ }
         }
         function resetRun() {
-            saveData.run = makeFreshRun();
-            saveData.gold = 0;
+            const keepAuto = saveData ? !!saveData.autoBattle : false;
+            saveData = defaultSave();
+            saveData.autoBattle = keepAuto;
+            autoBattle = keepAuto;
             persistSave();
             updateTitleUI();
         }
@@ -963,6 +1490,29 @@
                 reserves: reserves,
                 totalEnemies: total
             };
+        }
+
+        function getTerritoryConfig(node) {
+            const base = getStageConfig(Math.max(1, node.tier));
+            const b = node.boss;
+            const theme = { title: b.title, land: b.land, tint: b.tint, emissive: b.emissive, accent: b.accent };
+            const out = Object.assign({}, base, {
+                stage: Math.max(1, node.tier),
+                title: b.title,
+                land: b.land,
+                theme: theme,
+                tint: b.tint,
+                emissive: b.emissive,
+                accent: b.accent,
+                territory: node
+            });
+            if (node.final) {
+                out.bossHp = Math.round(base.bossHp * 1.15);
+                out.bossDmg = Math.round(base.bossDmg * 1.1);
+                out.bossScale = Math.min(3.0, base.bossScale + 0.16);
+                out.bossSmashR = 5.6 * (out.bossScale / 2.0);
+            }
+            return out;
         }
 
         function getAllyCounts(stage, bonus) {
@@ -1534,6 +2084,7 @@
                 let show = ['1H_Sword'];
                 if (variant === 'leader') show = ['1H_Sword', 'Rectangle_Shield'];
                 else if (variant === 'shield') show = ['1H_Sword', 'Round_Shield'];
+                else if (variant === 'hero_garen') show = ['1H_Sword', 'Rectangle_Shield'];
                 hideWeapons(model, WEAPON_NODES.Knight, show);
             } else if (typeKey === 'Rogue') {
                 hideWeapons(model, WEAPON_NODES.Rogue, ['1H_Crossbow']);
@@ -1617,7 +2168,7 @@
 
             A.attacks = [];
             let meleeNames;
-            if (unit.kind === 'barbarian' || unit.isBoss) {
+            if (unit.kind === 'barbarian' || unit.isBoss || unit.heroId === 'brak') {
                 meleeNames = ['2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Spin', '2H_Melee_Attack_Stab'];
             } else {
                 meleeNames = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Stab'];
@@ -1637,7 +2188,7 @@
                 A.ranged = mk(findClip(clips, '1H_Ranged_Shoot') || findClip(clips, '1H_Ranged_Shooting') || findClip(clips, '2H_Ranged_Shoot'));
             }
 
-            if (unit.isBoss) {
+            if (unit.isBoss || unit.heroId === 'brak') {
                 A.spin = mk(findClip(clips, '2H_Melee_Attack_Spin') || findClip(clips, '2H_Melee_Attack_Spinning') || findClip(clips, '1H_Melee_Attack_Slice_Horizontal'));
             }
 
@@ -1801,7 +2352,18 @@
                 aoe: opts.aoe || 0,
                 buffRing: null,
                 bossRingScale: opts.isBoss ? (opts.scale / 2.0) : 1,
-                smashRadius: opts.isBoss ? (5.6 * (opts.scale / 2.0)) : 0
+                smashRadius: opts.isBoss ? (5.6 * (opts.scale / 2.0)) : 0,
+                isHero: !!opts.isHero,
+                heroId: opts.heroId || null,
+                heroDef: opts.heroId ? HERO_MAP[opts.heroId] : null,
+                auraRadius: opts.heroId && HERO_MAP[opts.heroId] ? (HERO_MAP[opts.heroId].auraRadius || 0) : 0,
+                bashTimer: opts.heroId === 'garen' ? 2.2 : 0,
+                pulseTimer: opts.heroId === 'lina' ? 4.5 : 0,
+                spinTimer: opts.heroId === 'brak' ? 2.8 : 0,
+                nameplate: null,
+                crown: null,
+                heroAuraRing: null,
+                axeAura: null
             };
 
             holder.traverse(function (o) {
@@ -1846,9 +2408,11 @@
                 root.add(asp);
                 unit.auraSprite = asp;
             } else {
-                const r = unit.isLeader ? 1.05 : 0.68;
-                const color = unit.isLeader ? 0xffcf3a : (unit.team === 'ally' ? 0x2f9bff : 0xff3b30);
-                ring = makeRingMesh(r, r + 0.19, color, unit.isLeader ? 0.9 : 0.78);
+                const heroDef = unit.heroDef;
+                const isHero = !!heroDef;
+                const r = unit.isLeader ? 1.05 : (isHero ? (heroDef.id === 'lina' ? 0.78 : 0.92) : 0.68);
+                const color = unit.isLeader ? 0xffcf3a : (isHero ? heroDef.ringColor : (unit.team === 'ally' ? 0x2f9bff : 0xff3b30));
+                ring = makeRingMesh(r, r + (isHero ? 0.24 : 0.19), color, unit.isLeader ? 0.9 : (isHero ? 0.92 : 0.78));
                 root.add(ring);
                 if (unit.isLeader) {
                     const outer = makeRingMesh(1.46, 1.58, 0xffe08a, 0.6);
@@ -1869,6 +2433,72 @@
                     halo.renderOrder = 6;
                     holder.add(halo);
                     unit.halo = halo;
+                } else if (isHero) {
+                    // Bright hero aura: colored inner ring + gold outer ring + glow sprite
+                    const outer = makeRingMesh(r + 0.42, r + 0.56, 0xffd75e, 0.78);
+                    root.add(outer);
+                    unit.leaderOuterRing = outer;
+                    const am = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: heroDef.ringColor, transparent: true, opacity: 0.36, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending });
+                    const asp = new THREE.Sprite(am);
+                    asp.scale.set(4.6, 4.6, 1); asp.position.set(0, 0.25, 0); asp.renderOrder = 1;
+                    root.add(asp);
+                    unit.auraSprite = asp;
+                    // Golden buff ring (치유함성 / 리나 펄스)
+                    const bm = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+                    const br = new THREE.Mesh(buffRingGeo, bm);
+                    br.rotation.x = -Math.PI / 2; br.position.y = 0.08; br.renderOrder = 3; br.visible = false;
+                    br.scale.setScalar(unit.scale);
+                    root.add(br);
+                    unit.buffRing = br;
+                    if (heroDef.id === 'garen') {
+                        // Golden crown highlight + passive 9m damage-reduction aura ring
+                        const crownMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.95 });
+                        const crown = new THREE.Group();
+                        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.15, 8, 1, true), crownMat);
+                        crown.add(band);
+                        for (let ci = 0; ci < 5; ci++) {
+                            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 4), crownMat);
+                            const a = (ci / 5) * Math.PI * 2;
+                            spike.position.set(Math.cos(a) * 0.26, 0.16, Math.sin(a) * 0.26);
+                            crown.add(spike);
+                        }
+                        crown.position.y = 2.16;
+                        crown.renderOrder = 7;
+                        holder.add(crown);
+                        unit.crown = crown;
+                        const auraRing = makeRingMesh(heroDef.auraRadius - 0.14, heroDef.auraRadius, 0x5fe7ff, 0.3);
+                        auraRing.position.y = 0.05;
+                        auraRing.renderOrder = 2;
+                        root.add(auraRing);
+                        unit.heroAuraRing = auraRing;
+                    } else if (heroDef.id === 'lina') {
+                        // Floating violet arcane orbs
+                        const orbMat = new THREE.MeshBasicMaterial({ color: 0xd9b6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+                        for (let oi = 0; oi < 3; oi++) {
+                            const orb = new THREE.Mesh(getGeo('linaOrb', function () { return new THREE.SphereGeometry(0.11, 8, 8); }), orbMat);
+                            const a = (oi / 3) * Math.PI * 2;
+                            orb.position.set(Math.cos(a) * 0.85, 2.05 + (oi % 2) * 0.3, Math.sin(a) * 0.85);
+                            orb.renderOrder = 7;
+                            holder.add(orb);
+                        }
+                    } else if (heroDef.id === 'brak') {
+                        const axeGlow = new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0xff5a48, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+                        const axeAura = new THREE.Sprite(axeGlow);
+                        axeAura.scale.set(1.7, 1.7, 1); axeAura.position.set(0.55, 2.0, 0.2);
+                        holder.add(axeAura);
+                        unit.axeAura = axeAura;
+                    }
+                    // Floating nameplate tag (★ 가렌 / ★ 리나 / ★ 브락)
+                    const tex = getNameplateTexture(heroDef.tag, heroDef.id);
+                    const nMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+                    const np = new THREE.Sprite(nMat);
+                    np.scale.set(2.9, 0.82, 1);
+                    np.position.set(0, 2.3 * unit.scale + 1.25, 0);
+                    np.renderOrder = 24;
+                    root.add(np);
+                    unit.nameplate = np;
+                    unit.nameplateBaseY = 2.3 * unit.scale + 1.25;
+                    unit.nameplatePhase = Math.random() * Math.PI * 2;
                 } else if (unit.team === 'ally') {
                     // Golden buff ring shown during 치유함성 aura
                     const bm = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -1904,7 +2534,7 @@
             }
 
             // HP bar sprites
-            const w = unit.isBoss ? 4.0 * unit.bossRingScale : (unit.isLeader ? 1.6 : 1.05);
+            const w = unit.isBoss ? 4.0 * unit.bossRingScale : (unit.isLeader ? 1.6 : (unit.isHero ? 1.4 : 1.05));
             const h = unit.isBoss ? 0.28 : 0.11;
             const hy = 2.3 * unit.scale + 0.55;
             const bgMat = new THREE.SpriteMaterial({ color: 0x0b0a12, opacity: 0.78, transparent: true, depthTest: false, depthWrite: false });
@@ -1913,7 +2543,7 @@
             bg.position.set(0, hy, 0);
             bg.renderOrder = 20;
             bg.visible = false;
-            const fillColor = unit.team === 'ally' ? 0x58c7ff : (unit.isBoss ? activeTheme.tint : 0xff5a48);
+            const fillColor = unit.team === 'ally' ? (unit.isHero ? unit.heroDef.hpColor : 0x58c7ff) : (unit.isBoss ? activeTheme.tint : 0xff5a48);
             const fillMat = new THREE.SpriteMaterial({ color: fillColor, opacity: 0.98, transparent: true, depthTest: false, depthWrite: false });
             const fill = new THREE.Sprite(fillMat);
             fill.scale.set(w, h, 1);
@@ -1956,6 +2586,8 @@
             if (u.warningRing && u.warningRing.material) u.warningRing.material.dispose();
             if (u.ringDisc && u.ringDisc.material) u.ringDisc.material.dispose();
             if (u.auraInner && u.auraInner.material) u.auraInner.material.dispose();
+            if (u.nameplate && u.nameplate.material) u.nameplate.material.dispose();
+            if (u.heroAuraRing && u.heroAuraRing.material) u.heroAuraRing.material.dispose();
         }
 
         function clearBattlefield() {
@@ -2112,6 +2744,28 @@
                 }
             });
 
+            // 2.5 Special heroes recruited via territory conquest join every battle from now on
+            const heroList = (saveData.heroes || []);
+            for (let h = 0; h < heroList.length; h++) {
+                const hd = HERO_MAP[heroList[h]];
+                if (!hd) continue;
+                const hslot = HERO_SLOTS[hd.id] || new THREE.Vector3(0, 0, 4);
+                const hpos = new THREE.Vector3(leader.pos.x + hslot.x, 0, leader.pos.z + hslot.z);
+                const heroUnit = buildUnit({
+                    team: 'ally', kind: 'hero_' + hd.id, modelKey: hd.modelKey, variant: hd.variant,
+                    scale: hd.scale, pos: hpos, facing: Math.PI,
+                    hp: hd.hp, speed: hd.speed * spdMul, radius: hd.radius, attackRange: hd.range,
+                    damage: hd.dmg * dmgMul, attackInterval: hd.interval,
+                    ranged: hd.id === 'lina', isCaster: hd.id === 'lina',
+                    isHero: true, heroId: hd.id, slot: -1,
+                    cleaveMax: hd.cleaveMax || 1,
+                    cleaveCos: hd.cleaveCos === undefined ? 0.35 : hd.cleaveCos,
+                    cleaveRatio: hd.cleaveRatio === undefined ? 0.55 : hd.cleaveRatio,
+                    aoe: hd.aoe || 0
+                });
+                allies.push(heroUnit);
+            }
+
             // 3. Initial enemy line (front rows) — front row starts ~34m ahead of the ally camp
             const rng = mulberry32(777 + cfg.stage * 13);
             const meleeN = cfg.initMelee;
@@ -2216,15 +2870,39 @@
             }, 950);
         }
 
+        // 철벽 가렌 패시브: 9m 내 아군이 받는 피해 −22%
+        function garenAuraMul(unit) {
+            if (!unit || unit.team !== 'ally') return 1;
+            for (let i = 0; i < allies.length; i++) {
+                const h = allies[i];
+                if (!h || h.dead || h.heroId !== 'garen') continue;
+                if (h.pos.distanceTo(unit.pos) <= (h.auraRadius || 9.0)) return 0.78;
+            }
+            return 1;
+        }
+        function applyLifesteal(unit, dealt) {
+            if (!unit || unit.dead || unit.heroId !== 'brak') return;
+            const heal = dealt * 0.22;
+            if (heal < 1) return;
+            healUnit(unit, heal, false);
+            if (heal >= 5) showFloatNumber(unit.pos, Math.round(heal), '#8dffb0', unit.scale, '+', true);
+        }
         function damageUnit(unit, amount, color) {
-            if (!unit || unit.dead || unit.hp <= 0) return;
-            unit.hp -= amount;
+            if (!unit || unit.dead || unit.hp <= 0) return 0;
+            let amt = amount;
+            if (unit.team === 'ally') {
+                const mul = garenAuraMul(unit);
+                if (mul !== 1) amt = amount * mul;
+            }
+            const dealt = Math.min(unit.hp, amt);
+            unit.hp -= amt;
             unit.flashTimer = 0.13;
             if (!unit.flashOn) setFlash(unit, true);
-            showFloatNumber(unit.pos, amount, color, unit.scale, '', false);
+            showFloatNumber(unit.pos, amt, color, unit.scale, '', false);
             updateHpBarFor(unit);
             if (unit === boss) addShake(0.14, 0.16);
             if (unit.hp <= 0) killUnit(unit);
+            return dealt;
         }
 
         function healUnit(unit, amount, showNumber) {
@@ -2254,6 +2932,10 @@
             if (unit.dirArrow) unit.dirArrow.visible = false;
             if (unit.buffRing) unit.buffRing.visible = false;
             if (unit.hpBg) { unit.hpBg.visible = false; unit.hpFill.visible = false; }
+            if (unit.nameplate) unit.nameplate.visible = false;
+            if (unit.crown) unit.crown.visible = false;
+            if (unit.heroAuraRing) unit.heroAuraRing.visible = false;
+            if (unit.axeAura) unit.axeAura.visible = false;
             unit.isSmashing = false;
 
             let dur = 0.85;
@@ -2505,11 +3187,13 @@
         }
 
         function spawnProjectile(shooter, target) {
-            const isMage = shooter.kind === 'mage';
+            const isLina = shooter.heroId === 'lina';
+            const isMage = shooter.kind === 'mage' || isLina;
             const isBolt = isMage || shooter.isCaster || shooter.team === 'enemy';
-            const colorHex = isMage ? 0xff7a2a : (shooter.team === 'ally' ? 0xffe08a : 0xc06bff);
+            const colorHex = isLina ? 0xc07bff : (isMage ? 0xff7a2a : (shooter.team === 'ally' ? 0xffe08a : 0xc06bff));
             const mesh = isBolt ? makeBoltMesh(colorHex) : makeArrowMesh(colorHex);
-            if (isMage) mesh.scale.setScalar(1.35);
+            if (isLina) mesh.scale.setScalar(2.0);
+            else if (isMage) mesh.scale.setScalar(1.35);
             const start = new THREE.Vector3(shooter.pos.x, 1.55 * shooter.scale + 0.3, shooter.pos.z);
             const end = new THREE.Vector3(target.pos.x, 1.3 * target.scale + 0.25, target.pos.z);
             const dist = start.distanceTo(end);
@@ -2524,9 +3208,10 @@
                 dur: Math.max(0.18, dist / (isBolt ? 19 : 25)),
                 arc: isBolt ? Math.min(1.2, dist * 0.05) : Math.min(2.4, dist * 0.13),
                 damage: shooter.damage * (shooter.auraTime > 0 ? 1.2 : 1),
-                color: isMage ? '#ff9a4a' : (shooter.team === 'ally' ? '#ffe066' : '#d18cff'),
+                color: isLina ? '#e0a8ff' : (isMage ? '#ff9a4a' : (shooter.team === 'ally' ? '#ffe066' : '#d18cff')),
                 bolt: isBolt,
-                aoe: isMage ? shooter.aoe : 0
+                aoe: isMage ? shooter.aoe : 0,
+                splash: isLina ? 0xc07bff : 0xff7a2a
             });
         }
 
@@ -2565,8 +3250,8 @@
                             }
                         }
                         tempPos.set(ix, 0, iz);
-                        spawnShockwave(tempPos, 0xff7a2a, p.aoe + 0.7, 0.42);
-                        if (hitAny) spawnHitBurst(tempPos, 0xffb14a);
+                        spawnShockwave(tempPos, p.splash || 0xff7a2a, p.aoe + 0.7, 0.42);
+                        if (hitAny) spawnHitBurst(tempPos, p.splash || 0xffb14a);
                     } else if (p.target && !p.target.dead) {
                         damageUnit(p.target, p.damage, p.color);
                         spawnHitBurst(p.target.pos, p.bolt ? 0xb56bff : 0xffe08a);
@@ -2608,6 +3293,15 @@
                 if (boss.auraInner) boss.auraInner.scale.setScalar(bs * (1 + Math.sin(t * 5 + 1) * 0.09));
                 if (boss.auraSprite) boss.auraSprite.material.opacity = 0.20 + Math.sin(t * 4.2) * 0.07;
             }
+            // Special hero glows + gently floating nameplates
+            for (let i = 0; i < allies.length; i++) {
+                const a = allies[i];
+                if (!a || a.dead || !a.isHero) continue;
+                if (a.leaderOuterRing) a.leaderOuterRing.scale.setScalar(1 + Math.sin(t * 3.4 + i) * 0.07);
+                if (a.auraSprite) a.auraSprite.material.opacity = 0.28 + Math.sin(t * 4.2 + i * 1.3) * 0.09;
+                if (a.nameplate) a.nameplate.position.y = (a.nameplateBaseY || 3) + Math.sin(t * 2.2 + (a.nameplatePhase || 0)) * 0.07;
+                if (a.heroAuraRing) a.heroAuraRing.material.opacity = 0.22 + Math.sin(t * 2.6) * 0.07;
+            }
         }
 
         // ============================================================
@@ -2616,13 +3310,17 @@
         const DASH_RANGE = 9.2;      // forward sweep reach
         const DASH_DIST = 9.0;       // dash distance
 
-        function triggerLeaderSkill() {
+        function triggerLeaderSkill(forcedDir) {
             if (!gameStarted || gameOver || phase !== 'battle' || !leader || leader.dead || skillCooldown > 0) return;
             skillCooldown = SKILL_MAX_CD * cdrMul();
 
-            // Direction: current drag direction if any, else facing
+            // Direction: forced (AUTO AI) > current drag direction > facing
             let dir = tmpV1.set(0, 0, 0);
-            if (joystickActive && Math.hypot(joystickVector.x, joystickVector.y) > 0.2) {
+            if (forcedDir) {
+                dir.set(forcedDir.x, 0, forcedDir.z);
+                if (dir.lengthSq() < 0.0001) dir.set(Math.sin(leader.facing), 0, Math.cos(leader.facing));
+                dir.normalize();
+            } else if (joystickActive && Math.hypot(joystickVector.x, joystickVector.y) > 0.2) {
                 dir.set(joystickVector.x, 0, joystickVector.y).normalize();
             } else {
                 dir.set(Math.sin(leader.facing), 0, Math.cos(leader.facing));
@@ -2697,19 +3395,140 @@
         // ============================================================
         //  Update: leader / allies / enemies / boss
         // ============================================================
+        // ============================================================
+        //  AUTO 자동전투 AI: optimal range 유지 · 저체력 카이팅 · 보스 강타 회피 · 측면 스트레이프
+        // ============================================================
+        function computeAutoMove(dt, targets) {
+            if (!leader || leader.dead) return null;
+            // 1) Avoid the boss smash warning ring
+            if (boss && !boss.dead && boss.isSmashing) {
+                const bx = leader.pos.x - boss.pos.x, bz = leader.pos.z - boss.pos.z;
+                const bd = Math.hypot(bx, bz);
+                const dangerR = boss.smashRadius + 2.0;
+                if (bd < dangerR) {
+                    const inv = 1 / Math.max(0.001, bd);
+                    return { x: bx * inv, y: bz * inv };
+                }
+            }
+            // 2) Nearest target
+            let near = null, nearD = Infinity;
+            for (let i = 0; i < targets.length; i++) {
+                const t = targets[i];
+                if (!t || t.dead) continue;
+                const d = Math.hypot(t.pos.x - leader.pos.x, t.pos.z - leader.pos.z);
+                if (d < nearD) { nearD = d; near = t; }
+            }
+            if (!near) return null;
+            const dx = near.pos.x - leader.pos.x, dz = near.pos.z - leader.pos.z;
+            const d = Math.max(0.001, Math.hypot(dx, dz));
+            const ux = dx / d, uz = dz / d;
+            autoOrbitTimer -= dt;
+            if (autoOrbitTimer <= 0) {
+                autoOrbitTimer = 2.4 + Math.random() * 2.2;
+                if (Math.random() < 0.5) autoOrbitDir = -autoOrbitDir;
+            }
+            // Flip orbit when hugging the arena edge so the leader does not stall on the wall
+            if ((leader.pos.x > ARENA.xMax - 3 && uz * autoOrbitDir > 0) || (leader.pos.x < ARENA.xMin + 3 && uz * autoOrbitDir < 0)) autoOrbitDir = -autoOrbitDir;
+            const px = -uz * autoOrbitDir, pz = ux * autoOrbitDir;
+            const hpRatio = leader.hp / leader.maxHp;
+            // 3) Low HP: kite away + sidestep
+            if (hpRatio < 0.3) {
+                const vx = -ux * 1.0 + px * 0.85;
+                const vz = -uz * 1.0 + pz * 0.85 + 0.25;
+                const vl = Math.hypot(vx, vz) || 1;
+                return { x: vx / vl, y: vz / vl };
+            }
+            // 4) Optimal range band around the leader's melee reach
+            const opt = leader.attackRange * 0.82;
+            let vx, vz, vl;
+            if (d > opt + 0.6) {
+                vx = ux + px * 0.28; vz = uz + pz * 0.28;
+                vl = Math.hypot(vx, vz) || 1;
+                return { x: vx / vl, y: vz / vl };
+            }
+            if (d < opt * 0.52) {
+                vx = -ux * 0.9 + px * 0.5; vz = -uz * 0.9 + pz * 0.5;
+                vl = Math.hypot(vx, vz) || 1;
+                return { x: vx / vl, y: vz / vl };
+            }
+            // In the pocket: circle around the target while holding the range band
+            const err = d - opt;
+            vx = ux * err * 0.35 + px * 0.9;
+            vz = uz * err * 0.35 + pz * 0.9;
+            vl = Math.hypot(vx, vz) || 1;
+            return { x: vx / vl, y: vz / vl };
+        }
+
+        // AUTO: smart 돌진검기 / 치유함성 usage
+        function updateAutoSkills(enemyList) {
+            if (!autoBattle || !leader || leader.dead || phase !== 'battle' || gameOver) return;
+            // 치유함성: leader low OR several nearby allies injured
+            if (healCooldown <= 0) {
+                const hpRatio = leader.hp / leader.maxHp;
+                const R = healRadius();
+                let injured = 0, nearAllies = 0;
+                for (let i = 0; i < allies.length; i++) {
+                    const a = allies[i];
+                    if (!a || a.dead) continue;
+                    if (a.pos.distanceTo(leader.pos) <= R) {
+                        nearAllies++;
+                        if (a.hp / a.maxHp < 0.62) injured++;
+                    }
+                }
+                if (hpRatio < 0.55 || injured >= 2 || (injured >= 1 && hpRatio < 0.8 && nearAllies <= 4)) triggerHealShout();
+            }
+            // 돌진검기: dense enemy cluster inside the sweep range (or an adjacent elite)
+            if (skillCooldown <= 0 && enemyList.length) {
+                if (boss && !boss.dead && boss.isSmashing) return; // don't dash into the smash
+                const R = DASH_RANGE * 0.92;
+                let best = null, bestScore = 0, bx = 0, bz = 0;
+                for (let i = 0; i < enemyList.length; i++) {
+                    const t = enemyList[i];
+                    if (!t || t.dead) continue;
+                    const dx = t.pos.x - leader.pos.x, dz = t.pos.z - leader.pos.z;
+                    const d = Math.hypot(dx, dz);
+                    if (d > R + (t.radius || 0)) continue;
+                    let cluster = 0;
+                    for (let k = 0; k < enemyList.length; k++) {
+                        const o = enemyList[k];
+                        if (!o || o.dead) continue;
+                        if (Math.hypot(o.pos.x - t.pos.x, o.pos.z - t.pos.z) <= 4.4 + (o.radius || 0)) cluster++;
+                    }
+                    const score = cluster + (t.isBoss ? 1.5 : 0);
+                    if (score > bestScore) { bestScore = score; best = t; bx = dx; bz = dz; }
+                }
+                if (best && (bestScore >= 2.5 || best.pos.distanceTo(leader.pos) <= leader.attackRange + 1.2)) {
+                    triggerLeaderSkill({ x: bx, z: bz });
+                }
+            }
+        }
+
         function updateLeader(dt, targets) {
             let moveX = 0, moveZ = 0, hasInput = false;
+            let manual = false;
             if (joystickActive) {
                 moveX = joystickVector.x;
                 moveZ = joystickVector.y;
-                if (Math.hypot(moveX, moveZ) > 0.1) hasInput = true;
+                if (Math.hypot(moveX, moveZ) > 0.1) { hasInput = true; manual = true; }
             } else {
                 const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
                 const kz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
                 if (kx !== 0 || kz !== 0) {
                     const kl = Math.hypot(kx, kz);
                     moveX = kx / kl; moveZ = kz / kl;
+                    hasInput = true; manual = true;
+                }
+            }
+
+            // AUTO steering runs only while there is no manual drag/keys — dragging overrides instantly
+            autoActive = false;
+            if (!manual && autoBattle && targets.length) {
+                const ai = computeAutoMove(dt, targets);
+                if (ai) {
+                    const amp = 0.78;
+                    moveX = ai.x * amp; moveZ = ai.y * amp;
                     hasInput = true;
+                    autoActive = true;
                 }
             }
 
@@ -2753,8 +3572,8 @@
                 if (leader.vel.x * leader.vel.x + leader.vel.z * leader.vel.z > 1) moving = true;
             }
 
-            // Direction arrow indicator under leader
-            const targetOpacity = (hasInput && !leader.skillDash) ? 1 : 0;
+            // Direction arrow indicator under leader (manual steering only)
+            const targetOpacity = (hasInput && manual && !leader.skillDash) ? 1 : 0;
             leader.arrowOpacity += (targetOpacity - leader.arrowOpacity) * Math.min(1, dt * 14);
             if (leader.dirArrow) {
                 const tt = performance.now() * 0.012;
@@ -2807,17 +3626,16 @@
                 let engage = null;
                 let hasDest = false;
                 const dest = tmpV1;
+                const slot = ally.isHero ? (HERO_SLOTS[ally.heroId] || FORMATION_FALLBACK) : (formationSlots[ally.slot] || FORMATION_FALLBACK);
 
                 if (currentCommand === 'charge') {
                     if (target) { dest.set(target.pos.x, 0, target.pos.z); hasDest = true; engage = target; }
                     else { dest.set(leader.pos.x, 0, leader.pos.z - 14); hasDest = true; }
                 } else if (currentCommand === 'gather') {
-                    const slot = formationSlots[ally.slot] || FORMATION_FALLBACK;
                     dest.set(leader.pos.x + slot.x, 0, leader.pos.z + slot.z);
                     hasDest = true;
                     if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 4.5) engage = target;
                 } else {
-                    const slot = formationSlots[ally.slot] || FORMATION_FALLBACK;
                     dest.set(leader.pos.x + slot.x * 0.8, 0, leader.pos.z + slot.z + 8);
                     hasDest = true;
                     if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 0.6) engage = target;
@@ -2829,17 +3647,23 @@
                     ally.facing = lerpAngle(ally.facing, Math.atan2(engage.pos.x - ally.pos.x, engage.pos.z - ally.pos.z), Math.min(1, dt * 12));
                     if (ally.attackCooldown <= 0) {
                         ally.attackCooldown = ally.attackInterval;
-                        playUnitAttack(ally, ally.kind === 'barbarian' ? 0.98 : 1.12);
+                        playUnitAttack(ally, (ally.kind === 'barbarian' || ally.heroId === 'brak') ? 0.98 : 1.12);
                         if (ally.ranged) {
                             spawnProjectile(ally, engage);
                         } else {
                             const base = ally.damage * (buffed ? 1.2 : 1);
                             const hits = pickCleaveTargets(ally, engage, enemyList, ally.attackRange + 0.45, ally.cleaveCos, ally.cleaveMax);
+                            const hitColor = ally.heroId === 'garen' ? '#8fefff' : (ally.heroId === 'brak' ? '#ff8f84' : '#7fd3ff');
+                            const burstColor = ally.heroId === 'garen' ? 0x5fe7ff : (ally.heroId === 'brak' ? 0xff5a48 : 0x7fd3ff);
+                            let dealtTotal = 0;
                             for (let h = 0; h < hits.length; h++) {
-                                damageUnit(hits[h], h === 0 ? base : base * ally.cleaveRatio, '#7fd3ff');
-                                spawnHitBurst(hits[h].pos, 0x7fd3ff);
+                                dealtTotal += damageUnit(hits[h], h === 0 ? base : base * ally.cleaveRatio, hitColor);
+                                spawnHitBurst(hits[h].pos, burstColor);
                             }
-                            spawnSlashArc(ally.pos, ally.facing, ally.attackRange * 0.99, ally.kind === 'barbarian' ? 0xffa040 : 0x7fd3ff);
+                            if (ally.heroId === 'brak') applyLifesteal(ally, dealtTotal);
+                            const arcColor = (ally.kind === 'barbarian' || ally.heroId === 'brak') ? 0xffa040 : (ally.heroId === 'garen' ? 0x5fe7ff : 0x7fd3ff);
+                            if (ally.heroId === 'garen') spawnSlashArc(ally.pos, ally.facing, ally.attackRange * 1.02, 0x5fe7ff);
+                            else spawnSlashArc(ally.pos, ally.facing, ally.attackRange * 0.99, arcColor);
                         }
                     }
                 } else if (hasDest) {
@@ -2870,6 +3694,116 @@
             }
         }
         const FORMATION_FALLBACK = new THREE.Vector3(0, 0, 10);
+
+        // ============================================================
+        //  Special hero abilities
+        //  가렌: 패시브 오라(damageUnit) + 광역 방패 강타 · 리나: 공속 펄스 + 대형 화염구 · 브락: 흡혈 + 회전 베기
+        // ============================================================
+        function updateHeroAbilities(dt, enemyList) {
+            for (let i = 0; i < allies.length; i++) {
+                const h = allies[i];
+                if (!h || h.dead || !h.isHero) continue;
+                const def = h.heroDef;
+                if (!def) continue;
+                if (def.id === 'garen') {
+                    h.bashTimer -= dt;
+                    if (h.bashTimer <= 0) {
+                        let near = null, nd = Infinity;
+                        for (let k = 0; k < enemyList.length; k++) {
+                            const e = enemyList[k];
+                            if (!e || e.dead) continue;
+                            const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z);
+                            if (d < nd) { nd = d; near = e; }
+                        }
+                        if (near && nd <= 5.8) {
+                            h.bashTimer = def.bashEvery;
+                            h.facing = Math.atan2(near.pos.x - h.pos.x, near.pos.z - h.pos.z);
+                            const bashAct = (h.actions.attacks && h.actions.attacks.length) ? h.actions.attacks[1 % h.actions.attacks.length] : null;
+                            const bdur = playOneShot(h, bashAct, false, 0.95);
+                            h.animLock = Math.max(0.35, Math.min((bdur || 0.4) * 0.8, 0.55));
+                            const base = h.damage * (h.auraTime > 0 ? 1.2 : 1) * 1.55;
+                            for (let k = 0; k < enemyList.length; k++) {
+                                const e = enemyList[k];
+                                if (!e || e.dead) continue;
+                                const dx = e.pos.x - h.pos.x, dz = e.pos.z - h.pos.z;
+                                const d = Math.hypot(dx, dz);
+                                if (d <= 5.0 + (e.radius || 0)) {
+                                    damageUnit(e, base, '#8fefff');
+                                    if (!e.dead) {
+                                        const inv = 1 / Math.max(0.01, d);
+                                        const force = e.isBoss ? 1.2 : 3.4;
+                                        e.pos.x += dx * inv * force; e.pos.z += dz * inv * force;
+                                        clampPos(e.pos);
+                                    }
+                                    spawnHitBurst(e.pos, 0x5fe7ff);
+                                }
+                            }
+                            spawnShockwave(h.pos, 0x5fe7ff, 5.6, 0.5);
+                            spawnSlashArc(h.pos, h.facing, 5.0, 0x5fe7ff);
+                            addShake(0.16, 0.22);
+                        }
+                    }
+                } else if (def.id === 'lina') {
+                    h.pulseTimer -= dt;
+                    if (h.pulseTimer <= 0) {
+                        h.pulseTimer = def.pulseEvery;
+                        const R = def.pulseRadius;
+                        spawnShockwave(h.pos, 0xc07bff, R, 0.75);
+                        const gp = tmpV3.set(h.pos.x, 0, h.pos.z);
+                        spawnShockwave(gp, 0xffd75e, R * 0.86, 0.85);
+                        const all = [leader].concat(allies);
+                        for (let k = 0; k < all.length; k++) {
+                            const a = all[k];
+                            if (!a || a.dead) continue;
+                            if (a.pos.distanceTo(h.pos) <= R) {
+                                a.auraTime = Math.max(a.auraTime, def.pulseDuration);
+                                if (a.buffRing) a.buffRing.visible = true;
+                            }
+                        }
+                    }
+                } else if (def.id === 'brak') {
+                    h.spinTimer -= dt;
+                    if (h.spinTimer <= 0) {
+                        let near = null, nd = Infinity;
+                        for (let k = 0; k < enemyList.length; k++) {
+                            const e = enemyList[k];
+                            if (!e || e.dead) continue;
+                            const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z);
+                            if (d < nd) { nd = d; near = e; }
+                        }
+                        if (near && nd <= 6.4) {
+                            h.spinTimer = def.spinEvery;
+                            const act = (h.actions && h.actions.spin) ? h.actions.spin : null;
+                            const sdur = act ? playOneShot(h, act, false, 1.0) : 0;
+                            h.animLock = Math.max(0.4, Math.min((sdur || 0.45) * 0.8, 0.6));
+                            const base = h.damage * (h.auraTime > 0 ? 1.2 : 1) * def.spinMul;
+                            let dealtTotal = 0;
+                            for (let k = 0; k < enemyList.length; k++) {
+                                const e = enemyList[k];
+                                if (!e || e.dead) continue;
+                                const dx = e.pos.x - h.pos.x, dz = e.pos.z - h.pos.z;
+                                const d = Math.hypot(dx, dz);
+                                if (d <= def.spinRadius + (e.radius || 0)) {
+                                    dealtTotal += damageUnit(e, base, '#ff8f84');
+                                    if (!e.dead) {
+                                        const inv = 1 / Math.max(0.01, d);
+                                        const force = e.isBoss ? 1.0 : 2.4;
+                                        e.pos.x += dx * inv * force; e.pos.z += dz * inv * force;
+                                        clampPos(e.pos);
+                                    }
+                                    spawnHitBurst(e.pos, 0xff5a48);
+                                }
+                            }
+                            applyLifesteal(h, dealtTotal);
+                            spawnShockwave(h.pos, 0xff4b5c, def.spinRadius + 0.6, 0.45);
+                            spawnSlashArc(h.pos, h.facing, def.spinRadius, 0xff5a48);
+                            spawnSlashArc(h.pos, h.facing + Math.PI, def.spinRadius, 0xff8a6a);
+                            addShake(0.14, 0.2);
+                        }
+                    }
+                }
+            }
+        }
 
         // Keep bodies from stacking into one blob (all alive units, boss pushes lightly)
         function separateUnits() {
@@ -3063,12 +3997,8 @@
         function updateRecordLine(el, withRun, runLabel) {
             if (!el) return;
             const parts = [];
-            if (withRun && saveData.run.stage > 1) {
-                const cfg = getStageConfig(saveData.run.stage);
-                parts.push((runLabel || '현재 원정') + ' <b>STAGE ' + saveData.run.stage + ' · ' + cfg.title + '</b>');
-            }
-            if (saveData.bestStage > 0) parts.push('최고 기록 <b>STAGE ' + saveData.bestStage + '</b>');
-            else parts.push('아직 클리어 기록 없음');
+            parts.push('점령 <b>' + saveData.captured.length + ' / ' + TERRITORIES.length + '</b>');
+            parts.push('특수 영웅 <b>' + saveData.heroes.length + ' / ' + HEROES.length + '</b>');
             if (saveData.totalWins > 0) parts.push('누적 승리 <b>' + saveData.totalWins + '회</b>');
             parts.push('보유 골드 <b>' + saveData.gold + '💰</b>');
             el.innerHTML = parts.join(' · ');
@@ -3099,11 +4029,11 @@
         }
 
         // ============================================================
-        //  Reward 3-pick logic
+        //  Reward 3-pick logic (territory-flavored bias)
         // ============================================================
-        function rollRewardCards() {
-            const nextStage = saveData.run.stage;
-            const counts = getAllyCounts(nextStage, saveData.run.bonus);
+        function rollRewardCards(territory) {
+            const tier = territory ? Math.max(1, territory.tier) : 1;
+            const counts = getAllyCounts(tier, saveData.run.bonus);
             const totalAllies = counts.shield + counts.sword + counts.archer + counts.barbarian + counts.mage;
             const pool = REWARD_POOL.filter(function (c) {
                 if (!c.allyAdd) return true;
@@ -3116,11 +4046,22 @@
                 const j = Math.floor(Math.random() * (i + 1));
                 const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
             }
-            return arr.slice(0, 3);
+            const picks = arr.slice(0, 3);
+            const bias = territory && territory.rewardBias;
+            const match = function (c) {
+                if (bias === 'ranged') return c.id === 'archer2' || c.id === 'mage1';
+                if (bias === 'troops') return !!c.allyAdd;
+                return false;
+            };
+            if (bias && !picks.some(match)) {
+                const cand = arr.filter(function (c) { return match(c) && picks.indexOf(c) === -1; });
+                if (cand.length) picks[2] = cand[0];
+            }
+            return picks;
         }
 
         function renderRewardCards() {
-            rewardCards = rollRewardCards();
+            rewardCards = rollRewardCards(currentTerritory);
             rewardPicked = -1;
             rewardCardsEl.innerHTML = '';
             rewardCards.forEach(function (c, i) {
@@ -3137,8 +4078,15 @@
             });
             rewardNextBtn.style.display = 'none';
             rewardNextBtn.classList.remove('shown');
-            const nextCfg = getStageConfig(saveData.run.stage);
-            rewardNextBtn.textContent = '⚔ STAGE ' + saveData.run.stage + ' · ' + nextCfg.title + ' 도전';
+            rewardNextBtn.textContent = '🗺 지도로 돌아가기';
+            const mapBtn = document.getElementById('reward-map-btn');
+            if (mapBtn) { mapBtn.disabled = true; mapBtn.style.opacity = '0.4'; }
+        }
+
+        function afterRewardContinue() {
+            if (pendingHeroUnlock) { showHeroUnlock(pendingHeroUnlock); return; }
+            if (saveData.victory) { showVictory(); return; }
+            showMap();
         }
 
         function pickReward(i) {
@@ -3153,12 +4101,22 @@
                 nodes[k].classList.add(k === i ? 'picked' : 'dim');
                 nodes[k].disabled = true;
             }
-            const nextCfg = getStageConfig(saveData.run.stage);
-            rewardNextBtn.textContent = '⚔ STAGE ' + saveData.run.stage + ' · ' + nextCfg.title + ' 도전';
-            rewardNextBtn.style.display = 'block';
-            rewardNextBtn.classList.add('shown');
+            const mapBtn = document.getElementById('reward-map-btn');
+            if (mapBtn) { mapBtn.disabled = false; mapBtn.style.opacity = '1'; }
             updateRecordLine(rewardRecordEl, true, '다음 원정');
-            console.log('[legion-3d] reward picked: ' + c.id + ' (' + c.title + ') nextStage=' + saveData.run.stage);
+            console.log('[legion-3d] reward picked: ' + c.id + ' (' + c.title + ')');
+            // Auto-pop the hero unlock / victory celebration right after the reward pick
+            if (pendingHeroUnlock) {
+                rewardNextBtn.style.display = 'none';
+                window.setTimeout(function () { if (phase === 'reward') showHeroUnlock(pendingHeroUnlock); }, 650);
+            } else if (saveData.victory) {
+                rewardNextBtn.style.display = 'none';
+                window.setTimeout(function () { if (phase === 'reward') showVictory(); }, 650);
+            } else {
+                rewardNextBtn.textContent = '🗺 지도로 돌아가기';
+                rewardNextBtn.style.display = 'block';
+                rewardNextBtn.classList.add('shown');
+            }
         }
 
         // ============================================================
@@ -3246,6 +4204,7 @@
         //  Game loop
         // ============================================================
         let lastAllyCount = -1, lastEnemyCount = -1, lastLeaderHp = -1, lastBossHp = -1;
+        let hudTick = 0;
 
         function updateGame(dt) {
             if (!gameStarted) return;
@@ -3280,7 +4239,7 @@
             // Aura indicator
             const auraT = (leader && !leader.dead) ? leader.auraTime : 0;
             if (auraT > 0) {
-                const txt = '✨ 함성 ' + auraT.toFixed(1) + 's';
+                const txt = '✨ 가속 ' + auraT.toFixed(1) + 's';
                 if (auraIndEl.textContent !== txt) auraIndEl.textContent = txt;
             } else if (auraIndEl.textContent) {
                 auraIndEl.textContent = '';
@@ -3295,16 +4254,20 @@
             if (leader && !leader.dead) allyTargets.push(leader);
             for (let i = 0; i < allies.length; i++) if (!allies[i].dead) allyTargets.push(allies[i]);
 
-            // 1. Leader
-            if (!leader.dead) updateLeader(dt, enemyList);
+            // 1. Leader (+ AUTO skill logic)
+            if (!leader.dead) {
+                updateAutoSkills(enemyList);
+                updateLeader(dt, enemyList);
+            }
             if (leader.dead) {
                 triggerDefeat();
                 updateCamera(dt);
                 return;
             }
 
-            // 2. Allies
+            // 2. Allies + special hero abilities
             updateAllies(dt, enemyList);
+            updateHeroAbilities(dt, enemyList);
 
             // 3. Enemies
             updateEnemies(dt, allyTargets);
@@ -3329,6 +4292,8 @@
             // 7. HUD
             const aliveAllies = allies.length + 1;
             if (aliveAllies !== lastAllyCount) { allyCountEl.innerText = String(aliveAllies); lastAllyCount = aliveAllies; }
+            hudTick++;
+            if (hudTick % 12 === 0) renderHudHeroes();
             const totalEnemiesLeft = enemies.length + (boss ? 1 : 0);
             if (totalEnemiesLeft !== lastEnemyCount) { enemyCountEl.innerText = String(totalEnemiesLeft); lastEnemyCount = totalEnemiesLeft; }
 
@@ -3371,14 +4336,18 @@
             if (joystickActive) joyEnd(joystickPointerId);
             if (leader && !leader.dead) killUnit(leader);
             const survivors = allies.filter(function (a) { return !a.dead; }).length;
-            document.getElementById('fail-stage').innerText = String(currentStage);
+            const node = currentTerritory || TERRITORY_MAP.plains;
+            document.getElementById('fail-stage').innerText = node.icon + ' ' + node.name;
             document.getElementById('fail-boss').innerText = stageCfg.title;
             document.getElementById('fail-time').innerText = Math.round(playTime) + '초';
             document.getElementById('fail-allies').innerText = survivors + '명';
-            document.getElementById('fail-best').innerText = saveData.bestStage > 0 ? 'STAGE ' + saveData.bestStage : '-';
+            document.getElementById('fail-best').innerText = saveData.captured.length + ' / ' + TERRITORIES.length;
             document.getElementById('fail-gold').innerText = saveData.gold + ' 💰';
+            const fr = document.getElementById('fail-reset-btn');
+            fr.classList.remove('confirm');
+            fr.textContent = '새로 시작';
             resultOverlay.style.display = 'flex';
-            console.log('[legion-3d] defeat stage=' + currentStage + ' time=' + Math.round(playTime) + 's allies=' + survivors);
+            console.log('[legion-3d] defeat territory=' + node.id + ' time=' + Math.round(playTime) + 's allies=' + survivors);
         }
 
         function triggerStageClear() {
@@ -3389,24 +4358,48 @@
             if (joystickActive) joyEnd(joystickPointerId);
             const finalTime = Math.round(playTime);
             const survivors = allies.filter(function (a) { return !a.dead; }).length + ((leader && !leader.dead) ? 1 : 0);
-            const goldGain = 100 + currentStage * 50 + survivors * 10;
-            const run = saveData.run;
-            if (currentStage > saveData.bestStage) saveData.bestStage = currentStage;
+            const node = currentTerritory || TERRITORY_MAP.plains;
+            const tier = node.tier || 1;
+            const goldGain = 100 + tier * 50 + survivors * 10 + (node.goldBonus || 0);
+            const firstCapture = saveData.captured.indexOf(node.id) === -1;
+            if (firstCapture) saveData.captured.push(node.id);
             saveData.totalWins += 1;
             saveData.totalGold += goldGain;
             saveData.gold += goldGain;
-            run.gold += goldGain;
-            run.kills += battleKills;
-            run.stage = currentStage + 1;
+            saveData.totalTime += finalTime;
             if (!saveData.bestTime || finalTime < saveData.bestTime) saveData.bestTime = finalTime;
+
+            // Special hero unlock milestones (enemy territories captured: 2 / 4 / 5)
+            pendingHeroUnlock = null;
+            if (firstCapture) {
+                const enemyN = enemyCapturedCount();
+                for (let i = 0; i < HEROES.length; i++) {
+                    const h = HEROES[i];
+                    if (h.threshold === enemyN && saveData.heroes.indexOf(h.id) === -1) {
+                        saveData.heroes.push(h.id);
+                        pendingHeroUnlock = h;
+                        break;
+                    }
+                }
+                HEROES.forEach(function (h) {
+                    if (enemyN >= h.threshold && saveData.heroes.indexOf(h.id) === -1) saveData.heroes.push(h.id);
+                });
+                if (node.final) saveData.victory = true;
+            }
             persistSave();
 
-            document.getElementById('reward-kicker').innerText = 'STAGE ' + currentStage + ' CLEAR · ' + stageCfg.land;
-            document.getElementById('reward-title').innerText = stageCfg.title + ' 격파!';
+            document.getElementById('reward-kicker').innerText = node.icon + ' ' + node.name + ' 점령! · 적 거점 ' + enemyCapturedCount() + '곳';
+            document.getElementById('reward-title').innerText = node.name + ' 점령!';
             document.getElementById('res-time').innerText = finalTime + '초';
             document.getElementById('res-allies').innerText = survivors + '명';
             document.getElementById('res-gold').innerText = '+' + goldGain;
             document.getElementById('res-kills').innerText = String(battleKills);
+            const promptEl = document.getElementById('reward-prompt');
+            if (pendingHeroUnlock) {
+                promptEl.innerHTML = '★ 특수 영웅 <b>' + pendingHeroUnlock.name + '</b> 합류 예정! · 보상을 <b>하나</b> 선택하세요';
+            } else {
+                promptEl.innerHTML = '보상을 <b>하나</b> 선택해 부대를 성장시키세요';
+            }
             renderRewardCards();
             updateRecordLine(rewardRecordEl, true, '다음 원정');
             const rReset = document.getElementById('reward-reset-btn');
@@ -3416,7 +4409,7 @@
             rewardOverlay.scrollTop = 0;
             updateGoldHud();
             updateTitleUI();
-            console.log('[legion-3d] stage clear stage=' + currentStage + ' time=' + finalTime + 's survivors=' + survivors + ' gold=' + goldGain + ' kills=' + battleKills);
+            console.log('[legion-3d] territory captured id=' + node.id + ' name=' + node.name + ' time=' + finalTime + 's survivors=' + survivors + ' gold=' + goldGain + ' kills=' + battleKills + ' enemyCaptured=' + enemyCapturedCount() + ' heroes=' + saveData.heroes.join(',') + (pendingHeroUnlock ? ' unlock=' + pendingHeroUnlock.id : ''));
         }
 
         // ============================================================
@@ -3584,6 +4577,7 @@
                 else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = true;
                 else if (!e.repeat && (k === 'q' || k === 'Q')) triggerLeaderSkill();
                 else if (!e.repeat && (k === 'e' || k === 'E')) triggerHealShout();
+                else if (!e.repeat && (k === 'r' || k === 'R')) { if (gameStarted && phase === 'battle') setAutoBattle(!autoBattle); }
             });
             window.addEventListener('keyup', function (e) {
                 const k = e.key;
@@ -3609,13 +4603,14 @@
             }
         }
 
-        function bindResetButton(btn, onReset) {
+        function bindResetButton(btn, onReset, normalLabel) {
+            const label = normalLabel || '새로 시작';
             let armedUntil = 0;
             let timer = 0;
             const disarm = function () {
                 armedUntil = 0;
                 btn.classList.remove('confirm');
-                btn.textContent = '새로 시작';
+                btn.textContent = label;
                 if (timer) { window.clearTimeout(timer); timer = 0; }
             };
             btn.addEventListener('click', function () {
@@ -3633,16 +4628,95 @@
             });
         }
 
+        // ============================================================
+        //  Territory / hero / AUTO UI
+        // ============================================================
+        function territoryById(id) { return TERRITORY_MAP[id] || null; }
+        function isCaptured(id) { return saveData.captured.indexOf(id) !== -1; }
+        function isAttackable(node) {
+            if (!node || isCaptured(node.id)) return false;
+            for (let i = 0; i < node.links.length; i++) if (isCaptured(node.links[i])) return true;
+            return false;
+        }
+        function nextTargetTerritory() {
+            for (let i = 0; i < TERRITORIES.length; i++) if (isAttackable(TERRITORIES[i])) return TERRITORIES[i];
+            return null;
+        }
+        function hideAllOverlays() {
+            loadingOverlay.style.display = 'none';
+            rewardOverlay.style.display = 'none';
+            resultOverlay.style.display = 'none';
+            document.getElementById('map-overlay').style.display = 'none';
+            document.getElementById('hero-overlay').style.display = 'none';
+            document.getElementById('victory-overlay').style.display = 'none';
+        }
+        function formatDuration(sec) {
+            const s = Math.max(0, Math.round(sec));
+            const m = Math.floor(s / 60);
+            if (m <= 0) return s + '초';
+            const r = s % 60;
+            return m + '분 ' + (r > 0 ? r + '초' : '');
+        }
+
+        let lastHeroBadgeKey = '';
+        function renderHudHeroes(force) {
+            const box = document.getElementById('hud-heroes');
+            if (!box) return;
+            if (!saveData) return;
+            let key = saveData.heroes.join(',') + '|';
+            for (let h = 0; h < saveData.heroes.length; h++) {
+                const id = saveData.heroes[h];
+                let alive = true;
+                for (let i = 0; i < allies.length; i++) { if (allies[i].heroId === id) { alive = !allies[i].dead; break; } }
+                key += id + (alive ? '1' : '0');
+            }
+            if (!force && key === lastHeroBadgeKey) return;
+            lastHeroBadgeKey = key;
+            box.innerHTML = '';
+            saveData.heroes.forEach(function (id) {
+                const hd = HERO_MAP[id];
+                if (!hd) return;
+                let alive = true;
+                for (let i = 0; i < allies.length; i++) { if (allies[i].heroId === id) { alive = !allies[i].dead; break; } }
+                const sp = document.createElement('span');
+                sp.className = 'hero-chip ' + hd.chipClass + (alive ? '' : ' dead');
+                sp.textContent = hd.tag;
+                box.appendChild(sp);
+            });
+        }
+
+        function updateAutoButton() {
+            const b = document.getElementById('btn-auto');
+            if (!b) return;
+            const st = document.getElementById('auto-state');
+            b.classList.toggle('on', autoBattle);
+            b.setAttribute('aria-pressed', autoBattle ? 'true' : 'false');
+            if (st) st.textContent = autoBattle ? 'ON' : 'OFF';
+        }
+        function setAutoBattle(on) {
+            autoBattle = !!on;
+            if (saveData) { saveData.autoBattle = autoBattle; persistSave(); }
+            updateAutoButton();
+            console.log('[legion-3d] AUTO ' + (autoBattle ? 'ON' : 'OFF'));
+        }
+
         function updateTitleUI() {
             if (!saveData) return;
             updateRecordLine(titleRecordEl, true);
             updateGoldHud();
             if (!startBtn) return;
             if (assetsReady) {
-                const run = saveData.run;
-                const hasBonus = Object.keys(DEFAULT_BONUS).some(function (k) { return (run.bonus[k] || 0) > 0; });
-                const hasProgress = run.stage > 1 || hasBonus || saveData.gold > 0;
-                startBtn.textContent = hasProgress ? ('⚔ STAGE ' + run.stage + ' 이어서 시작') : '⚔ 전투 시작';
+                const mapBtn = document.getElementById('title-map-btn');
+                if (mapBtn) mapBtn.style.display = 'inline-block';
+                const next = nextTargetTerritory();
+                const hasProgress = saveData.totalWins > 0 || saveData.gold > 0 || saveData.captured.length > 1 || saveData.heroes.length > 0 || saveData.victory;
+                if (saveData.victory) {
+                    startBtn.textContent = '🏆 대륙 통일 — 다시 보기';
+                } else if (next) {
+                    startBtn.textContent = (hasProgress ? '⚔ 계속 출격 — ' : '⚔ 출격 — ') + next.icon + ' ' + next.name;
+                } else {
+                    startBtn.textContent = '🗺 원정 지도';
+                }
                 titleResetBtn.style.display = hasProgress ? 'inline-block' : 'none';
             }
         }
@@ -3652,25 +4726,248 @@
             phase = 'title';
             gameStarted = false;
             gameOver = false;
+            currentTerritory = null;
             document.body.classList.remove('playing');
-            rewardOverlay.style.display = 'none';
-            resultOverlay.style.display = 'none';
+            hideAllOverlays();
             loadingOverlay.style.display = 'flex';
             updateTitleUI();
             placeJoystickIdle();
             clock.getDelta();
         }
 
+        function showMap() {
+            if (joystickActive) joyEnd(joystickPointerId);
+            clearBattlefield();
+            phase = 'map';
+            gameStarted = false;
+            gameOver = false;
+            document.body.classList.remove('playing');
+            hideAllOverlays();
+            selectedMapNodeId = null;
+            const next = nextTargetTerritory();
+            if (next) selectedMapNodeId = next.id;
+            document.getElementById('map-overlay').style.display = 'flex';
+            renderMap();
+            clock.getDelta();
+        }
+
+        function renderMap() {
+            if (!saveData) return;
+            const enemyN = enemyCapturedCount();
+            document.getElementById('map-captured-count').textContent = saveData.captured.length + ' / ' + TERRITORIES.length;
+            document.getElementById('map-gold').textContent = '💰 ' + saveData.gold;
+            document.getElementById('map-hero-count').textContent = '★ 특수 영웅 ' + saveData.heroes.length + ' / ' + HEROES.length;
+
+            // Hero unlock tracker
+            document.getElementById('ht-fill').style.width = Math.min(100, (enemyN / 6) * 100) + '%';
+            const ticks = document.querySelectorAll('#map-overlay .ht-tick');
+            const thresholds = [2, 4, 5];
+            for (let i = 0; i < ticks.length && i < thresholds.length; i++) ticks[i].classList.toggle('reached', enemyN >= thresholds[i]);
+            const nextHero = HEROES.find(function (h) { return saveData.heroes.indexOf(h.id) === -1; });
+            const nextEl = document.getElementById('ht-next');
+            if (nextHero) {
+                nextEl.innerHTML = '다음: <b>' + nextHero.name + '</b> (적 거점 ' + Math.min(enemyN, nextHero.threshold) + '/' + nextHero.threshold + ')';
+            } else {
+                nextEl.innerHTML = '<b>모든 특수 영웅 합류 완료!</b>';
+            }
+            const heroBox = document.getElementById('ht-heroes');
+            heroBox.innerHTML = '';
+            HEROES.forEach(function (h) {
+                const un = saveData.heroes.indexOf(h.id) !== -1;
+                const d = document.createElement('div');
+                d.className = 'ht-hero ' + (un ? 'unlocked' : 'locked');
+                d.innerHTML = '<span class="hi">' + (un ? h.icon : '🔒') + '</span>' +
+                    '<span class="hb"><span class="hn">' + h.name + '</span>' +
+                    '<span class="hc">' + (un ? '✓ 합류 완료' : '적 거점 ' + h.threshold + '곳') + '</span></span>';
+                heroBox.appendChild(d);
+            });
+
+            // Roads (SVG curved paths between connected territories)
+            const svg = document.getElementById('map-roads');
+            let html = '';
+            ROAD_PATHS.forEach(function (p) {
+                const ca = isCaptured(p.a), cb = isCaptured(p.b);
+                let cls = 'locked';
+                if (ca && cb) cls = 'captured';
+                else if (ca || cb) cls = 'frontier';
+                html += '<path class="road-base" d="' + p.d + '"></path>';
+                html += '<path class="road-line ' + cls + '" d="' + p.d + '"></path>';
+            });
+            svg.innerHTML = html;
+
+            // Nodes
+            const wrap = document.getElementById('map-nodes');
+            let nh = '';
+            TERRITORIES.forEach(function (n) {
+                const cap = isCaptured(n.id);
+                const atk = isAttackable(n);
+                let cls = 'map-node';
+                if (cap) cls += ' captured';
+                else if (atk) cls += ' attackable';
+                else cls += ' locked';
+                if (n.final) cls += ' final';
+                if (selectedMapNodeId === n.id) cls += ' selected';
+                let status;
+                if (n.start) status = '🏰 아군 본거지';
+                else if (cap) status = '✔ 점령 완료';
+                else if (atk) status = n.final ? '⚔ 최종 결전' : '⚔ 출격 가능';
+                else status = '🔒 봉쇄';
+                nh += '<button type="button" class="' + cls + '" data-id="' + n.id + '" style="left:' + (n.x / 360 * 100).toFixed(2) + '%;top:' + (n.y / 460 * 100).toFixed(2) + '%;">' +
+                    '<span class="mn-emblem">' + n.icon + '</span>' +
+                    '<span class="mn-name">' + n.name + '</span>' +
+                    '<span class="mn-status">' + status + '</span></button>';
+            });
+            wrap.innerHTML = nh;
+            const nodeEls = wrap.querySelectorAll('.map-node');
+            for (let i = 0; i < nodeEls.length; i++) {
+                nodeEls[i].addEventListener('click', function (e) {
+                    onMapNodeClick(e.currentTarget.getAttribute('data-id'));
+                });
+            }
+
+            renderMapDetail();
+        }
+
+        function renderMapDetail() {
+            const detail = document.getElementById('map-detail');
+            const sel = selectedMapNodeId ? territoryById(selectedMapNodeId) : null;
+            if (!sel) {
+                const msg = saveData.victory ? '모든 거점을 점령했습니다. 새 원정을 시작해 보세요.' : '공격할 거점을 선택하세요.';
+                detail.innerHTML = '<div class="md-info"><span class="md-icon">🏆</span><div class="md-text"><div class="md-name">대륙 통일 달성!</div><div class="md-desc">' + msg + '</div></div></div>' +
+                    (saveData.victory ? '<button class="big-btn md-go interactive" id="map-go-btn">🏆 대륙 통일 보기</button>' : '');
+                const vgo = document.getElementById('map-go-btn');
+                if (vgo) vgo.addEventListener('click', function () { showVictory(); });
+                return;
+            }
+            const cap = isCaptured(sel.id);
+            const atk = isAttackable(sel);
+            let desc = '';
+            if (atk) {
+                const extras = [];
+                if (sel.rewardBias === 'troops') extras.push('💰 골드 보너스 +' + (sel.goldBonus || 150));
+                if (sel.rewardBias === 'ranged') extras.push('🏹 원거리 영입 보상 보장');
+                desc = (extras.length ? extras.join(' · ') + ' · ' : '') + sel.desc;
+            } else if (cap) {
+                desc = sel.start ? '원정대가 출발하는 아군의 시작 거점입니다.' : '✔ 이미 점령한 거점 — 수비대가 주둔 중입니다.';
+            } else {
+                desc = '🔒 인접한 아군 거점을 먼저 점령하세요. · ' + sel.desc;
+            }
+            let btn = '';
+            if (atk) {
+                btn = '<button class="big-btn md-go interactive" id="map-go-btn">' + (sel.final ? '👑 최종 결전 — ' : '⚔ 출격 — ') + sel.icon + ' ' + sel.name + '</button>';
+            }
+            detail.innerHTML = '<div class="md-info"><span class="md-icon">' + sel.icon + '</span>' +
+                '<div class="md-text"><div class="md-name">' + sel.name + ' <span class="md-diff">' + sel.difficulty + '</span></div>' +
+                '<div class="md-desc' + (atk || cap ? '' : ' locked') + '">' + desc + '</div></div></div>' + btn;
+            const go = document.getElementById('map-go-btn');
+            if (go) go.addEventListener('click', function () { if (isAttackable(sel)) startTerritory(sel.id); });
+        }
+
+        function onMapNodeClick(id) {
+            const node = territoryById(id);
+            if (!node) return;
+            if (selectedMapNodeId === id && isAttackable(node)) {
+                startTerritory(id);
+                return;
+            }
+            selectedMapNodeId = id;
+            renderMap();
+        }
+
+        function showHeroUnlock(hero) {
+            if (!hero) { showMap(); return; }
+            pendingHeroUnlock = null;
+            phase = 'hero';
+            document.body.classList.remove('playing');
+            hideAllOverlays();
+            document.getElementById('hero-emblem').textContent = hero.icon;
+            document.getElementById('hero-unlock-name').textContent = hero.name;
+            document.getElementById('hero-unlock-epithet').textContent = hero.epithet;
+            document.getElementById('hero-unlock-cond').textContent = '적 거점 ' + hero.threshold + '곳 점령 달성!';
+            const ul = document.getElementById('hero-skills');
+            ul.innerHTML = '';
+            hero.skills.forEach(function (s) {
+                const li = document.createElement('li');
+                li.textContent = '✦ ' + s;
+                ul.appendChild(li);
+            });
+            document.getElementById('hero-overlay').style.display = 'flex';
+            console.log('[legion-3d] hero unlocked: ' + hero.id + ' (' + hero.name + ')');
+        }
+
+        function afterHeroJoin() {
+            if (saveData.victory) showVictory();
+            else showMap();
+        }
+
+        function showVictory() {
+            phase = 'victory';
+            document.body.classList.remove('playing');
+            hideAllOverlays();
+            document.getElementById('vic-time').textContent = formatDuration(saveData.totalTime);
+            const heroNames = saveData.heroes.map(function (id) { return HERO_MAP[id] ? HERO_MAP[id].short : id; });
+            document.getElementById('vic-heroes').textContent = saveData.heroes.length + '명' + (heroNames.length ? ' (' + heroNames.join(', ') + ')' : '');
+            document.getElementById('vic-gold').textContent = saveData.totalGold + ' 💰';
+            document.getElementById('vic-territories').textContent = saveData.captured.length + ' / ' + TERRITORIES.length;
+            const rb = document.getElementById('victory-restart-btn');
+            rb.classList.remove('confirm');
+            rb.textContent = '🔄 새 원정 시작';
+            document.getElementById('victory-overlay').style.display = 'flex';
+            console.log('[legion-3d] victory totalTime=' + saveData.totalTime + ' heroes=' + saveData.heroes.join(',') + ' totalGold=' + saveData.totalGold);
+        }
+
         function setupUI() {
-            startBtn.addEventListener('click', function () { startBtn.blur(); startStage(saveData.run.stage); });
+            startBtn.addEventListener('click', function () {
+                startBtn.blur();
+                if (!assetsReady) return;
+                if (saveData.victory) { showVictory(); return; }
+                const next = nextTargetTerritory();
+                if (next) startTerritory(next.id);
+                else showMap();
+            });
+            document.getElementById('title-map-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                if (assetsReady) showMap();
+            });
             document.getElementById('restart-btn').addEventListener('click', function (e) {
                 e.currentTarget.blur();
-                startStage(saveData.run.stage);
+                if (currentTerritory) startTerritory(currentTerritory.id);
             });
             rewardNextBtn.addEventListener('click', function (e) {
                 e.currentTarget.blur();
                 if (phase !== 'reward' || rewardPicked < 0) return;
-                startStage(saveData.run.stage);
+                afterRewardContinue();
+            });
+            document.getElementById('reward-map-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                if (phase !== 'reward' || rewardPicked < 0) return;
+                afterRewardContinue();
+            });
+            document.getElementById('fail-map-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                showMap();
+            });
+            document.getElementById('map-back-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                showTitle();
+            });
+            document.getElementById('hero-join-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                afterHeroJoin();
+            });
+            document.getElementById('victory-map-btn').addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                showMap();
+            });
+            bindResetButton(document.getElementById('victory-restart-btn'), function () {
+                resetRun();
+                showMap();
+            }, '🔄 새 원정 시작');
+
+            const autoBtn = document.getElementById('btn-auto');
+            autoBtn.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                setAutoBattle(!autoBattle);
             });
 
             const btns = document.querySelectorAll('.cmd-btn[data-cmd]');
@@ -3690,33 +4987,22 @@
                 triggerHealShout();
             });
 
-            bindResetButton(titleResetBtn, function () {
-                resetRun();
-                showTitle();
-            });
-            bindResetButton(document.getElementById('reward-reset-btn'), function () {
-                resetRun();
-                showTitle();
-            });
-            bindResetButton(document.getElementById('fail-reset-btn'), function () {
-                resetRun();
-                showTitle();
-            });
+            bindResetButton(titleResetBtn, function () { resetRun(); showTitle(); });
+            bindResetButton(document.getElementById('reward-reset-btn'), function () { resetRun(); showTitle(); });
+            bindResetButton(document.getElementById('fail-reset-btn'), function () { resetRun(); showTitle(); });
+            bindResetButton(document.getElementById('map-reset-btn'), function () { resetRun(); showMap(); });
         }
 
-        function startStage(stage) {
+        function startTerritory(id) {
             if (!assetsReady) return;
-            stage = Math.max(1, Math.floor(Number(stage) || 1));
-            saveData.run.stage = stage;
-            persistSave();
-            currentStage = stage;
-            stageCfg = getStageConfig(stage);
+            const node = territoryById(id);
+            if (!node || node.start || !isAttackable(node)) return;
+            currentTerritory = node;
+            currentStage = Math.max(1, node.tier);
+            stageCfg = getTerritoryConfig(node);
             activeTheme = stageCfg.theme;
 
-            loadingOverlay.style.display = 'none';
-            rewardOverlay.style.display = 'none';
-            resultOverlay.style.display = 'none';
-
+            hideAllOverlays();
             clearBattlefield();
             spawnStageUnits(stageCfg);
 
@@ -3734,10 +5020,13 @@
             healCdEl.innerText = 'READY';
             btnHeal.classList.remove('cooldown');
             lastAllyCount = -1; lastEnemyCount = -1; lastLeaderHp = -1; lastBossHp = -1;
+            hudTick = 0;
+            lastHeroBadgeKey = '';
             clashPull = 0; camKick = 0; shakeTime = 0; shakeAmp = 0;
             joystickActive = false; joystickPointerId = null;
             joystickVector.x = 0; joystickVector.y = 0;
             keys.up = keys.down = keys.left = keys.right = false;
+            autoOrbitTimer = 0;
             jsBase.classList.remove('active');
             jsThumb.classList.remove('active');
             clearArrowHighlight();
@@ -3745,19 +5034,21 @@
 
             document.body.classList.add('playing');
 
-            stageLabelEl.textContent = 'STAGE ' + stage + ' · ' + stageCfg.title;
+            stageLabelEl.textContent = node.icon + ' ' + node.name;
             bossNameEl.textContent = stageCfg.title;
             bossNameEl.style.color = stageCfg.accent;
             bossHudRow.style.display = 'none';
             bossHpText.innerText = stageCfg.bossHp + '/' + stageCfg.bossHp;
             bossHpFill.style.width = '100%';
             auraIndEl.textContent = '';
+            renderHudHeroes(true);
+            updateAutoButton();
             updateGoldHud();
 
             placeJoystickIdle();
             clock.getDelta();
             snapCameraToLeader();
-            console.log('[legion-3d] stage start ' + stage + ' (' + stageCfg.title + ') allies=' + (allies.length + 1) + ' enemies=' + stageCfg.totalEnemies + ' waves=' + stageCfg.reserves.length);
+            console.log('[legion-3d] sortie territory=' + node.id + ' (' + node.name + ') tier=' + node.tier + ' allies=' + (allies.length + 1) + ' heroes=' + saveData.heroes.join(',') + ' enemies=' + stageCfg.totalEnemies + ' waves=' + stageCfg.reserves.length + ' auto=' + autoBattle);
         }
 
         function onWindowResize() {
@@ -3781,6 +5072,7 @@
         // ============================================================
         const boot = function () {
             saveData = loadSave();
+            autoBattle = !!saveData.autoBattle;
             try {
                 init();
             } catch (e) {
@@ -3806,12 +5098,34 @@
             get phase() { return phase; },
             get stage() { return currentStage; },
             get time() { return Number(playTime.toFixed(1)); },
+            get territory() { return currentTerritory ? currentTerritory.id : null; },
+            get captured() { return saveData ? saveData.captured.slice() : []; },
+            get heroes() {
+                const out = [];
+                for (let i = 0; i < allies.length; i++) {
+                    const a = allies[i];
+                    if (!a || !a.isHero) continue;
+                    out.push({ id: a.heroId, name: a.heroDef ? a.heroDef.name : a.heroId, alive: !a.dead, hp: Math.round(a.hp), maxHp: a.maxHp, x: Number(a.pos.x.toFixed(2)), z: Number(a.pos.z.toFixed(2)), nameplate: !!a.nameplate, bashTimer: Number((a.bashTimer || 0).toFixed(1)), pulseTimer: Number((a.pulseTimer || 0).toFixed(1)), spinTimer: Number((a.spinTimer || 0).toFixed(1)) });
+                }
+                return out;
+            },
+            get auto() { return { on: autoBattle, active: autoActive }; },
+            get map() {
+                return {
+                    captured: saveData ? saveData.captured.slice() : [],
+                    enemyCaptured: enemyCapturedCount(),
+                    heroes: saveData ? saveData.heroes.slice() : [],
+                    attackable: TERRITORIES.filter(isAttackable).map(function (t) { return t.id; }),
+                    selected: selectedMapNodeId
+                };
+            },
             get loaded() { return { loaded: loadedList.slice(), failed: failedList.slice() }; },
             get errors() { return window.__legionErrors.slice(); },
             get cfg() {
                 if (!stageCfg) return null;
                 return {
                     stage: stageCfg.stage, title: stageCfg.title, land: stageCfg.land,
+                    territory: currentTerritory ? currentTerritory.id : null,
                     bossHp: stageCfg.bossHp, bossScale: stageCfg.bossScale, bossRange: boss ? boss.attackRange : null,
                     totalEnemies: stageCfg.totalEnemies, ranges: Object.assign({}, RANGES),
                     waves: stageCfg.reserves.map(function (w) { return w.melee + w.caster; })
@@ -3838,6 +5152,9 @@
                     title: loadingOverlay.style.display !== 'none',
                     reward: rewardOverlay.style.display !== 'none',
                     result: resultOverlay.style.display !== 'none',
+                    map: document.getElementById('map-overlay').style.display !== 'none',
+                    hero: document.getElementById('hero-overlay').style.display !== 'none',
+                    victory: document.getElementById('victory-overlay').style.display !== 'none',
                     cards: rewardCards.map(function (c) { return c.id; }),
                     picked: rewardPicked
                 };
@@ -3885,6 +5202,7 @@
                     allies: allyAlive,
                     enemies: enemyAlive,
                     roster: roster,
+                    heroesAlive: (function () { let n = 0; for (let i = 0; i < allies.length; i++) if (!allies[i].dead && allies[i].isHero) n++; return n; })(),
                     enemiesByKind: enemiesByKind,
                     bossHp: boss ? Math.round(boss.hp) : null,
                     bossMaxHp: boss ? boss.maxHp : null,
@@ -3930,7 +5248,21 @@
                     if (leader && !leader.dead) damageUnit(leader, 999999, '#fff');
                     return 'leader down';
                 },
-                goStage: function (n) { startStage(n); return currentStage; },
+                goStage: function (n) { const t = TERRITORIES.find(function (x) { return x.tier === n; }); if (t && isAttackable(t)) { startTerritory(t.id); return t.id; } return 'not attackable tier ' + n; },
+                startTerritory: function (id) { if (isAttackable(territoryById(id))) { startTerritory(id); return 'started ' + id; } return 'not attackable: ' + id; },
+                openMap: function () { showMap(); return 'map'; },
+                setAuto: function (on) { setAutoBattle(!!on); return autoBattle; },
+                capture: function (id, silent) {
+                    const node = territoryById(id);
+                    if (!node) return 'unknown';
+                    if (saveData.captured.indexOf(id) === -1) saveData.captured.push(id);
+                    const enemyN = enemyCapturedCount();
+                    HEROES.forEach(function (h) { if (enemyN >= h.threshold && saveData.heroes.indexOf(h.id) === -1) saveData.heroes.push(h.id); });
+                    if (node.final) saveData.victory = true;
+                    persistSave();
+                    if (!silent) { showMap(); }
+                    return { captured: saveData.captured.slice(), heroes: saveData.heroes.slice(), attackable: TERRITORIES.filter(isAttackable).map(function (t) { return t.id; }) };
+                },
                 setLeaderPos: function (x, z) {
                     if (!leader) return null;
                     leader.pos.set(x, 0, z);
@@ -3952,6 +5284,28 @@
                     return { x: leader.pos.x, z: leader.pos.z, allies: allies.length };
                 },
                 addGold: function (n) { saveData.gold += n; persistSave(); updateGoldHud(); updateTitleUI(); return saveData.gold; },
+                probeAllyDamage: function (amount) {
+                    if (!allies.length && !leader) return null;
+                    const garen = allies.find(function (x) { return x.heroId === 'garen' && !x.dead; });
+                    let t = null;
+                    if (garen) {
+                        let best = 1e9;
+                        allies.forEach(function (x) { if (x.dead || x.heroId) return; const d = x.pos.distanceTo(garen.pos); if (d < best) { best = d; t = x; } });
+                    }
+                    if (!t) t = leader;
+                    const before = t.hp;
+                    const dealt = damageUnit(t, amount, '#fff');
+                    return { dealt: Math.round(dealt * 100) / 100, hpBefore: Math.round(before), hpAfter: Math.round(t.hp), garenPresent: !!garen, distToGaren: garen ? Math.round(t.pos.distanceTo(garen.pos) * 100) / 100 : null };
+                },
+                probeBrakLifesteal: function () {
+                    const b = allies.find(function (x) { return x.heroId === 'brak' && !x.dead; });
+                    if (!b) return null;
+                    b.hp = Math.max(1, b.maxHp - 200);
+                    const before = b.hp;
+                    applyLifesteal(b, 100);
+                    return { before: Math.round(before), after: Math.round(b.hp), healed: Math.round((b.hp - before) * 100) / 100 };
+                },
+                projectileInfo: function () { return projectiles.map(function (p) { return { aoe: p.aoe, bolt: p.bolt }; }); },
                 resetStorage: function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} saveData = defaultSave(); updateTitleUI(); return 'cleared'; }
             };
         }
