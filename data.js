@@ -565,11 +565,13 @@ export const CONSCRIPT_POOLS = {
 export const SQUAD_DEFAULT_NAMES = { 1: '여명 기사단', 2: '숲의 순찰대', 3: '자유 용병대', 4: '수비대', 5: '선발대', 6: '정찰대', 7: '강습대', 8: '후위대' };
 
 // Starting squads + soldiers (1부대 여명 기사단 · 2부대 숲의 순찰대 · 3부대 자유 용병대)
+// ⚔ 영웅 필수 전투 규칙: 각 창설 부대의 첫 병사(레이·카렌·마르코)는 ◆ 일반 영웅(부대장 isCommander)으로 임명되어
+// 새 게임에서도 곧바로 전투를 시작할 수 있다. 일반 병사만 남은 부대는 전투에 출전할 수 없다.
 export const STARTER_SQUADS = [
     {
         id: 1, name: '여명 기사단', offset: { x: -30, y: 26 },
         soldiers: [
-            { name: '레이',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather' },
+            { name: '레이',  race: '인간', cls: 'sword',    level: 1, weapon: 'iron_sword', armor: 'leather', isCommander: true, grade: 'C' },
             { name: '가웨인', race: '인간', cls: 'shield',  level: 1, weapon: 'iron_sword', armor: 'leather' },
             { name: '에단',  race: '인간', cls: 'shield',   level: 1, weapon: 'iron_sword', armor: 'leather' },
             { name: '다리우스', race: '인간', cls: 'shield', level: 1, weapon: 'iron_sword', armor: 'leather' },
@@ -583,7 +585,7 @@ export const STARTER_SQUADS = [
     {
         id: 2, name: '숲의 순찰대', offset: { x: 30, y: 26 },
         soldiers: [
-            { name: '카렌', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
+            { name: '카렌', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather', isCommander: true, grade: 'C' },
             { name: '미라', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
             { name: '세라', race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
             { name: '핀',   race: '인간', cls: 'archer', level: 1, weapon: 'elf_bow', armor: 'leather' },
@@ -594,7 +596,7 @@ export const STARTER_SQUADS = [
     {
         id: 3, name: '자유 용병대', offset: { x: 0, y: 46 },
         soldiers: [
-            { name: '마르코', race: '인간', cls: 'barbarian', level: 1, weapon: 'hand_axe', armor: 'leather' },
+            { name: '마르코', race: '인간', cls: 'barbarian', level: 1, weapon: 'hand_axe', armor: 'leather', isCommander: true, grade: 'C' },
             { name: '그리프', race: '인간', cls: 'barbarian', level: 1, weapon: 'hand_axe', armor: 'leather' },
             { name: '벨',     race: '인간', cls: 'mage',      level: 1, weapon: 'oak_staff', armor: 'leather' }
         ]

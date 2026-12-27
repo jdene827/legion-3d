@@ -195,8 +195,8 @@ export function makeSoldier(save, spec, squadId) {
         maxHp: 1,
         alive: true,
         isHero: !!cls.isHero,
-        isCommander: !!cls.isCommander,
-        grade: spec.grade || (cls.isCommander ? 'C' : (cls.isHero ? 'S' : null)),
+        isCommander: !!(cls.isCommander || spec.isCommander),
+        grade: spec.grade || (cls.isCommander ? 'C' : (cls.isHero ? 'S' : (spec.isCommander ? 'C' : null))),
         base: spec.base || null,
         bonus: spec.bonus ? Object.assign({ hp: 0, atk: 0, def: 0 }, spec.bonus) : { hp: 0, atk: 0, def: 0 },
         lastGrowth: spec.lastGrowth || null,
@@ -343,6 +343,74 @@ export function leaderSquadOf(save) {
     for (let i = 0; i < sqs.length; i++) if (squadAlive(save, sqs[i].id).length) return sqs[i];
     return sqs[0] || null;
 }
+
+// ------------------------------------------------------------
+//  ⚔ 영웅 필수 전투 규칙 (No hero = no battle)
+//  부대는 '살아 있는 영웅' — ★ 특수 영웅(isHero) 또는 ◆ 일반 영웅(isCommander) —
+//  이 있을 때만 전투에 출전할 수 있다. 일반 병사만 남은 부대는 전투 불가.
+// ------------------------------------------------------------
+export function isLeaderHero(s) {
+    if (!s || !s.alive || !(s.hp > 0)) return false;
+    return !!(s.isHero || s.isCommander);
+}
+
+export function squadHasHero(save, squadId) {
+    if (!save || !Array.isArray(save.soldiers)) return false;
+    for (let i = 0; i < save.soldiers.length; i++) {
+        const s = save.soldiers[i];
+        if (s && s.squadId === squadId && isLeaderHero(s)) return true;
+    }
+    return false;
+}
+
+export function totalAliveHeroes(save) {
+    let n = 0;
+    (save && save.soldiers ? save.soldiers : []).forEach(function (s) { if (isLeaderHero(s)) n++; });
+    return n;
+}
+
+// 생존 병사가 있으나 영웅이 없는 부대 목록
+export function herolessAliveSquads(save) {
+    return ((save && save.squads) || []).filter(function (q) {
+        return squadAlive(save, q.id).length > 0 && !squadHasHero(save, q.id);
+    });
+}
+
+// 🚨 소프트락 방지: 전체 생존 영웅 0명 && 주점 최저가 모집도 불가한 골드일 때만 무료 긴급 대장 임명 허용
+export function cheapestTavernPrice(save) {
+    ensureTavern(save);
+    const cands = (save.tavern && save.tavern.candidates) || [];
+    let min = Infinity;
+    cands.forEach(function (c) { if (c && typeof c.cost === 'number' && c.cost < min) min = c.cost; });
+    return isFinite(min) ? min : FQ4.tavernBaseCost;
+}
+
+export function canEmergencyHero(save) {
+    if (!save) return false;
+    if (totalAliveHeroes(save) > 0) return false;
+    // 주점 최저가 모집도 불가하거나, 병사 정원이 꽉 차 모집 자체가 불가한 경우
+    const full = (save.soldiers || []).length >= FQ4.maxSoldiers;
+    return full || (save.gold || 0) < cheapestTavernPrice(save);
+}
+
+export function emergencyCommander(save, squadId) {
+    if (!canEmergencyHero(save)) return null;
+    const cand = rollTavernCandidate(save, []);
+    let sq = getSquad(save, squadId);
+    if (!sq) sq = herolessAliveSquads(save)[0] || leaderSquadOf(save) || ((save.squads || [])[0] || null);
+    if (!sq) sq = createSquad(save, '여명 기사단');
+    const s = makeSoldier(save, {
+        name: cand.name, race: cand.race, cls: cand.cls, grade: cand.grade, base: cand.base, level: 1, origin: 'emergency',
+        weapon: SOLDIER_CLASSES[cand.cls].defWeapon, armor: SOLDIER_CLASSES[cand.cls].defArmor
+    }, sq ? sq.id : 1);
+    if (!save.soldiers) save.soldiers = [];
+    save.soldiers.push(s);
+    syncHeroes(save);
+    return s;
+}
+
+// 시작 부대 대장(레이·카렌·마르코) 이름 — 구버전 저장 데이터 마이그레이션용
+export const STARTER_LEADER_NAMES = STARTER_SQUADS.map(function (t) { const f = (t.soldiers || [])[0]; return f ? f.name : null; }).filter(Boolean);
 
 // ------------------------------------------------------------
 //  EXP / level up
@@ -908,6 +976,11 @@ export function normalizeRoster(save) {
         if (s.kills === undefined) s.kills = 0;
         if (s.isHero === undefined) s.isHero = !!(SOLDIER_CLASSES[s.class] && SOLDIER_CLASSES[s.class].isHero);
         if (s.isCommander === undefined) s.isCommander = !!(SOLDIER_CLASSES[s.class] && SOLDIER_CLASSES[s.class].isCommander);
+        // 마이그레이션: 이전 저장 데이터의 시작 부대 대장(레이·카렌·마르코)은 ◆ 일반 영웅으로 승격
+        if (!s.isHero && !s.isCommander && s.origin === 'start' && STARTER_LEADER_NAMES.indexOf(s.name) !== -1) {
+            s.isCommander = true;
+            s.grade = s.grade || 'C';
+        }
         if (s.isCommander && !s.base) { s.grade = s.grade || 'C'; s.base = rollCommanderBase(s.class, s.grade); }
         const st = soldierStats(s);
         s.maxHp = st.maxHp;
