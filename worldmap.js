@@ -117,8 +117,8 @@ export function createWorldMap(opts) {
             const availH = Math.max(80, ch - padTop - padBottom);
             sc = Math.min(availW / W, availH / H);
             const gk = glyphK(sc);
-            const nextTop = Math.max(6, Math.ceil(38 * gk + 3 - TOWN_MIN_Y * sc));
-            const nextBottom = Math.max(6, Math.ceil(39 * gk + 2 - (H - TOWN_MAX_Y) * sc));
+            const nextTop = Math.max(6, Math.ceil(42 * gk + 4 - TOWN_MIN_Y * sc));
+            const nextBottom = Math.max(6, Math.ceil(45 * gk + 4 - (H - TOWN_MAX_Y) * sc));
             if (nextTop === padTop && nextBottom === padBottom) break;
             padTop = nextTop; padBottom = nextBottom;
         }
