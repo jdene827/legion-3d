@@ -918,6 +918,11 @@
 
         /* ===== v4: HUD audio pill ===== */
         .hud-pills { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+        .form-toggle { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 10px; font-size: 10px; font-weight: 900; color: #fff3d6; background: rgba(46, 34, 18, 0.82); border: 1px solid rgba(255, 215, 130, 0.55); }
+        .form-toggle:active { transform: scale(0.95); }
+        .sd-style { margin-top: 3px; padding: 4px 7px; border-radius: 8px; background: rgba(120, 90, 30, 0.28); border: 1px solid rgba(255, 208, 138, 0.4); font-size: 10.5px; font-weight: 800; color: #ffe7b8; }
+        .form-pill-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+        .form-pill-row .rtab { padding: 3px 7px; font-size: 10px; }
         .audio-toggle {
             pointer-events: auto; flex: 0 0 auto; width: 34px; height: 30px; padding: 0; border-radius: 999px;
             display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1;
@@ -987,6 +992,7 @@
         .sq-pill:active { transform: scale(0.96); }
         .sq-pill .sqp-top { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; white-space: nowrap; }
         .sq-pill .sqp-name { font-size: 9px; font-weight: 800; opacity: 0.78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 74px; }
+        .sq-pill .sqp-comp { display: block; font-size: 8px; font-weight: 800; opacity: 0.86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 84px; letter-spacing: -0.2px; }
         .sq-pill .sqp-hp { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.16); overflow: hidden; }
         .sq-pill .sqp-hp i { display: block; height: 100%; background: linear-gradient(90deg, #27d17c, #8dffbc); border-radius: 2px; }
         .sq-pill.active {
@@ -1266,6 +1272,7 @@
             <div class="hero-auto-row">
                 <div id="hud-heroes" class="hero-badges"></div>
                 <div class="hud-pills">
+                    <button class="auto-toggle form-toggle" id="btn-formation" type="button" title="부대 진형 변경"><span id="form-ico">🔺</span><span id="form-name">쐐기</span></button>
                     <button class="audio-toggle" id="btn-audio" type="button" aria-pressed="true" title="사운드 켜기/끄기"><span id="audio-ico">🔊</span></button>
                     <button class="auto-toggle" id="btn-auto" type="button" aria-pressed="false" title="자동전투 켜기/끄기 (R)"><span class="auto-dot"></span><span>AUTO</span><span class="auto-state" id="auto-state">OFF</span></button>
                 </div>
@@ -1692,6 +1699,9 @@
         let boss = null;
         let corpses = [];
         let projectiles = [];
+        // Combat telemetry (live verification): every ranged shot/hit/damage is counted by team & type
+        const combatStats = { arrowFiredAlly: 0, arrowFiredEnemy: 0, boltFiredAlly: 0, boltFiredEnemy: 0, arrowHitAlly: 0, arrowDmgAlly: 0, boltHitAlly: 0, boltDmgAlly: 0, arrowHitEnemy: 0, arrowDmgEnemy: 0, boltHitEnemy: 0, boltDmgEnemy: 0 };
+        function resetCombatStats() { Object.keys(combatStats).forEach(function (k) { combatStats[k] = 0; }); }
         let vfxList = [];
 
         // Stage / save state
@@ -3115,6 +3125,8 @@
                 attackInterval: opts.attackInterval,
                 ranged: !!opts.ranged,
                 isCaster: !!opts.isCaster,
+                combatStyle: opts.combatStyle || null,
+                weaponId: opts.weaponId || null,
                 attackCooldown: opts.attackCooldown === undefined ? Math.random() * 0.5 : opts.attackCooldown,
                 animLock: 0,
                 dead: false,
@@ -3425,6 +3437,7 @@
             vfxList = [];
             formationSlots = [];
             damageContainer.innerHTML = '';
+            resetCombatStats();
         }
 
         function disposeObject(obj) {
@@ -3458,7 +3471,8 @@
             return out.sort(function (a, b) { return a - b; });
         }
 
-        function buildFormationSlots(counts) {
+        function buildFormationSlots(counts, preset) {
+            preset = (preset && ROSTER.FORMATIONS[preset]) ? preset : 'wedge';
             const slots = [];
             const place = function (n, firstCols, cols, zStart, zStep) {
                 if (n <= 0) return null;
@@ -3476,9 +3490,37 @@
                 }
                 return zStart + Math.max(0, row - 1) * zStep;
             };
-            // Shields: front row flanks the leader (no one on center line right behind the leader)
             let z = 0.5;
             let end;
+            if (preset === 'shieldwall') {
+                // 🛡️ 방패 방진 — 촘촘한 전열 방패 벽 뒤에 근접·원거리가 밀집
+                end = place(counts.shield, [-4.8, -2.4, 0, 2.4, 4.8], [-4.8, -2.4, 0, 2.4, 4.8], 0.9, 1.45);
+                z = end !== null ? end : 0.9;
+                end = place(counts.sword, [-5.2, -2.6, 0, 2.6, 5.2], [-5.2, -2.6, 0, 2.6, 5.2], z + 1.3, 1.45);
+                if (end !== null) z = end;
+                end = place(counts.barbarian, [-3.8, 0, 3.8], [-3.8, 0, 3.8], z + 1.3, 1.65);
+                if (end !== null) z = end;
+                end = place(counts.archer, [-4.0, -2.0, 0, 2.0, 4.0], [-4.0, -2.0, 0, 2.0, 4.0], z + 1.45, 1.3);
+                if (end !== null) z = end;
+                end = place(counts.mage, [-3.0, -1.0, 1.0, 3.0], [-3.0, -1.0, 1.0, 3.0], z + 1.3, 1.35);
+                if (end !== null) z = end;
+                return { slots: slots, depth: z, preset: preset };
+            }
+            if (preset === 'ranged') {
+                // 🏹 원거리 보호 — 전열이 앞과 양 날개를 막고 궁수·마법사는 중앙 뒤편에 밀집
+                end = place(counts.shield, [-2.6, 0, 2.6, -1.3, 1.3], [-2.6, 0, 2.6, -1.3, 1.3], 1.1, 1.35);
+                z = end !== null ? end : 1.1;
+                end = place(counts.sword, [-4.2, 4.2, -5.6, 5.6], [-4.2, 4.2, -5.6, 5.6], 1.35, 1.5);
+                if (end !== null) z = end;
+                end = place(counts.barbarian, [-3.4, 3.4, 0, -1.7, 1.7], [-3.4, 3.4, 0, -1.7, 1.7], 2.1, 1.65);
+                if (end !== null) z = end;
+                end = place(counts.archer, [-1.7, 0, 1.7, -0.85, 0.85], [-1.7, 0, 1.7, -0.85, 0.85], Math.max(z + 1.5, 3.3), 1.3);
+                if (end !== null) z = end;
+                end = place(counts.mage, [-1.2, 1.2, 0], [-1.2, 1.2, 0], z + 1.25, 1.3);
+                if (end !== null) z = end;
+                return { slots: slots, depth: z, preset: preset };
+            }
+            // 🔺 쐐기 돌격 (기본) — 방패→검→바바리안→궁수→마법사 순
             end = place(counts.shield, [-5.9, -2.95, 2.95, 5.9], [-5.9, -2.95, 0, 2.95, 5.9], 0.8, 1.85);
             if (end !== null) z = end;
             end = place(counts.sword, [-7.0, -4.2, -1.4, 0, 1.4, 4.2, 7.0], [-7.0, -4.2, -1.4, 0, 1.4, 4.2, 7.0], z + 1.75, 1.68);
@@ -3489,7 +3531,7 @@
             if (end !== null) z = end;
             end = place(counts.mage, [-4.2, -1.4, 1.4, 4.2], [-4.2, -1.4, 1.4, 4.2], z + 1.55, 1.6);
             if (end !== null) z = end;
-            return { slots: slots, depth: z };
+            return { slots: slots, depth: z, preset: preset };
         }
 
         const ALLY_STATS = {
@@ -3550,6 +3592,13 @@
             unit.damage = st.atk * pm.dmgMul * (1 + (saveData.run.bonus.dmgMul || 0)) * garenBuff * (unit.heroRelicDmg || 1);
             unit.def = st.def;
             unit.attackRange = st.range;
+            unit.ranged = !!st.ranged;
+            unit.isCaster = !!st.isCaster;
+            unit.aoe = st.aoe || 0;
+            unit.cleaveMax = st.cleaveMax || 1;
+            unit.cleaveCos = st.cleaveCos === undefined ? 0.35 : st.cleaveCos;
+            unit.cleaveRatio = st.cleaveRatio === undefined ? 0.55 : st.cleaveRatio;
+            unit.combatStyle = st.combatStyle || null;
             unit.speed = st.speed * (1 + (saveData.run.bonus.speedMul || 0));
             unit.attackInterval = Math.max(0.45, st.interval * (unit.heroRelicInterval || 1));
             if (unit.maxHp > oldMax && !unit.dead) unit.hp = Math.min(unit.maxHp, unit.hp + (unit.maxHp - oldMax));
@@ -3575,7 +3624,7 @@
                 // formation counts by bucket
                 const counts = { shield: 0, sword: 0, barbarian: 0, archer: 0, mage: 0 };
                 list.forEach(function (x) { counts[classBucket(x.class)]++; });
-                const form = buildFormationSlots(counts);
+                const form = buildFormationSlots(counts, ROSTER.squadFormationId(sq));
                 squadFormations[sid] = form;
                 const bucketIdx = { shield: 0, sword: 0, barbarian: 0, archer: 0, mage: 0 };
                 // squad anchor on the battlefield: active squad at center, others flank left/right
@@ -3586,7 +3635,8 @@
                     const cls = SOLDIER_CLASSES[sold.class] || SOLDIER_CLASSES.sword;
                     const st = ROSTER.soldierStats(sold);
                     const bucket = classBucket(sold.class);
-                    const slot = form.slots[bucketIdx[bucket]++] || new THREE.Vector3((i % 5 - 2) * 2.4, 0, 6 + Math.floor(i / 5) * 1.6);
+                    const slotIdx = bucketIdx[bucket]++;
+                    const slot = form.slots[slotIdx] || new THREE.Vector3((i % 5 - 2) * 2.4, 0, 6 + Math.floor(i / 5) * 1.6);
                     const isCap = (i === 0);
                     const isLeaderUnit = isCap && !leader;
                     const pm = unitPromo(bucket);
@@ -3608,12 +3658,12 @@
                         speed: st.speed * (1 + (saveData.run.bonus.speedMul || 0)), radius: st.radius, attackRange: st.range,
                         damage: st.atk * pm.dmgMul * (1 + (saveData.run.bonus.dmgMul || 0)) * cmdAtk * heroDmgMul,
                         attackInterval: Math.max(0.45, st.interval * heroIntMul),
-                        ranged: !!st.ranged, isCaster: !!st.isCaster,
+                        ranged: !!st.ranged, isCaster: !!st.isCaster, combatStyle: st.combatStyle || null, weaponId: sold.weapon || null,
                         slot: i, cleaveMax: st.cleaveMax, cleaveCos: st.cleaveCos, cleaveRatio: st.cleaveRatio, aoe: st.aoe,
                         promoStar: pm.star || 1,
                         isLeader: isLeaderUnit, isCaptain: isCap,
                         isHero: !!cls.isHero, heroId: cls.heroId || null,
-                        soldier: sold, squadId: sid, formIndex: i,
+                        soldier: sold, squadId: sid, formIndex: slotIdx,
                         isCommander: !!cls.isCommander, raceId: sold.race,
                         def: st.def, cmdDefMul: cmdDef,
                         displayName: sold.name
@@ -4094,22 +4144,29 @@
             const g = new THREE.Group();
             const key = colorHex.toString(16);
             const shaft = new THREE.Mesh(
-                getGeo('arrowShaft', function () { return new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5); }),
+                getGeo('arrowShaft', function () { return new THREE.CylinderGeometry(0.05, 0.05, 1.15, 5); }),
                 getMat('arrowShaft_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex }); })
             );
             shaft.rotation.x = Math.PI / 2;
             const tip = new THREE.Mesh(
-                getGeo('arrowTip', function () { return new THREE.ConeGeometry(0.1, 0.3, 5); }),
+                getGeo('arrowTip', function () { return new THREE.ConeGeometry(0.16, 0.42, 5); }),
                 getMat('arrowTip', function () { return new THREE.MeshBasicMaterial({ color: 0xffffff }); })
             );
             tip.rotation.x = Math.PI / 2;
-            tip.position.z = 0.62;
+            tip.position.z = 0.72;
             const glow = new THREE.Mesh(
-                getGeo('arrowGlow', function () { return new THREE.SphereGeometry(0.14, 6, 6); }),
-                getMat('arrowGlow_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); })
+                getGeo('arrowGlow', function () { return new THREE.SphereGeometry(0.2, 6, 6); }),
+                getMat('arrowGlow_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }); })
             );
-            glow.position.z = -0.25;
-            g.add(shaft); g.add(tip); g.add(glow);
+            glow.position.z = 0.25;
+            // glowing trail behind the shaft so arrows read clearly on a phone screen
+            const trail = new THREE.Mesh(
+                getGeo('arrowTrail', function () { return new THREE.CylinderGeometry(0.02, 0.13, 2.3, 6); }),
+                getMat('arrowTrail_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }); })
+            );
+            trail.rotation.x = -Math.PI / 2;
+            trail.position.z = -1.35;
+            g.add(shaft); g.add(tip); g.add(glow); g.add(trail);
             return g;
         }
 
@@ -4128,44 +4185,49 @@
             return g;
         }
 
-        function spawnProjectile(shooter, target) {
+        function spawnProjectile(shooter, target, dmgOverride) {
+            if (!shooter || !target || shooter.dead || target.dead) return;
             const isLina = shooter.heroId === 'lina';
-            const isMage = shooter.kind === 'mage' || shooter.kind === 'skel_mage' || isLina;
-            const isEnemyRogue = shooter.team === 'enemy' && shooter.kind === 'skel_rogue';
-            const isBolt = isMage || shooter.isCaster;
-            const colorHex = isLina ? 0xc07bff
-                : (shooter.kind === 'mage' ? 0xff7a2a
-                : (shooter.team === 'ally' ? 0xffe08a
-                : (isEnemyRogue ? 0xffd0b0 : (activeTheme.tint || 0xc06bff))));
+            const isAlly = shooter.team === 'ally';
+            // 유형은 장착 무기(전투 스타일)로 결정: 지팡이(마법) → 마법탄 · 활/석궁 → 화살
+            const isBolt = !!shooter.isCaster;
+            const isMage = isBolt;
+            const colorHex = isAlly
+                ? (isLina ? 0xc07bff : (isBolt ? 0xff9a3a : 0xfff2a8))
+                : (isBolt ? (activeTheme.tint || 0xc06bff) : 0xff9478);
             const mesh = isBolt ? makeBoltMesh(colorHex) : makeArrowMesh(colorHex);
             if (isLina) mesh.scale.setScalar(2.0);
-            else if (shooter.kind === 'mage') mesh.scale.setScalar(1.35);
-            else if (shooter.kind === 'skel_mage') mesh.scale.setScalar(1.15);
+            else if (isBolt) mesh.scale.setScalar(isAlly ? 1.45 : 1.15);
+            else mesh.scale.setScalar(isAlly ? 1.5 : 1.25);
             const start = new THREE.Vector3(shooter.pos.x, 1.55 * shooter.scale + 0.3, shooter.pos.z);
             const end = new THREE.Vector3(target.pos.x, 1.3 * target.scale + 0.25, target.pos.z);
             const dist = start.distanceTo(end);
             mesh.position.copy(start);
             scene.add(mesh);
+            if (isAlly) { if (isBolt) combatStats.boltFiredAlly++; else combatStats.arrowFiredAlly++; }
+            else { if (isBolt) combatStats.boltFiredEnemy++; else combatStats.arrowFiredEnemy++; }
             projectiles.push({
                 mesh: mesh,
                 from: start,
                 lastTarget: end.clone(),
                 target: target,
                 t: 0,
-                dur: Math.max(0.18, dist / (isBolt ? 19 : 25)),
-                arc: isBolt ? Math.min(1.2, dist * 0.05) : Math.min(2.4, dist * 0.13),
-                damage: shooter.damage * (shooter.auraTime > 0 ? 1.2 : 1),
-                color: isLina ? '#e0a8ff' : (shooter.kind === 'mage' ? '#ff9a4a' : (shooter.team === 'ally' ? '#ffe066' : '#ff9aa8')),
+                dur: Math.max(0.16, dist / (isBolt ? 22 : 30)),
+                arc: isBolt ? Math.min(1.2, dist * 0.05) : Math.min(2.2, dist * 0.11),
+                damage: dmgOverride !== undefined ? dmgOverride : shooter.damage * (shooter.auraTime > 0 ? 1.2 : 1),
+                color: isLina ? '#e0a8ff' : (isAlly ? (isBolt ? '#ffb057' : '#fff3b0') : (isBolt ? '#c79bff' : '#ff9a80')),
                 bolt: isBolt,
                 team: shooter.team,
                 aoe: isMage ? (shooter.aoe || 0) : 0,
-                splash: isLina ? 0xc07bff : (shooter.team === 'ally' ? 0xff7a2a : (activeTheme.tint || 0xc06bff))
+                splash: isLina ? 0xc07bff : (isAlly ? 0xffb14a : (activeTheme.tint || 0xc06bff)),
+                shooterKind: shooter.kind || null,
+                shooterName: shooter.soldier ? shooter.soldier.name : null
             });
             // v4 procedural SFX
-            if (shooter.team === 'ally') {
-                if (isMage) AUDIO.play('firecast', { vol: shooter.kind === 'mage' ? 0.75 : 0.9 });
+            if (isAlly) {
+                if (isBolt) AUDIO.play('firecast', { vol: 0.75 });
                 else AUDIO.play('bow', { vol: 0.6 });
-            } else if (isEnemyRogue) {
+            } else if (!isBolt) {
                 AUDIO.play('bow', { vol: 0.42 });
             } else {
                 AUDIO.play('firecast', { vol: 0.42, pitch: 0.8 });
@@ -4209,17 +4271,42 @@
                             const t = pool[j];
                             const dd = Math.hypot(t.pos.x - ix, t.pos.z - iz);
                             if (dd <= p.aoe + (t.radius || 0)) {
-                                damageUnit(t, t === p.target ? p.damage : p.damage * 0.6, p.color);
+                                const dealt = damageUnit(t, t === p.target ? p.damage : p.damage * 0.6, p.color);
+                                if (p.team === 'ally') combatStats.boltDmgAlly += dealt; else combatStats.boltDmgEnemy += dealt;
                                 hitAny = true;
                             }
                         }
+                        if (hitAny) { if (p.team === 'ally') combatStats.boltHitAlly++; else combatStats.boltHitEnemy++; }
                         tempPos.set(ix, 0, iz);
                         spawnShockwave(tempPos, p.splash || 0xff7a2a, p.aoe + 0.7, 0.42);
                         if (hitAny) spawnHitBurst(tempPos, p.splash || 0xffb14a);
                         AUDIO.play('fireboom', { vol: p.team === 'enemy' ? 0.55 : 0.9 });
                     } else if (p.target && !p.target.dead) {
-                        damageUnit(p.target, p.damage, p.color);
+                        const dealt = damageUnit(p.target, p.damage, p.color);
+                        if (p.team === 'ally') {
+                            if (p.bolt) { combatStats.boltHitAlly++; combatStats.boltDmgAlly += dealt; }
+                            else { combatStats.arrowHitAlly++; combatStats.arrowDmgAlly += dealt; }
+                        } else {
+                            if (p.bolt) { combatStats.boltHitEnemy++; combatStats.boltDmgEnemy += dealt; }
+                            else { combatStats.arrowHitEnemy++; combatStats.arrowDmgEnemy += dealt; }
+                        }
                         spawnHitBurst(p.target.pos, p.bolt ? 0xb56bff : 0xffe08a);
+                    } else if (p.team === 'ally') {
+                        // 発사 도중 대상이 쓰러졌으면 착탄 지점 근처의 살아있는 적에게 명중 (화살이 헛되이 사라지지 않음)
+                        let near = null, nd = 3.2;
+                        const pool = collectEnemies();
+                        for (let j = 0; j < pool.length; j++) {
+                            const t = pool[j];
+                            if (!t || t.dead) continue;
+                            const dd = Math.hypot(t.pos.x - p.lastTarget.x, t.pos.z - p.lastTarget.z);
+                            if (dd < nd) { nd = dd; near = t; }
+                        }
+                        if (near) {
+                            const dealt = damageUnit(near, p.damage * 0.75, p.color);
+                            if (p.bolt) { combatStats.boltHitAlly++; combatStats.boltDmgAlly += dealt; }
+                            else { combatStats.arrowHitAlly++; combatStats.arrowDmgAlly += dealt; }
+                            spawnHitBurst(near.pos, p.bolt ? 0xb56bff : 0xffe08a);
+                        }
                     }
                     scene.remove(p.mesh);
                     disposeObject(p.mesh);
@@ -4291,23 +4378,33 @@
                 dir.set(Math.sin(leader.facing), 0, Math.cos(leader.facing));
             }
             const dashDir = new THREE.Vector3(dir.x, 0, dir.z);
+            const rangedLeader = !!leader.ranged;
 
-            // Arc VFX + shock
-            spawnSkillArc(leader.pos, dashDir);
-            AUDIO.play('dash');
-            addShake(0.34, 0.55);
-            camKick = 0.7;
-
-            // Dash
-            leader.skillDash = { t: 0, dur: 0.26, dist: DASH_DIST, dir: dashDir };
-            const act = leader.actions.attacks && leader.actions.attacks.length ? leader.actions.attacks[0] : null;
-            const dur = playOneShot(leader, act, false, 1.35);
-            leader.animLock = Math.max(0.3, Math.min(dur * 0.8, 0.55));
+            if (!rangedLeader) {
+                // Arc VFX + shock (melee dash)
+                spawnSkillArc(leader.pos, dashDir);
+                AUDIO.play('dash');
+                addShake(0.34, 0.55);
+                camKick = 0.7;
+                // Dash
+                leader.skillDash = { t: 0, dur: 0.26, dist: DASH_DIST, dir: dashDir };
+                const act = leader.actions.attacks && leader.actions.attacks.length ? leader.actions.attacks[0] : null;
+                const dur = playOneShot(leader, act, false, 1.35);
+                leader.animLock = Math.max(0.3, Math.min(dur * 0.8, 0.55));
+            } else {
+                // 🏹 원거리 리더: 대시 대신 전방 부채꼴 일제 사격 (화살/마법탄 발사)
+                AUDIO.play('dash');
+                addShake(0.18, 0.3);
+                spawnShockwave(tmpV3.set(leader.pos.x, 0, leader.pos.z), 0xffe08a, 3.0, 0.32);
+                const rAct = leader.actions.ranged || (leader.actions.attacks && leader.actions.attacks[0]) || null;
+                const rDur = playOneShot(leader, rAct, false, 1.3);
+                leader.animLock = Math.max(0.3, Math.min(rDur * 0.8, 0.6));
+            }
             leader.auraTime = Math.max(leader.auraTime, 0);
 
-            // Generous forward sweep: 9.2m reach, ~190° front arc + full close circle
+            // Generous forward sweep: 9.2m reach (melee) · 최대 3명 일제 사격 (ranged), ~190° front arc + full close circle
             const targets = collectEnemies();
-            const R = DASH_RANGE;
+            const R = rangedLeader ? Math.min(DASH_RANGE, Math.max(6.5, leader.attackRange * 0.55)) : DASH_RANGE;
             const baseDmg = 95 * (1 + (saveData.run.bonus.dmgMul || 0)) * (leader.auraTime > 0 ? 1.2 : 1);
             let hitCount = 0;
             for (let i = 0; i < targets.length; i++) {
@@ -4318,6 +4415,12 @@
                 if (d > R + (t.radius || 0)) continue;
                 const dot = d > 0.01 ? (dx * dashDir.x + dz * dashDir.z) / d : 1;
                 if (dot < -0.25 && d > 4.5) continue;
+                if (rangedLeader) {
+                    if (hitCount >= 3) break;
+                    spawnProjectile(leader, t, baseDmg * 0.8);
+                    hitCount++;
+                    continue;
+                }
                 damageUnit(t, baseDmg, '#ffd700');
                 hitCount++;
                 if (!t.dead) {
@@ -4407,8 +4510,23 @@
                 return { x: vx / vl, y: vz / vl };
             }
             // 4) Optimal range band around the unit's reach
-            const opt = unit.attackRange * 0.82;
+            const isRangedUnit = !!unit.ranged;
+            const opt = unit.attackRange * (isRangedUnit ? 0.84 : 0.82);
             let vx, vz, vl;
+            if (isRangedUnit) {
+                // 원거리: 사거리 안 사격 자리(84%)에 들어오면 멈춰서 계속 쏜다 (계속 돌아다니지 않음)
+                if (d > opt + 0.5) {
+                    vx = ux + px * 0.1; vz = uz + pz * 0.1;
+                    vl = Math.hypot(vx, vz) || 1;
+                    return { x: vx / vl, y: vz / vl };
+                }
+                if (d < Math.max(4.2, unit.attackRange * 0.36)) {
+                    vx = -ux + px * 0.35; vz = -uz + pz * 0.35;
+                    vl = Math.hypot(vx, vz) || 1;
+                    return { x: vx / vl, y: vz / vl };
+                }
+                return null; // 사격 자리 확보 — 제자리에서 조준·발사
+            }
             if (d > opt + 0.6) {
                 vx = ux + px * 0.28; vz = uz + pz * 0.28;
                 vl = Math.hypot(vx, vz) || 1;
@@ -4448,7 +4566,7 @@
             // 돌진검기: dense enemy cluster inside the sweep range (or an adjacent elite)
             if (skillCooldown <= 0 && enemyList.length) {
                 if (boss && !boss.dead && boss.isSmashing) return; // don't dash into the smash
-                const R = DASH_RANGE * 0.92;
+                const R = (leader.ranged ? 5.8 : DASH_RANGE) * 0.92;
                 let best = null, bestScore = 0, bx = 0, bz = 0;
                 for (let i = 0; i < enemyList.length; i++) {
                     const t = enemyList[i];
@@ -4528,23 +4646,30 @@
                 }
             }
 
-            // Captain melee auto-attack with wide cleave arc
+            // Captain/leader auto-attack: ranged (궁·지팡이) → 발사체 · melee → wide cleave arc
             if (!unit.skillDash) {
                 unit.attackCooldown -= dt * (buffed ? 1.35 : 1);
                 if (unit.attackCooldown <= 0) {
                     const near = findNearest(unit.pos, targets);
                     if (near && inAttackRange(unit, near)) {
                         unit.attackCooldown = unit.attackInterval;
-                        if (!moving) unit.facing = Math.atan2(near.pos.x - unit.pos.x, near.pos.z - unit.pos.z);
-                        playUnitAttack(unit, 1.2);
-                        const base = unit.damage * (0.9 + Math.random() * 0.22) * (buffed ? 1.2 : 1);
-                        const hits = pickCleaveTargets(unit, near, targets, unit.attackRange + 0.5, unit.cleaveCos, unit.cleaveMax);
-                        for (let i = 0; i < hits.length; i++) {
-                            damageUnit(hits[i], i === 0 ? base : base * unit.cleaveRatio, '#ffe066');
-                            spawnHitBurst(hits[i].pos, 0xffd75e);
+                        if (unit.ranged) {
+                            // 🏹 활/석궁·지팡이: 멈춰서 조준 → 화살/마법탄 발사 → 피해
+                            unit.facing = Math.atan2(near.pos.x - unit.pos.x, near.pos.z - unit.pos.z);
+                            playUnitAttack(unit, 1.15);
+                            spawnProjectile(unit, near);
+                        } else {
+                            if (!moving) unit.facing = Math.atan2(near.pos.x - unit.pos.x, near.pos.z - unit.pos.z);
+                            playUnitAttack(unit, 1.2);
+                            const base = unit.damage * (0.9 + Math.random() * 0.22) * (buffed ? 1.2 : 1);
+                            const hits = pickCleaveTargets(unit, near, targets, unit.attackRange + 0.5, unit.cleaveCos, unit.cleaveMax);
+                            for (let i = 0; i < hits.length; i++) {
+                                damageUnit(hits[i], i === 0 ? base : base * unit.cleaveRatio, '#ffe066');
+                                spawnHitBurst(hits[i].pos, 0xffd75e);
+                            }
+                            spawnSlashArc(unit.pos, unit.facing, unit.attackRange * 1.02, 0xffd75e);
+                            AUDIO.play('slash', { vol: 0.85 });
                         }
-                        spawnSlashArc(unit.pos, unit.facing, unit.attackRange * 1.02, 0xffd75e);
-                        AUDIO.play('slash', { vol: 0.85 });
                     }
                 }
             }
@@ -4613,6 +4738,7 @@
                 ally.attackCooldown -= dt * (buffed ? 1.35 : 1);
 
                 const target = enemyList.length ? findNearest(ally.pos, enemyList) : null;
+                const distT = target ? ally.pos.distanceTo(target.pos) : Infinity;
                 let engage = null;
                 let hasDest = false;
                 const dest = tmpV1;
@@ -4627,17 +4753,22 @@
                 } else if (currentCommand === 'gather') {
                     dest.set(anchor.pos.x + slot.x, 0, anchor.pos.z + slot.z);
                     hasDest = true;
-                    if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 4.5) engage = target;
+                    // 원거리 유닛은 자기 사거리 밑(약 +40%)이고 부대장이 전투 중이면 먼저 적을 조준한다
+                    const pad = ally.ranged ? (ally.attackRange * 0.35 + 4.0) : 4.5;
+                    const anchorNearEnemy = !ally.ranged || !anchor || anchor.pos.distanceTo(target.pos) < ally.attackRange + 5;
+                    if (target && distT < ally.attackRange + pad && anchorNearEnemy) engage = target;
                 } else {
                     dest.set(anchor.pos.x + slot.x * 0.8, 0, anchor.pos.z + slot.z + 8);
                     hasDest = true;
-                    if (target && ally.pos.distanceTo(target.pos) < ally.attackRange + 0.6) engage = target;
+                    // 후퇴 중에도 사거리 안의 적은 계속 사격
+                    if (target && distT < ally.attackRange + 0.6) engage = target;
                 }
 
                 let moving = false;
                 const canAttack = engage && inAttackRange(ally, engage);
                 if (canAttack) {
-                    ally.facing = lerpAngle(ally.facing, Math.atan2(engage.pos.x - ally.pos.x, engage.pos.z - ally.pos.z), Math.min(1, dt * 12));
+                    // ✋ 공격 사거리 안: 대형을 떠나 멈추어 선 채로 적을 바라보고 공격
+                    ally.facing = lerpAngle(ally.facing, Math.atan2(engage.pos.x - ally.pos.x, engage.pos.z - ally.pos.z), Math.min(1, dt * 14));
                     if (ally.attackCooldown <= 0) {
                         ally.attackCooldown = ally.attackInterval;
                         playUnitAttack(ally, (ally.kind === 'barbarian' || ally.heroId === 'brak') ? 0.98 : 1.12);
@@ -4659,6 +4790,19 @@
                             else spawnSlashArc(ally.pos, ally.facing, ally.attackRange * 0.99, arcColor);
                             AUDIO.play((ally.kind === 'barbarian' || ally.heroId === 'brak') ? 'axe' : 'slash', { vol: 0.8 });
                         }
+                    }
+                } else if (engage && ally.ranged && currentCommand !== 'retreat') {
+                    // 🏹 원거리: 사거리 밖이면 대형 자리로 돌아가지 않고 적에게 다가가 사거리 안(86%)에서 멈춰 쏜다
+                    const want = ally.attackRange * 0.86;
+                    const dxE = engage.pos.x - ally.pos.x, dzE = engage.pos.z - ally.pos.z;
+                    const dE = Math.hypot(dxE, dzE) || 0.001;
+                    const leashOk = !anchor || ally.pos.distanceTo(anchor.pos) < ally.attackRange + 6;
+                    ally.facing = lerpAngle(ally.facing, Math.atan2(dxE, dzE), Math.min(1, dt * 12));
+                    if (dE > want && leashOk) {
+                        const step = Math.min(ally.speed * 1.08 * dt, dE - want);
+                        ally.pos.x += (dxE / dE) * step;
+                        ally.pos.z += (dzE / dE) * step;
+                        moving = true;
                     }
                 } else if (hasDest) {
                     let d = ally.pos.distanceTo(dest);
@@ -5501,7 +5645,7 @@
                 box.setAttribute('data-key', key);
                 box.innerHTML = battleSquads.map(function (sid) {
                     const sq = ROSTER.getSquad(saveData, sid);
-                    return '<button type="button" class="sq-pill" data-squad="' + sid + '"><span class="sqp-top"></span><span class="sqp-name">' + (sq ? sq.name : '') + '</span><span class="sqp-hp"><i></i></span></button>';
+                    return '<button type="button" class="sq-pill" data-squad="' + sid + '"><span class="sqp-top"></span><span class="sqp-name">' + (sq ? sq.name : '') + '</span><span class="sqp-comp"></span><span class="sqp-hp"><i></i></span></button>';
                 }).join('');
                 const btns = box.querySelectorAll('.sq-pill');
                 for (let i = 0; i < btns.length; i++) btns[i].addEventListener('click', function (e) {
@@ -5525,6 +5669,8 @@
                 if (top) top.innerHTML = (sid === activeSquadId ? '▶ ' : '') + sid + '부대 <span style="opacity:.75">' + alive + '명</span>';
                 const bar = btn.querySelector('.sqp-hp i');
                 if (bar) bar.style.width = Math.round(ratio * 100) + '%';
+                const cmp = btn.querySelector('.sqp-comp');
+                if (cmp) cmp.textContent = squadComp(sid, true);
             });
             if (!battleSquads.length) box.innerHTML = '';
         }
@@ -5557,6 +5703,7 @@
             lastLeaderHp = -1;
             snapCameraToLeader();
             updateBattleSquadPills();
+            updateFormationButton();
             renderHudHeroes(true);
             const sq = ROSTER.getSquad(saveData, squadId);
             unitToast('🔄 ' + squadId + '부대' + (sq ? ' · ' + sq.name : '') + ' 지휘 전환!');
@@ -6250,6 +6397,69 @@
             });
         }
 
+        // 부대 구성 요약 아이콘 (예: 🛡3 ⚔2 🏹2 🔮1)
+        const ROLE_ICON = { shield: '🛡', sword: '⚔', barbarian: '🪓', archer: '🏹', mage: '🔮' };
+        function squadComp(squadId, compact) {
+            const cnt = { shield: 0, sword: 0, barbarian: 0, archer: 0, mage: 0 };
+            ROSTER.squadAlive(saveData, squadId).forEach(function (s) { cnt[classBucket(s.class)]++; });
+            let out = '';
+            ['shield', 'sword', 'barbarian', 'archer', 'mage'].forEach(function (k) {
+                if (!cnt[k]) return;
+                out += compact ? (ROLE_ICON[k] + cnt[k]) : (ROLE_ICON[k] + cnt[k] + ' ');
+            });
+            return compact ? out : out.trim();
+        }
+        const FORM_SHORT = { wedge: '쐐기', shieldwall: '방진', ranged: '원거리' };
+        function updateFormationButton() {
+            const b = document.getElementById('btn-formation');
+            if (!b) return;
+            const sq = ROSTER.getSquad(saveData, (phase === 'battle') ? activeSquadId : ((worldMap && worldMap.selectedSquadId) || 1));
+            const fid = ROSTER.squadFormationId(sq);
+            const f = ROSTER.FORMATIONS[fid];
+            const ico = document.getElementById('form-ico'), nm = document.getElementById('form-name');
+            if (ico) ico.textContent = f.icon;
+            if (nm) nm.textContent = FORM_SHORT[fid] || f.name;
+        }
+        // 부대 진형 변경 — Roster·전장 어느 쪽에서 바꿔도 3D 전투 대형 자리가 실제로 바뀝니다
+        function changeSquadFormation(squadId, fid, silent) {
+            if (!squadId) return false;
+            if (!ROSTER.setFormation(saveData, squadId, fid)) return false;
+            persistSave();
+            if (phase === 'battle' && squadFormations[squadId]) applyFormationToBattle(squadId);
+            updateFormationButton();
+            if (!silent) {
+                const f = ROSTER.FORMATIONS[fid];
+                unitToast('🧭 ' + squadId + '부대 진형 → ' + f.icon + ' ' + f.name);
+                console.log('[legion-3d] squad ' + squadId + ' formation -> ' + fid);
+            }
+            return true;
+        }
+        function cycleActiveFormation() {
+            const sid = (phase === 'battle') ? activeSquadId : ((worldMap && worldMap.selectedSquadId) || 1);
+            const sq = ROSTER.getSquad(saveData, sid);
+            const cur = ROSTER.squadFormationId(sq);
+            const next = ROSTER.FORMATION_IDS[(ROSTER.FORMATION_IDS.indexOf(cur) + 1) % ROSTER.FORMATION_IDS.length];
+            changeSquadFormation(sid, next);
+            if (phase === 'map') renderWorldUI();
+        }
+        // 전투 중 진형 재계산 — 같은 병종 안의 슬롯 순서는 그대로라 각 병사의 대형 자리 번호(formIndex)가 그대로 통한다
+        function applyFormationToBattle(squadId) {
+            const sq = ROSTER.getSquad(saveData, squadId);
+            if (!sq) return;
+            const counts = { shield: 0, sword: 0, barbarian: 0, archer: 0, mage: 0 };
+            if (battleSoldierUnits && battleSoldierUnits.size) {
+                battleSoldierUnits.forEach(function (u) { if (u && u.soldier && u.squadId === squadId) counts[classBucket(u.soldier.class)]++; });
+            } else {
+                ROSTER.squadAlive(saveData, squadId).forEach(function (s) { counts[classBucket(s.class)]++; });
+            }
+            const form = buildFormationSlots(counts, ROSTER.squadFormationId(sq));
+            squadFormations[squadId] = form;
+            if (leader && leader.squadId === squadId) {
+                formationSlots = form.slots;
+                formationDepth = form.depth;
+            }
+        }
+
         function updateAutoButton() {
             const b = document.getElementById('btn-auto');
             if (!b) return;
@@ -6365,6 +6575,7 @@
                 html += '<button type="button" class="sq-pill' + (active ? ' active' : '') + (alive ? '' : ' dead') + '" data-squad="' + sq.id + '">' +
                     '<span class="sqp-top">' + (active ? '▶ ' : '') + sq.id + '부대 <span style="opacity:.75">' + alive + '/' + total + '</span>' + (t ? ' 🛡' : '') + '</span>' +
                     '<span class="sqp-name">' + sq.name + (avg ? ' · Lv.' + avg : '') + '</span>' +
+                    '<span class="sqp-comp">' + squadComp(sq.id, true) + '</span>' +
                     '<span class="sqp-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
             });
             html += '<button type="button" class="sq-pill" data-act="roster" style="border-style:dashed;align-items:center;justify-content:center"><span class="sqp-top">🧍 부대·병사</span><span class="sqp-name">＋ 새 부대</span></button>';
@@ -6516,7 +6727,7 @@
                 const n = ROSTER.squadSoldiers(saveData, sq.id).length;
                 const alive = ROSTER.squadAlive(saveData, sq.id).length;
                 const t = sq.dispatchTown ? TOWN_MAP[sq.dispatchTown] : null;
-                sb += '<button class="rtab' + (rosterSquadFilter === sq.id ? ' active' : '') + '" data-sqfilter="' + sq.id + '" type="button">' + sq.id + '부대 · ' + sq.name + ' (' + alive + '/' + n + ')' + (t ? ' 🛡' : '') + '</button>';
+                sb += '<button class="rtab' + (rosterSquadFilter === sq.id ? ' active' : '') + '" data-sqfilter="' + sq.id + '" type="button">' + sq.id + '부대 · ' + sq.name + ' (' + alive + '/' + n + ') ' + squadComp(sq.id, true) + (t ? ' 🛡' : '') + '</button>';
             });
             if ((saveData.squads || []).length < FQ4.maxSquads) sb += '<button class="rtab" data-newsquad="1" type="button">＋ 새 부대 창설 (' + saveData.squads.length + '/' + FQ4.maxSquads + ')</button>';
             if (bar) {
@@ -6578,14 +6789,15 @@
             html += '<div class="sd-sub">Lv.<b>' + (s.level || 1) + '</b> · EXP ' + Math.round(s.exp || 0) + ' / ' + ((s.level || 1) >= FQ4.maxLevel ? 'MAX' : expNeed) + '</div><div class="mini-exp"><i style="width:' + Math.round(expR * 100) + '%"></i></div>';
             html += '<div class="sd-sub">HP <b>' + Math.round(s.hp) + ' / ' + s.maxHp + '</b></div><div class="mini-hp"><i style="width:' + Math.round(hpR * 100) + '%"></i></div>';
             html += '<div class="sd-stats"><div class="sd-stat">ATK<b>' + st.atk + '</b></div><div class="sd-stat">DEF<b>' + st.def + '</b></div><div class="sd-stat">MAX HP<b>' + st.maxHp + '</b></div></div>';
+            html += '<div class="sd-style">' + (st.isCaster ? '🔮' : (st.ranged ? '🏹' : (st.combatStyle === 'cleave' ? '⚔️' : (st.combatStyle === 'fist' ? '✊' : '🗡️')))) + ' 현재 전투 스타일 <b>' + ROSTER.combatStyleText(st.combatStyle).replace(/^\S+\s/, '') + '</b> · 사거리 <b>' + st.range + 'm</b> · ' + (st.ranged ? (st.isCaster ? '마법탄(광역 ' + st.aoe + 'm)' : '화살 발사') : '근접 베기' + (st.cleaveMax > 1 ? ' · 최대 ' + st.cleaveMax + '명' : '')) + (s.isCommander ? '<br>◆ 일반 영웅 — 장착 무기에 따라 전투 방식·사거리가 바뀝니다' : '') + '</div>';
             if (s.lastGrowth) html += '<div class="roster-note">📈 지난 성장: HP+' + s.lastGrowth.hp + ' · ATK+' + s.lastGrowth.atk + ' · DEF+' + s.lastGrowth.def + '</div>';
             html += '<div class="sd-sec">장비 (사망 시 함께 소실)</div><div class="equip-row">';
-            html += '<button type="button" class="eq-chip' + (w ? ' on' : ' none') + '" data-unequip="weapon">' + (w ? (w.icon + ' <b>' + w.name + ' +' + w.atk + '</b>탭하여 해제') : '<b>무기 없음</b>대장간에서 제작') + '</button>';
+            html += '<button type="button" class="eq-chip' + (w ? ' on' : ' none') + '" data-unequip="weapon">' + (w ? (w.icon + ' <b>' + w.name + ' +' + w.atk + ' · ' + ROSTER.weaponRangeText(w) + '</b>탭하여 해제') : '<b>무기 없음</b>맨손 · 사거리 2.6m · 대장간에서 제작') + '</button>';
             html += '<button type="button" class="eq-chip' + (a ? ' on' : ' none') + '" data-unequip="armor">' + (a ? (a.icon + ' <b>' + a.name + ' +' + a.def + '·HP' + a.hp + '</b>탭하여 해제') : '<b>방어구 없음</b>대장간에서 제작') + '</button></div>';
             const invW = ROSTER.inventoryOf(saveData, 'weapon');
             if (invW.length) {
                 html += '<div class="sd-sec">보유 무기 (탭하여 장착)</div><div class="equip-row">';
-                invW.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="weapon" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.atk + '</b>보유 ' + it.count + '</button>'; });
+                invW.forEach(function (it) { html += '<button type="button" class="eq-chip" data-equip="weapon" data-item="' + it.id + '">' + it.def.icon + ' <b>' + it.def.name + ' +' + it.def.atk + ' · ' + ROSTER.weaponRangeText(it.def) + '</b>' + ROSTER.combatStyleText(it.def.style) + ' · 보유 ' + it.count + '</button>'; });
                 html += '</div>';
             }
             const invA = ROSTER.inventoryOf(saveData, 'armor');
@@ -6618,12 +6830,22 @@
             let html = '';
             html += '<div class="td-btns">';
             if (sq) {
-                html += '<div class="roster-note" style="flex:1 1 100%">🚩 <b>' + sq.id + '부대 · ' + sq.name + '</b> — ' + ROSTER.squadAlive(saveData, sq.id).length + '명 생존 · 평균 Lv.' + ROSTER.squadAvgLevel(saveData, sq.id) + ' · 전투력 ' + ROSTER.squadPower(saveData, sq.id) + (sq.dispatchTown ? ' · 🛡 ' + (TOWN_MAP[sq.dispatchTown] || {}).name + ' 파견 중' : '') + '</div>';
+                const formId = ROSTER.squadFormationId(sq);
+                html += '<div class="roster-note" style="flex:1 1 100%">🚩 <b>' + sq.id + '부대 · ' + sq.name + '</b> — ' + ROSTER.squadAlive(saveData, sq.id).length + '명 생존 · 평균 Lv.' + ROSTER.squadAvgLevel(saveData, sq.id) + ' · 전투력 ' + ROSTER.squadPower(saveData, sq.id) + (sq.dispatchTown ? ' · 🛡 ' + (TOWN_MAP[sq.dispatchTown] || {}).name + ' 파견 중' : '') + '<br>' + squadComp(sq.id, false) + '</div>';
+                html += '<div class="form-pill-row" style="flex:1 1 100%"><span class="roster-note" style="padding:0">🧭 <b>전투 진형</b></span>';
+                ROSTER.FORMATION_IDS.forEach(function (fid) {
+                    const f = ROSTER.FORMATIONS[fid];
+                    html += '<button type="button" class="rtab' + (formId === fid ? ' active' : '') + '" data-formation="' + fid + '" title="' + f.desc + '">' + f.icon + ' ' + f.name + '</button>';
+                });
+                html += '</div><div class="roster-note" style="flex:1 1 100%;padding:2px 0 0">' + ROSTER.FORMATIONS[formId].icon + ' ' + ROSTER.FORMATIONS[formId].desc + '</div>';
                 if (ROSTER.squadSoldiers(saveData, sq.id).length === 0 && saveData.squads.length > 1) html += '<button type="button" class="td-btn" data-r="disband">🗑 빈 부대 해산</button>';
             }
             const healCost = ROSTER.healAllCost(saveData);
             if (healCost > 0) html += '<button type="button" class="td-btn green" data-r="heal"' + (saveData.gold >= healCost ? '' : ' disabled') + '>✚ 전체 치유 (💰' + healCost + ')</button>';
             html += '<button type="button" class="td-btn blue" data-r="conscribe">📯 징병</button>';
+            html += '<button type="button" class="td-btn" data-r="restinjured">🚑 부상병 본진 귀환</button>';
+            html += '<button type="button" class="td-btn" data-r="autosort">⚡ 역할 자동 배치</button>';
+            html += '<button type="button" class="td-btn" data-r="autoequip">🧰 빈 장비 자동 장착</button>';
             html += '</div>';
             if (rosterSelectedSoldier) {
                 const sold = (saveData.soldiers || []).find(function (x) { return x.id === rosterSelectedSoldier; });
@@ -6671,7 +6893,7 @@
             WEAPON_LIST.forEach(function (w) {
                 const owned = (saveData.inventory.weapons || {})[w.id] || 0;
                 const can = saveData.gold >= w.cost.gold && saveData.resources.iron >= w.cost.iron;
-                html += '<div class="shop-card2"><div class="sc-ico2">' + w.icon + '</div><div class="sc-body2"><div class="sc-title2">' + w.name + ' <span class="race-badge" style="color:#ffd08a">ATK +' + w.atk + '</span><span class="roster-note">보유 ' + owned + '</span></div><div class="sc-desc2">💰' + w.cost.gold + ' · ⚙' + w.cost.iron + '</div></div>' +
+                html += '<div class="shop-card2"><div class="sc-ico2">' + w.icon + '</div><div class="sc-body2"><div class="sc-title2">' + w.name + ' <span class="race-badge" style="color:#ffd08a">ATK +' + w.atk + ' · ' + ROSTER.weaponRangeText(w) + '</span><span class="roster-note">보유 ' + owned + '</span></div><div class="sc-desc2">' + ROSTER.combatStyleText(w.style) + ' · 💰' + w.cost.gold + ' · ⚙' + w.cost.iron + '</div></div>' +
                     '<button type="button" class="sc-btn2' + (can ? '' : '" disabled') + '" data-r="craft" data-kind="weapon" data-item="' + w.id + '">제작</button></div>';
             });
             html += '<div class="sd-sec">방어구 제작</div>';
@@ -6779,6 +7001,9 @@
                 const sid = parseInt(btn.getAttribute('data-movesquad'), 10);
                 if (sold && ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); rosterToast(sold.name + ' → ' + sid + '부대 이동!'); renderRoster(); }
             }); });
+            body.querySelectorAll('[data-formation]').forEach(function (btn) { btn.addEventListener('click', function () {
+                if (rosterSquadFilter) { changeSquadFormation(rosterSquadFilter, btn.getAttribute('data-formation')); renderRoster(); }
+            }); });
             body.querySelectorAll('[data-r]').forEach(function (btn) { btn.addEventListener('click', function () { onRosterAction(btn.getAttribute('data-r'), btn); }); });
         }
 
@@ -6795,6 +7020,26 @@
                 renderRoster(); return;
             }
             if (act === 'conscribe') { openRoster('conscript'); return; }
+            if (act === 'restinjured') {
+                const r = ROSTER.returnInjuredToBase(saveData);
+                persistSave();
+                if (r.reason === 'no_slot') rosterToast('부대 정원(8개)이 꽉 차 본진에 둘 휴양 부대가 없습니다.');
+                else if (r.moved > 0) rosterToast('🚑 부상병 ' + r.moved + '명 → ' + r.squad.id + '부대 · ' + r.squad.name + ' (여명의 성채 본진)');
+                else rosterToast('HP 50% 미만 부상병이 없습니다.');
+                renderRoster(); return;
+            }
+            if (act === 'autosort') {
+                const r = ROSTER.autoBalanceSquads(saveData);
+                persistSave();
+                rosterToast('⚡ 역할 자동 배치 — ' + r.squads + '개 부대 · 전열 ' + r.fronts + '명 / 원거리 ' + r.ranged + '명 정리 완료');
+                renderRoster(); return;
+            }
+            if (act === 'autoequip') {
+                const r = ROSTER.autoEquipEmpty(saveData);
+                persistSave();
+                rosterToast((r.weapons || r.armors) ? ('🧰 빈 장비 자동 장착 — 무기 ' + r.weapons + ' · 방어구 ' + r.armors) : '빈 장비 슬롯이 없거나 보유 장비함이 비었습니다.');
+                renderRoster(); return;
+            }
             if (act === 'setcaptain') {
                 const cid = btn.getAttribute('data-sold');
                 if (ROSTER.setCaptain(saveData, cid)) { persistSave(); AUDIO.play('levelup'); rosterToast('👑 ' + (sold ? sold.name : '') + ' 부대장 임명!'); }
@@ -6937,6 +7182,11 @@
                 e.currentTarget.blur();
                 setAutoBattle(!autoBattle);
             });
+            const formBtn = document.getElementById('btn-formation');
+            if (formBtn) formBtn.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                cycleActiveFormation();
+            });
 
             const btns = document.querySelectorAll('.cmd-btn[data-cmd]');
             for (let i = 0; i < btns.length; i++) {
@@ -7035,6 +7285,7 @@
             renderHudHeroes(true);
             updateBattleSquadPills();
             updateAutoButton();
+            updateFormationButton();
             updateGoldHud();
             updateAudioUI();
             AUDIO.unlock();
@@ -7072,15 +7323,18 @@
             if (worldMap) worldMap.resize();
         }
 
+        let debugPaused = false;
         function animate() {
             const dt = Math.min(clock.getDelta(), 0.05);
-            updateGame(dt);
-            updateEffects(dt);
-            if (worldMap && worldMap.state.visible) {
-                worldMap.update(dt);
-                worldMap.draw();
-            } else if (!gameStarted) {
-                updatePreviewCamera(dt);
+            if (!debugPaused) {
+                updateGame(dt);
+                updateEffects(dt);
+                if (worldMap && worldMap.state.visible) {
+                    worldMap.update(dt);
+                    worldMap.draw();
+                } else if (!gameStarted) {
+                    updatePreviewCamera(dt);
+                }
             }
             renderer.render(scene, camera);
         }
@@ -7295,6 +7549,32 @@
                     aura: Number(leader.auraTime.toFixed(2))
                 } : null;
             },
+            get combat() {
+                const list = [];
+                const push = function (u) {
+                    if (!u) return;
+                    list.push({
+                        name: u.soldier ? u.soldier.name : (u.displayName || u.kind), kind: u.kind,
+                        isLeader: !!u.isLeader, isCaptain: !!u.isCaptain, squadId: u.squadId,
+                        ranged: !!u.ranged, isCaster: !!u.isCaster, style: u.combatStyle || null, weapon: u.weaponId || null,
+                        attackRange: u.attackRange, x: Number(u.pos.x.toFixed(2)), z: Number(u.pos.z.toFixed(2)),
+                        moving: !!u.moving, anim: u.currentAction && u.currentAction.getClip ? u.currentAction.getClip().name : null,
+                        hp: Math.round(u.hp), dead: !!u.dead, cooldown: Number((u.attackCooldown || 0).toFixed(2))
+                    });
+                };
+                push(leader);
+                for (let i = 0; i < allies.length; i++) push(allies[i]);
+                return {
+                    stats: Object.assign({}, combatStats),
+                    units: list,
+                    projectiles: projectiles.map(function (p) { return { team: p.team, bolt: p.bolt, shooter: p.shooterName || p.shooterKind, dmg: Number((p.damage || 0).toFixed(1)) }; })
+                };
+            },
+            get formation() {
+                const out = {};
+                (saveData.squads || []).forEach(function (q) { out[q.id] = ROSTER.squadFormationId(q); });
+                return { squads: out, activeSquad: activeSquadId, depth: formationDepth, slots: formationSlots.map(function (v) { return [Number(v.x.toFixed(1)), Number(v.z.toFixed(1))]; }) };
+            },
             get joystick() {
                 return {
                     active: joystickActive,
@@ -7432,6 +7712,8 @@
                 addSoldier: function (spec, squadId) { const x = ROSTER.addSoldier(saveData, spec || { race: '인간', cls: 'sword', level: 1 }, squadId || 1); persistSave(); return x; },
                 moveSoldier: function (soldierId, squadId) { const ok = ROSTER.moveSoldier(saveData, soldierId, squadId); persistSave(); return ok; },
                 equipItem: function (soldierId, kind, itemId) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); const ok = x ? ROSTER.equipItem(saveData, x, kind, itemId) : false; persistSave(); return ok; },
+                unequipItem: function (soldierId, kind) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); const ok = x ? ROSTER.unequipItem(saveData, x, kind) : false; persistSave(); return ok; },
+                setSoldierHp: function (soldierId, hp) { const x = saveData.soldiers.find(function (y) { return y.id === soldierId; }); if (!x) return null; x.hp = hp; persistSave(); return x.hp; },
                 setSquadLevel: function (squadId, lv) { ROSTER.squadSoldiers(saveData, squadId).forEach(function (x) { x.level = lv; ROSTER.refreshMaxHp(x); x.hp = x.maxHp; }); persistSave(); return ROSTER.squadAvgLevel(saveData, squadId); },
                 grantSquadExp: function (squadId, exp) { const ups = []; ROSTER.squadAlive(saveData, squadId).forEach(function (x) { ups.push(ROSTER.grantExp(saveData, x, exp).levelUps.length); }); persistSave(); return ups; },
                 grantAllExp: function (exp) { (saveData.soldiers || []).forEach(function (x) { if (x.alive) ROSTER.grantExp(saveData, x, exp); }); persistSave(); return true; },
@@ -7520,7 +7802,27 @@
                     applyLifesteal(b, 100);
                     return { before: Math.round(before), after: Math.round(b.hp), healed: Math.round((b.hp - before) * 100) / 100 };
                 },
-                projectileInfo: function () { return projectiles.map(function (p) { return { aoe: p.aoe, bolt: p.bolt }; }); },
+                projectileInfo: function () { return projectiles.map(function (p) { return { aoe: p.aoe, bolt: p.bolt, team: p.team, shooter: p.shooterName || p.shooterKind }; }); },
+                combatStats: function () { return Object.assign({}, combatStats); },
+                pause: function (p) { debugPaused = !!p; return debugPaused; },
+                resetCombatStats: function () { resetCombatStats(); return true; },
+                setCommand: function (c) { setCommand(c); return currentCommand; },
+                setFormation: function (squadId, fid) { return changeSquadFormation(squadId, fid, true); },
+                formationInfo: function (squadId) {
+                    const sq = ROSTER.getSquad(saveData, squadId);
+                    return sq ? { squadId: squadId, formation: ROSTER.squadFormationId(sq), slots: (squadFormations[squadId] || {}).slots ? squadFormations[squadId].slots.map(function (v) { return [Number(v.x.toFixed(1)), Number(v.z.toFixed(1))]; }) : null } : null;
+                },
+                rosterQol: function (act) {
+                    let r = null;
+                    if (act === 'restinjured') r = ROSTER.returnInjuredToBase(saveData);
+                    else if (act === 'autosort') r = ROSTER.autoBalanceSquads(saveData);
+                    else if (act === 'autoequip') r = ROSTER.autoEquipEmpty(saveData);
+                    persistSave();
+                    if (rosterOpen) renderRoster();
+                    if (phase === 'map') renderWorldUI();
+                    return r;
+                },
+                giveItem: function (kind, id, n) { ROSTER.addItem(saveData, kind, id, n || 1); persistSave(); return (saveData.inventory[kind === 'armor' ? 'armors' : 'weapons'][id] || 0); },
                 resetStorage: function () {
                     try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('legion3d_audio_v1'); } catch (e) {}
                     saveData = defaultSave(); ROSTER.createDefaultRoster(saveData);
