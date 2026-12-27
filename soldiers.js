@@ -31,6 +31,7 @@ WORLD_TOWNS.forEach(function (t) { TOWN_MAP[t.id] = t; });
 
 export const MAX_LEVEL = FQ4.maxLevel;
 export const MAX_SQUADS = FQ4.maxSquads;
+export const MAX_SQUAD_SIZE = FQ4.maxSquadSize || 16;   // v6: 부대 1개 최대 인원 (정원 초과 이동 차단 · 초과 저장 데이터는 본진 대기로 마이그레이션)
 
 export function expToNext(level) {
     const lv = Math.max(1, Math.min(MAX_LEVEL, level || 1));
@@ -219,6 +220,8 @@ export function addSoldier(save, spec, squadId) {
     if (sid !== RESERVE_ID) {
         const sq = getSquad(save, sid) || (save.squads && save.squads[0]);
         sid = sq ? sq.id : RESERVE_ID;
+        // 대상 부대가 정원(16명)에 가득 차 있으면 병사 유실 없이 🏰 본진 대기 병력으로 합류
+        if (sid !== RESERVE_ID && squadIsFull(save, sid)) sid = RESERVE_ID;
     }
     const s = makeSoldier(save, spec, sid);
     save.soldiers.push(s);
@@ -289,10 +292,28 @@ export function renameSquad(save, id, name) {
     return true;
 }
 
+// v6: 부대 정원 — 부대원 수(전사한 전설 영웅 포함) 기준. 🏰 본진 대기 병력(squadId 0)은 정원 없음.
+export function squadMemberCount(save, squadId) {
+    if (!save || !Array.isArray(save.soldiers)) return 0;
+    let n = 0;
+    for (let i = 0; i < save.soldiers.length; i++) if (save.soldiers[i].squadId === squadId) n++;
+    return n;
+}
+export function squadRoom(save, squadId) {
+    if (squadId === RESERVE_ID) return Infinity;
+    return Math.max(0, MAX_SQUAD_SIZE - squadMemberCount(save, squadId));
+}
+export function squadIsFull(save, squadId) {
+    return squadId !== RESERVE_ID && squadMemberCount(save, squadId) >= MAX_SQUAD_SIZE;
+}
+
 export function moveSoldier(save, soldierId, squadId) {
     const s = save.soldiers.find(function (x) { return x.id === soldierId; });
     if (!s) return false;
     if (squadId !== RESERVE_ID && !getSquad(save, squadId)) return false;
+    if (s.squadId === squadId) return true;
+    // 부대 정원(16명) 초과 이동 차단 — 본진 대기 병력(squadId 0)으로의 이동은 언제나 허용
+    if (squadId !== RESERVE_ID && squadIsFull(save, squadId)) return false;
     s.squadId = squadId;
     return true;
 }
@@ -463,11 +484,18 @@ export function emergencyCommander(save, squadId) {
     const cand = rollTavernCandidate(save, []);
     let sq = getSquad(save, squadId);
     if (!sq) sq = herolessAliveSquads(save)[0] || leaderSquadOf(save) || ((save.squads || [])[0] || null);
+    // 대상 부대가 정원(16명)에 가득 차 있으면 자리가 있는 부대로 배치, 없으면 새 부대 창설 (정원 초과 방지)
+    if (sq && squadIsFull(save, sq.id)) {
+        sq = herolessAliveSquads(save).filter(function (q) { return !squadIsFull(save, q.id); })[0]
+            || (save.squads || []).filter(function (q) { return !squadIsFull(save, q.id); })[0] || null;
+    }
     if (!sq) sq = createSquad(save, '여명 기사단');
+    if (!sq) sq = (save.squads || []).filter(function (q) { return !squadIsFull(save, q.id); })[0] || null;
+    if (!sq) return null;
     const s = makeSoldier(save, {
         name: cand.name, race: cand.race, cls: cand.cls, grade: cand.grade, base: cand.base, level: 1, origin: 'emergency',
         weapon: SOLDIER_CLASSES[cand.cls].defWeapon, armor: SOLDIER_CLASSES[cand.cls].defArmor
-    }, sq ? sq.id : 1);
+    }, sq ? sq.id : RESERVE_ID);
     if (!save.soldiers) save.soldiers = [];
     save.soldiers.push(s);
     syncHeroes(save);
@@ -700,21 +728,39 @@ export function autoBalanceSquads(save) {
     });
     fronts.sort(function (a, b) { return (b.maxHp || 0) - (a.maxHp || 0); });
     ranged.sort(function (a, b) { return (b.level || 1) - (a.level || 1); });
-    const N = squads.length;
-    // 현재 부대별 인원을 최대한 유지하면서 전열/원거리 비율을 고르게 재배치
     const members = {};
-    squads.forEach(function (q) { members[q.id] = []; });
-    const cap = {};
-    squads.forEach(function (q) { cap[q.id] = squadAlive(save, q.id).length; });
-    const totalAlive = alive.length;
-    // 목표 인원: 기존 부대 크기 비율대로
-    const target = {};
-    let assigned = 0;
-    squads.forEach(function (q, i) {
-        const t = i === squads.length - 1 ? totalAlive - assigned : Math.round(totalAlive * (cap[q.id] / Math.max(1, totalAlive)));
-        target[q.id] = Math.max(0, Math.min(totalAlive - assigned, t));
-        assigned += target[q.id];
+    const room = {};
+    let totalRoom = 0;
+    squads.forEach(function (q) {
+        members[q.id] = [];
+        // v6: 부대별 수용 인원 = 최대 정원(16) − 그 부대의 영웅 수
+        room[q.id] = Math.max(0, MAX_SQUAD_SIZE - (heroBySquad[q.id] || []).length);
+        totalRoom += room[q.id];
     });
+    const totalAlive = Math.min(alive.length, totalRoom);
+    // 목표 인원: 기존 부대의 일반 병사 비율대로, 단 정원(room) 안에서
+    const curSize = {};
+    let curSum = 0;
+    squads.forEach(function (q) {
+        const n = squadAlive(save, q.id).filter(function (s) { return !(s.isHero || s.isCommander); }).length;
+        curSize[q.id] = n; curSum += n;
+    });
+    const target = {};
+    let remaining = totalAlive;
+    squads.forEach(function (q) {
+        const share = curSum > 0 ? Math.round(totalAlive * (curSize[q.id] / curSum)) : Math.round(totalAlive / squads.length);
+        target[q.id] = Math.max(0, Math.min(room[q.id], remaining, share));
+        remaining -= target[q.id];
+    });
+    let guard = 0;
+    while (remaining > 0 && guard++ < 600) {
+        let progressed = false;
+        squads.forEach(function (q) {
+            if (remaining <= 0) return;
+            if (target[q.id] < room[q.id]) { target[q.id]++; remaining--; progressed = true; }
+        });
+        if (!progressed) break;
+    }
     // 1) 전열 배분: 각 부대 목표 인원의 절반 내외(최소 1)을 전열로 채운다
     let fi = 0, ri = 0;
     squads.forEach(function (q) {
@@ -723,20 +769,23 @@ export function autoBalanceSquads(save) {
             const s = fronts[fi++]; s.squadId = q.id; members[q.id].push(s);
         }
     });
-    // 2) 남은 전열을 인원이 적은 부대로
+    // 2) 남은 전열을 목표 인원이 남은 부대로 (정원 초과 금지)
     while (fi < fronts.length) {
         let bestSq = null, bestN = 1e9;
         squads.forEach(function (q) { const n = members[q.id].length; if (n < target[q.id] && n < bestN) { bestN = n; bestSq = q; } });
-        if (!bestSq) bestSq = squads.reduce(function (a, b) { return members[a.id].length <= members[b.id].length ? a : b; });
+        if (!bestSq) break;
         const s = fronts[fi++]; s.squadId = bestSq.id; members[bestSq.id].push(s);
     }
-    // 3) 원거리를 전열이 있는 부대 뒤로 고르게
+    // 3) 원거리를 전열이 있는 부대 뒤로 고르게 (정원 초과 금지)
     while (ri < ranged.length) {
         let bestSq = null, bestN = 1e9;
         squads.forEach(function (q) { const n = members[q.id].length; if (n < target[q.id] && n < bestN) { bestN = n; bestSq = q; } });
-        if (!bestSq) bestSq = squads.reduce(function (a, b) { return members[a.id].length <= members[b.id].length ? a : b; });
+        if (!bestSq) break;
         const s = ranged[ri++]; s.squadId = bestSq.id; members[bestSq.id].push(s);
     }
+    // 정원 안에 들어가지 못한 병사는 병사 유실 없이 🏰 본진 대기 병력으로
+    for (; fi < fronts.length; fi++) fronts[fi].squadId = RESERVE_ID;
+    for (; ri < ranged.length; ri++) ranged[ri].squadId = RESERVE_ID;
     // 부대별 정렬: 전열(방패→광역→검, 체력 높은 순) → 원거리(궁수→마법)
     const ordered = [];
     let moved = 0;
@@ -753,7 +802,32 @@ export function autoBalanceSquads(save) {
     });
     const keep = (save.soldiers || []).filter(function (s) { return !s.alive || !sqIds[s.squadId]; });
     save.soldiers = ordered.concat(keep);
-    return { moved: moved, squads: squads.length, alive: totalAlive, fronts: fronts.length, ranged: ranged.length };
+    return { moved: moved, squads: squads.length, alive: totalAlive, fronts: fronts.length, ranged: ranged.length, reserve: (fronts.length + ranged.length) - totalAlive };
+}
+
+// v6: 저장 데이터 마이그레이션 — 부대 정원(16명)을 넘는 부대는 영웅(★/◆)을 먼저 전부 남기고,
+// 넘치는 비영웅 병사를 🏰 본진 대기 병력(squadId 0)으로 옮긴다. 병사 유실 0.
+export function enforceSquadSizeCap(save) {
+    const cap = MAX_SQUAD_SIZE;
+    const res = { moved: 0, squads: [] };
+    if (!save || !Array.isArray(save.squads) || !Array.isArray(save.soldiers)) return res;
+    save.squads.forEach(function (q) {
+        const members = save.soldiers.filter(function (s) { return s.squadId === q.id; });
+        if (members.length <= cap) return;
+        const heroes = members.filter(function (s) { return !!(s.isHero || s.isCommander); });
+        const rest = members.filter(function (s) { return !(s.isHero || s.isCommander); });
+        // 생존 병사 우선 유지, 레벨 높은 순 — 나머지는 본진 대기 병력으로
+        rest.sort(function (a, b) {
+            const aa = (a.alive && a.hp > 0) ? 1 : 0, bb = (b.alive && b.hp > 0) ? 1 : 0;
+            if (aa !== bb) return bb - aa;
+            return (b.level || 1) - (a.level || 1);
+        });
+        const room = Math.max(0, cap - heroes.length);
+        const overflow = rest.slice(room);
+        overflow.forEach(function (s) { s.squadId = RESERVE_ID; });
+        if (overflow.length) { res.moved += overflow.length; res.squads.push({ id: q.id, name: q.name, moved: overflow.length }); }
+    });
+    return res;
 }
 
 // ------------------------------------------------------------
@@ -963,12 +1037,12 @@ export function makeConvertSoldier(save, raceKey, squadId) {
 
 export function tempSquadFor(save, pref) {
     const byPref = getSquad(save, pref);
-    if (byPref) return byPref;
-    // fall back to a squad with fewest soldiers (영웅이 이끄는 기존 부대에 합류)
+    if (byPref && !squadIsFull(save, byPref.id)) return byPref;
+    // fall back to a squad with fewest soldiers (영웅이 이끄는 기존 부대에 합류) — 정원(16명) 가득 찬 부대는 제외
     let best = null, bestN = 1e9;
-    (save.squads || []).forEach(function (q) { const n = squadSoldiers(save, q.id).length; if (n < bestN) { bestN = n; best = q; } });
-    if (best && bestN < 10) return best;
-    return best || null;
+    (save.squads || []).forEach(function (q) { if (squadIsFull(save, q.id)) return; const n = squadSoldiers(save, q.id).length; if (n < bestN) { bestN = n; best = q; } });
+    if (best) return best;
+    return null;   // 모든 부대 정원 → 🏰 본진 대기 병력으로 합류
 }
 
 export function addEventJoiners(save, eventKey) {
@@ -979,7 +1053,7 @@ export function addEventJoiners(save, eventKey) {
     ev.joiners.forEach(function (j) {
         const s = addSoldier(save, {
             name: j.name, race: j.race, cls: j.cls, level: j.level, weapon: j.weapon, armor: j.armor, origin: 'event'
-        }, sq ? sq.id : 1);
+        }, sq ? sq.id : RESERVE_ID);
         if (s) joined.push(s);
     });
     if (ev.bonus) {
@@ -1065,6 +1139,12 @@ export function normalizeRoster(save) {
     });
     // 영웅(★/◆) 없는 부대는 정리: 생존 병사 전원을 🏰 본진 대기 병력으로 복귀시키고 부대 삭제
     cleanupHerolessSquads(save);
+    // v6: 부대 정원(16명) 초과 저장 데이터 마이그레이션 — 영웅 우선 유지, 초과 비영웅은 🏰 본진 대기 병력으로 (유실 0)
+    const capRes = enforceSquadSizeCap(save);
+    if (capRes.moved > 0) {
+        if (!save.flags) save.flags = {};
+        save.flags.squadCapMoved = capRes.moved;
+    }
     if (!save.inventory) save.inventory = emptyInventory();
     if (!save.inventory.weapons) save.inventory.weapons = {};
     if (!save.inventory.armors) save.inventory.armors = {};

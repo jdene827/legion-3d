@@ -137,138 +137,450 @@ export function createWorldMap(opts) {
         return { x: (lx - state.offX) / state.scale, y: (ly - state.offY) / state.scale };
     }
 
-    // ---------------- cached terrain layer ----------------
+    // ---------------- cached painted fantasy war map ----------------
+    // Offscreen 구운 지도(대륙 실루엣·바다 물결·지형·산맥·숲·강·나침반)를 1회에 그려 두고
+    // 매 프레임 drawImage 로 복사한다 (60fps 유지, 모바일 부담 최소).
+    const MAP_RES = 2.4;                          // offscreen px per map unit
+    const MAP_IMG_W = Math.round(W * MAP_RES);
+    const MAP_IMG_H = Math.round(H * MAP_RES);
+    let paintedMap = null;
+
+    // 대륙 해안선 실루엣 (모든 거점을 여유 있게 감싸는 하나의 섬/대륙)
+    const COAST = [
+        [202, 16], [256, 22], [306, 44], [340, 90], [352, 148], [350, 204],
+        [344, 252], [354, 302], [345, 354], [322, 400], [280, 442], [228, 470],
+        [178, 490], [128, 477], [82, 450], [44, 406], [20, 352], [16, 296],
+        [30, 246], [13, 190], [24, 132], [54, 86], [104, 48], [152, 24]
+    ];
+    // 산맥 [cx, cy, count, spread, size, style]  style: 'snow' | 'rock' | 'volcano'
+    const RANGES = [
+        [128, 152, 10, 34, 1.00, 'snow'],
+        [222, 146, 9, 30, 1.04, 'snow'],
+        [36, 168, 5, 18, 0.84, 'snow'],
+        [152, 86, 6, 22, 0.88, 'snow'],
+        [112, 76, 7, 22, 1.00, 'volcano'],
+        [304, 100, 6, 20, 0.96, 'volcano'],
+        [326, 146, 4, 16, 0.86, 'volcano'],
+        [334, 250, 5, 18, 0.82, 'rock'],
+        [244, 252, 5, 16, 0.80, 'rock'],
+        [118, 294, 4, 14, 0.72, 'rock'],
+        [250, 34, 4, 16, 0.80, 'volcano']
+    ];
+    // 숲 군락 [cx, cy, count, spread]
+    const FORESTS = [
+        [68, 356, 30, 36], [118, 404, 15, 22], [44, 290, 10, 18],
+        [232, 286, 9, 18], [300, 420, 12, 20], [338, 388, 6, 13],
+        [120, 358, 7, 14], [206, 190, 5, 12], [150, 460, 8, 14]
+    ];
+
+    function traceSmoothClosed(g, pts) {
+        const n = pts.length;
+        const mx = (pts[n - 1][0] + pts[0][0]) / 2, my = (pts[n - 1][1] + pts[0][1]) / 2;
+        g.beginPath();
+        g.moveTo(mx, my);
+        for (let i = 0; i < n; i++) {
+            const p = pts[i], q = pts[(i + 1) % n];
+            g.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        }
+        g.closePath();
+    }
+
+    function hashNoise(seed) {
+        let a = seed | 0;
+        return function () {
+            a = (a + 0x6D2B79F5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    // 나침반 장미 — 남서쪽 바다 빈 코너에 단정하게
+    function paintCompassRose(g, cx, cy, r) {
+        g.save();
+        g.translate(cx, cy);
+        g.fillStyle = 'rgba(10, 24, 34, 0.55)';
+        g.beginPath(); g.arc(0, 0, r + 5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#d9b45c'; g.lineWidth = 1.6;
+        g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = 'rgba(240, 214, 150, 0.55)'; g.lineWidth = 0.8;
+        g.beginPath(); g.arc(0, 0, r - 3.2, 0, Math.PI * 2); g.stroke();
+        // 8-point star
+        for (let k = 0; k < 8; k++) {
+            const long = k % 2 === 0;
+            const len = long ? r - 1.5 : (r - 2) * 0.58;
+            const wdt = long ? r * 0.20 : r * 0.15;
+            const ang = k * Math.PI / 4 - Math.PI / 2;
+            g.save();
+            g.rotate(ang);
+            g.beginPath(); g.moveTo(0, -len); g.lineTo(wdt, 0); g.lineTo(0, 0); g.closePath();
+            g.fillStyle = long ? '#f4de9a' : '#b58f45'; g.fill();
+            g.beginPath(); g.moveTo(0, -len); g.lineTo(-wdt, 0); g.lineTo(0, 0); g.closePath();
+            g.fillStyle = long ? '#9c7a36' : '#71551f'; g.fill();
+            g.restore();
+        }
+        g.fillStyle = '#ffe9ad';
+        g.beginPath(); g.arc(0, 0, 1.8, 0, Math.PI * 2); g.fill();
+        g.font = '900 ' + Math.round(r * 0.5) + 'px Georgia, "Noto Sans KR", serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#ffe9ad';
+        g.fillText('N', 0, -r - r * 0.34);
+        g.restore();
+    }
+
+    function buildPaintedMap() {
+        if (paintedMap) return paintedMap;
+        const c = document.createElement('canvas');
+        c.width = MAP_IMG_W; c.height = MAP_IMG_H;
+        const g = c.getContext('2d');
+        g.scale(MAP_RES, MAP_RES);
+        const rng = hashNoise(20261227);
+
+        // ---------- 1) deep coastal sea ----------
+        const sea = g.createLinearGradient(0, 0, 0, H);
+        sea.addColorStop(0, '#0a1e30');
+        sea.addColorStop(0.45, '#103446');
+        sea.addColorStop(1, '#0b2233');
+        g.fillStyle = sea;
+        g.fillRect(0, 0, W, H);
+        // soft lighter water mottling
+        for (let i = 0; i < 60; i++) {
+            const x = rng() * W, y = rng() * H, r = 16 + rng() * 42;
+            g.globalAlpha = 0.05 + rng() * 0.07;
+            g.fillStyle = rng() < 0.5 ? '#2a6a84' : '#0a1a28';
+            g.beginPath(); g.ellipse(x, y, r, r * 0.6, rng() * 3, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
+        // bright wave dashes across the water
+        for (let i = 0; i < 190; i++) {
+            const x = rng() * W, y = rng() * H;
+            const w = 2.5 + rng() * 5.5;
+            g.strokeStyle = 'rgba(176, 228, 244, ' + (0.08 + rng() * 0.12) + ')';
+            g.lineWidth = 0.7;
+            g.beginPath(); g.moveTo(x, y);
+            g.quadraticCurveTo(x + w / 2, y - 1.5 - rng(), x + w, y);
+            g.stroke();
+        }
+
+        // ---------- 2) coastal shelf contour rings (layered shallow water) ----------
+        const shelf = [[22, 'rgba(70, 160, 186, 0.14)'], [14, 'rgba(96, 186, 208, 0.20)'], [7.5, 'rgba(132, 214, 228, 0.26)'], [3, 'rgba(180, 232, 236, 0.34)']];
+        shelf.forEach(function (sh) {
+            traceSmoothClosed(g, COAST);
+            g.strokeStyle = sh[1];
+            g.lineWidth = sh[0];
+            g.lineJoin = 'round';
+            g.stroke();
+        });
+
+        // ---------- 3) continent landmass ----------
+        traceSmoothClosed(g, COAST);
+        g.save();
+        g.clip();
+
+        const land = g.createLinearGradient(0, 0, 0, H);
+        land.addColorStop(0, '#5e6450');
+        land.addColorStop(0.3, '#7c7d58');
+        land.addColorStop(0.58, '#87845c');
+        land.addColorStop(0.78, '#7e8154');
+        land.addColorStop(1, '#6e7a4c');
+        g.fillStyle = land;
+        g.fillRect(0, 0, W, H);
+
+        // parchment grain + aged blotches
+        for (let i = 0; i < 70; i++) {
+            const x = rng() * W, y = rng() * H, r = 14 + rng() * 46;
+            g.globalAlpha = 0.06 + rng() * 0.09;
+            g.fillStyle = rng() < 0.5 ? '#d6c890' : '#3e3a2a';
+            g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rng() * 0.5), rng() * 3, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
+        for (let i = 0; i < 1500; i++) {
+            const x = rng() * W, y = rng() * H;
+            g.fillStyle = rng() < 0.5 ? 'rgba(52, 46, 30, 0.18)' : 'rgba(238, 226, 178, 0.14)';
+            g.beginPath(); g.arc(x, y, 0.25 + rng() * 0.7, 0, Math.PI * 2); g.fill();
+        }
+
+        // regional land tints (clipped to continent)
+        function tint(cx, cy, r, inner, outer) {
+            const rg = g.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+            rg.addColorStop(0, inner);
+            rg.addColorStop(1, outer);
+            g.fillStyle = rg;
+            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+        }
+        // grassy lowlands
+        tint(180, 436, 96, 'rgba(118, 152, 74, 0.62)', 'rgba(118, 152, 74, 0)');
+        tint(70, 356, 94, 'rgba(88, 138, 72, 0.68)', 'rgba(88, 138, 72, 0)');
+        tint(176, 344, 70, 'rgba(122, 150, 80, 0.42)', 'rgba(122, 150, 80, 0)');
+        tint(132, 402, 62, 'rgba(132, 156, 82, 0.5)', 'rgba(132, 156, 82, 0)');
+        // rocky highlands (slate)
+        tint(300, 336, 80, 'rgba(132, 124, 108, 0.66)', 'rgba(132, 124, 108, 0)');
+        tint(180, 218, 82, 'rgba(128, 122, 112, 0.6)', 'rgba(128, 122, 112, 0)');
+        tint(72, 232, 78, 'rgba(112, 116, 122, 0.58)', 'rgba(112, 116, 122, 0)');
+        // volcanic ash zone — 불타는 신전 · 핏빛 협곡 · 심연의 마왕성
+        tint(300, 190, 92, 'rgba(92, 56, 46, 0.8)', 'rgba(92, 56, 46, 0)');
+        tint(84, 116, 96, 'rgba(84, 44, 40, 0.84)', 'rgba(84, 44, 40, 0)');
+        tint(262, 56, 128, 'rgba(46, 28, 58, 0.9)', 'rgba(46, 28, 58, 0)');
+        tint(262, 56, 64, 'rgba(132, 36, 92, 0.5)', 'rgba(132, 36, 92, 0)');
+        tint(84, 116, 42, 'rgba(196, 82, 38, 0.34)', 'rgba(196, 82, 38, 0)');
+        tint(300, 190, 40, 'rgba(208, 92, 44, 0.3)', 'rgba(208, 92, 44, 0)');
+
+        // rolling contour lines (hand-drawn ink feel)
+        for (let i = 0; i < 22; i++) {
+            const cx = 30 + rng() * (W - 60), cy = 40 + rng() * (H - 80);
+            const rx = 14 + rng() * 34, ry = 8 + rng() * 20;
+            g.strokeStyle = 'rgba(46, 36, 20, ' + (0.10 + rng() * 0.1) + ')';
+            g.lineWidth = 0.7;
+            g.beginPath();
+            for (let k = 0; k <= 26; k++) {
+                const a = (k / 26) * Math.PI * 2;
+                const wob = 1 + 0.16 * Math.sin(a * 3 + i) + 0.08 * Math.sin(a * 5 + i * 2.1);
+                const x = cx + Math.cos(a) * rx * wob, y = cy + Math.sin(a) * ry * wob;
+                if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+            }
+            g.closePath(); g.stroke();
+        }
+
+        // ---------- 4) mountain ranges (layered hand-painted peaks) ----------
+        function paintPeak(x, y, s, style) {
+            // shadow base
+            g.fillStyle = 'rgba(20, 16, 22, 0.3)';
+            g.beginPath(); g.ellipse(x + s * 0.18, y + s * 0.62, s * 1.05, s * 0.32, 0, 0, Math.PI * 2); g.fill();
+            if (style === 'volcano') {
+                // dark basalt cone with glowing crater
+                g.fillStyle = '#3a2a30';
+                g.beginPath(); g.moveTo(x - s * 1.0, y + s * 0.66); g.lineTo(x - s * 0.22, y - s * 0.95); g.lineTo(x + s * 0.22, y - s * 0.95); g.lineTo(x + s * 1.0, y + s * 0.66); g.closePath(); g.fill();
+                g.fillStyle = '#523a40';
+                g.beginPath(); g.moveTo(x - s * 1.0, y + s * 0.66); g.lineTo(x - s * 0.22, y - s * 0.95); g.lineTo(x - s * 0.02, y - s * 0.95); g.lineTo(x - s * 0.34, y + s * 0.66); g.closePath(); g.fill();
+                const gl = g.createRadialGradient(x, y - s * 0.92, 0.5, x, y - s * 0.92, s * 0.9);
+                gl.addColorStop(0, 'rgba(255, 190, 96, 0.95)');
+                gl.addColorStop(0.35, 'rgba(255, 96, 40, 0.65)');
+                gl.addColorStop(1, 'rgba(255, 70, 20, 0)');
+                g.fillStyle = gl;
+                g.beginPath(); g.arc(x, y - s * 0.92, s * 0.9, 0, Math.PI * 2); g.fill();
+                g.strokeStyle = 'rgba(255, 132, 60, 0.85)'; g.lineWidth = 0.8;
+                g.beginPath(); g.moveTo(x - s * 0.1, y - s * 0.86); g.lineTo(x - s * 0.22, y - s * 0.3); g.lineTo(x - s * 0.08, y + s * 0.1); g.stroke();
+            } else {
+                const rock = style === 'snow' ? '#6e6a72' : '#7a7268';
+                const lit = style === 'snow' ? '#a9a6ae' : '#a89e8c';
+                const dark = style === 'snow' ? '#4a4752' : '#514a44';
+                // right (shadow) face
+                g.fillStyle = dark;
+                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s, y + s * 0.66); g.closePath(); g.fill();
+                // left (lit) face
+                g.fillStyle = rock;
+                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x - s * 0.12, y + s * 0.66); g.closePath(); g.fill();
+                // ridge highlight
+                g.fillStyle = lit;
+                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x - s * 0.34, y + s * 0.66); g.closePath(); g.fill();
+                g.strokeStyle = 'rgba(32, 28, 24, 0.55)'; g.lineWidth = 0.8;
+                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s, y + s * 0.66); g.stroke();
+                if (style === 'snow') {
+                    g.fillStyle = '#f1eee6';
+                    g.beginPath(); g.moveTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s * 0.34, y - s * 0.36); g.lineTo(x + s * 0.14, y - s * 0.48); g.lineTo(x + s * 0.02, y - s * 0.3); g.lineTo(x - s * 0.1, y - s * 0.5); g.lineTo(x - s * 0.24, y - s * 0.38); g.closePath(); g.fill();
+                }
+            }
+        }
+        RANGES.forEach(function (rg) {
+            const cx = rg[0], cy = rg[1], n = rg[2], spread = rg[3], size = rg[4], style = rg[5];
+            const list = [];
+            for (let i = 0; i < n; i++) {
+                const a = (i * 2.399) % (Math.PI * 2);
+                const r = spread * Math.sqrt((i + 0.4) / n);
+                list.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.62, s: (6.4 + (i % 3) * 2.4 + rng() * 2) * size });
+            }
+            list.sort(function (p, q) { return p.y - q.y; });
+            list.forEach(function (pk) { paintPeak(pk.x, pk.y, pk.s, style); });
+        });
+
+        // ---------- 5) forest canopy clusters ----------
+        function paintForest(cx, cy, n, spread) {
+            const list = [];
+            for (let i = 0; i < n; i++) {
+                const a = (i * 2.17) % (Math.PI * 2);
+                const r = spread * Math.sqrt((i + 0.5) / n);
+                list.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.72, r: 3.2 + rng() * 1.9 });
+            }
+            list.sort(function (a, b) { return a.y - b.y; });
+            list.forEach(function (tr) {
+                g.fillStyle = 'rgba(16, 28, 18, 0.34)';
+                g.beginPath(); g.ellipse(tr.x + 0.9, tr.y + 1.5, tr.r * 1.05, tr.r * 0.8, 0, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#2c5a38';
+                g.beginPath(); g.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#3b7446';
+                g.beginPath(); g.arc(tr.x - 0.5, tr.y - 0.6, tr.r * 0.72, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#63a163';
+                g.beginPath(); g.arc(tr.x - tr.r * 0.3, tr.y - tr.r * 0.36, tr.r * 0.34, 0, Math.PI * 2); g.fill();
+            });
+        }
+        FORESTS.forEach(function (f) { paintForest(f[0], f[1], f[2], f[3]); });
+
+        // ---------- 6) winding shimmering river + stone bridge at 황혼의 다리 ----------
+        function riverPath() {
+            g.beginPath();
+            g.moveTo(112, 20);
+            g.bezierCurveTo(138, 96, 156, 178, 160, 248);
+            g.bezierCurveTo(163, 294, 168, 320, 178, 344);
+            g.bezierCurveTo(190, 378, 196, 420, 224, 494);
+        }
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        riverPath(); g.strokeStyle = 'rgba(18, 36, 44, 0.85)'; g.lineWidth = 15; g.stroke();
+        riverPath(); g.strokeStyle = '#2f7ea6'; g.lineWidth = 10.5; g.stroke();
+        riverPath(); g.strokeStyle = '#4b9fc4'; g.lineWidth = 6; g.stroke();
+        g.save();
+        g.setLineDash([7, 8]);
+        riverPath(); g.strokeStyle = 'rgba(206, 242, 255, 0.65)'; g.lineWidth = 1.6; g.stroke();
+        g.restore();
+
+        // stone bridge across the river at 황혼의 다리 (178, 344) — deck spans wider than the medallion so both ends show
+        (function paintStoneBridge() {
+            const bx = 178, by = 344;
+            g.save();
+            // arch shadow on the water
+            g.strokeStyle = 'rgba(12, 22, 30, 0.7)'; g.lineWidth = 4;
+            g.beginPath(); g.moveTo(bx - 21, by + 2); g.lineTo(bx + 21, by + 2); g.stroke();
+            // deck slab
+            g.fillStyle = '#c9b088';
+            g.fillRect(bx - 24, by - 5.5, 48, 9);
+            g.fillStyle = '#8f7448';
+            g.fillRect(bx - 24, by + 1.6, 48, 2.4);
+            g.fillStyle = '#eddab4';
+            g.fillRect(bx - 24, by - 5.5, 48, 1.4);
+            // arch openings peeking out on either side of medallion
+            g.fillStyle = 'rgba(20, 34, 44, 0.9)';
+            [-1, 1].forEach(function (sx) {
+                g.beginPath();
+                g.moveTo(bx + sx * 23, by + 3.5);
+                g.quadraticCurveTo(bx + sx * 18.5, by - 2.5, bx + sx * 14, by + 3.5);
+                g.closePath(); g.fill();
+            });
+            // parapet posts
+            g.fillStyle = '#e6d2a8';
+            [-1, 1].forEach(function (sx) {
+                g.fillRect(bx + sx * 23.6 - 1.6, by - 9.5, 3.2, 6.5);
+                g.fillRect(bx + sx * 19.4 - 1.4, by - 9.0, 2.8, 5.5);
+                g.fillRect(bx + sx * 15.4 - 1.2, by - 8.2, 2.4, 4.2);
+            });
+            g.strokeStyle = 'rgba(70, 50, 26, 0.8)'; g.lineWidth = 0.7;
+            g.strokeRect(bx - 24, by - 5.5, 48, 9);
+            g.restore();
+        })();
+
+        // inner coast shadow + sand rim (drawn inside the clip so only land side shows)
+        traceSmoothClosed(g, COAST);
+        g.strokeStyle = 'rgba(20, 16, 12, 0.4)'; g.lineWidth = 12; g.stroke();
+        traceSmoothClosed(g, COAST);
+        g.strokeStyle = 'rgba(226, 206, 150, 0.5)'; g.lineWidth = 2.2; g.stroke();
+
+        // ---------- 7) roads (dotted trade routes) ----------
+        ROAD_LIST.forEach(function (r) {
+            const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const bend = len * 0.08;
+            const mx = (a.x + b.x) / 2 + (-dy / len) * bend, my = (a.y + b.y) / 2 + (dx / len) * bend;
+            g.save();
+            g.lineCap = 'round';
+            g.strokeStyle = 'rgba(40, 30, 16, 0.42)'; g.lineWidth = 4.2;
+            g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
+            g.strokeStyle = 'rgba(248, 226, 170, 0.82)'; g.lineWidth = 1.7;
+            g.setLineDash([5, 5]);
+            g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
+            g.restore();
+        });
+        g.setLineDash([]);
+
+        // subtle parchment edge burn inside land
+        const burn = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 320);
+        burn.addColorStop(0, 'rgba(0,0,0,0)');
+        burn.addColorStop(1, 'rgba(24, 16, 8, 0.42)');
+        g.fillStyle = burn;
+        g.fillRect(0, 0, W, H);
+        g.restore();   // end land clip
+
+        // ---------- 8) cartouche & compass rose in unused sea corners ----------
+        paintCompassRose(g, 30, 462, 15);
+        // small decorative scroll in bottom-right sea corner
+        g.save();
+        g.translate(330, 468);
+        g.strokeStyle = 'rgba(226, 190, 120, 0.55)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(-15, -5); g.lineTo(15, -5); g.lineTo(15, 5); g.lineTo(-15, 5); g.closePath(); g.stroke();
+        g.fillStyle = 'rgba(226, 190, 120, 0.7)';
+        g.font = '700 5.6px "Noto Sans KR", Georgia, serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('여명의 왕국', 0, 0.6);
+        g.restore();
+
+        paintedMap = c;
+        return c;
+    }
+
+    // brass corner ornament
+    function drawCornerOrnament(g, x, y, dx, dy, s) {
+        g.save();
+        g.translate(x, y);
+        g.scale(dx, dy);
+        g.strokeStyle = 'rgba(246, 222, 160, 0.9)'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(0, s); g.lineTo(s, s); g.lineTo(s, 0); g.stroke();
+        g.fillStyle = 'rgba(246, 222, 160, 0.95)';
+        g.beginPath(); g.moveTo(s * 0.42, s * 0.42 - 3); g.lineTo(s * 0.42 + 3, s * 0.42); g.lineTo(s * 0.42, s * 0.42 + 3); g.lineTo(s * 0.42 - 3, s * 0.42); g.closePath(); g.fill();
+        g.restore();
+    }
+    function roundedClip(g, x, y, w, h, r) {
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.arcTo(x + w, y, x + w, y + h, r);
+        g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r);
+        g.arcTo(x, y, x + w, y, r);
+        g.closePath();
+    }
+
     function buildTerrain(cw, ch) {
         terrain.width = Math.round(cw * state.dpr);
         terrain.height = Math.round(ch * state.dpr);
         const g = terrain.getContext('2d');
         g.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         g.clearRect(0, 0, cw, ch);
-        // base
+        // deep-sea backdrop behind the map sheet
         const bg = g.createLinearGradient(0, 0, 0, ch);
-        bg.addColorStop(0, '#152a2a');
-        bg.addColorStop(0.45, '#18291f');
-        bg.addColorStop(1, '#101a1e');
+        bg.addColorStop(0, '#081a28');
+        bg.addColorStop(0.5, '#0d2a3a');
+        bg.addColorStop(1, '#071420');
         g.fillStyle = bg;
         g.fillRect(0, 0, cw, ch);
 
+        const mapW = W * state.scale, mapH = H * state.scale;
+        const img = buildPaintedMap();
         g.save();
-        g.translate(state.offX, state.offY);
-        g.scale(state.scale, state.scale);
-        // subtle map grid
-        g.strokeStyle = 'rgba(255,255,255,0.03)';
-        g.lineWidth = 1;
-        for (let gx = 30; gx < W; gx += 30) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, H); g.stroke(); }
-        for (let gy = 30; gy < H; gy += 30) { g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); }
-
-        // land patches
-        const blobs = [
-            [70, 350, 82, '#1d3d26'], [296, 322, 70, '#35322c'], [180, 222, 76, '#243038'],
-            [84, 122, 82, '#3a1c18'], [262, 62, 86, '#251a38'], [180, 432, 84, '#22364a'],
-            [250, 210, 46, '#1e3226'], [120, 250, 44, '#2a2f24']
-        ];
-        blobs.forEach(function (b) {
-            const rg = g.createRadialGradient(b[0], b[1], 4, b[0], b[1], b[2]);
-            rg.addColorStop(0, b[3]);
-            rg.addColorStop(1, 'rgba(0,0,0,0)');
-            g.fillStyle = rg;
-            g.beginPath(); g.arc(b[0], b[1], b[2], 0, Math.PI * 2); g.fill();
-        });
-
-        // mountain passes (ridges)
-        function ridge(cx, cy, n, spread, col) {
-            g.fillStyle = col;
-            for (let i = 0; i < n; i++) {
-                const a = (i * 2.399) % (Math.PI * 2);
-                const r = spread * Math.sqrt((i + 0.5) / n);
-                const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.6;
-                const s = 7 + (i % 3) * 3;
-                g.beginPath();
-                g.moveTo(x - s, y + s * 0.7);
-                g.lineTo(x, y - s * 0.9);
-                g.lineTo(x + s, y + s * 0.7);
-                g.closePath();
-                g.fill();
-                g.fillStyle = 'rgba(255,255,255,0.22)';
-                g.beginPath(); g.moveTo(x - s * 0.25, y - s * 0.2); g.lineTo(x, y - s * 0.9); g.lineTo(x + s * 0.25, y - s * 0.2); g.closePath(); g.fill();
-                g.fillStyle = col;
-            }
-        }
-        ridge(296, 300, 11, 44, '#4b4d57');
-        ridge(232, 92, 10, 40, '#43424f');
-        ridge(140, 64, 5, 24, '#3c3b48');
-
-        // forest clusters
-        function trees(cx, cy, n, spread) {
-            for (let i = 0; i < n; i++) {
-                const a = (i * 2.17) % (Math.PI * 2);
-                const r = spread * Math.sqrt((i + 0.5) / n);
-                const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.7;
-                g.fillStyle = 'rgba(0,0,0,0.28)';
-                g.beginPath(); g.arc(x + 1, y + 2, 6, 0, Math.PI * 2); g.fill();
-                g.fillStyle = '#1f5a33';
-                g.beginPath(); g.arc(x, y, 5.6, 0, Math.PI * 2); g.fill();
-                g.fillStyle = '#2f7a45';
-                g.beginPath(); g.arc(x - 1.4, y - 1.6, 3.6, 0, Math.PI * 2); g.fill();
-            }
-        }
-        trees(72, 350, 20, 40);
-        trees(120, 205, 11, 26);
-        trees(232, 250, 9, 24);
-        trees(190, 380, 7, 22);
-
-        // river + bridge
-        g.lineCap = 'round';
-        g.strokeStyle = 'rgba(10, 30, 44, 0.85)';
-        g.lineWidth = 17;
-        g.beginPath();
-        g.moveTo(10, 30);
-        g.bezierCurveTo(60, 130, 120, 190, 148, 262);
-        g.bezierCurveTo(176, 330, 238, 360, 262, 420);
-        g.bezierCurveTo(280, 462, 320, 486, 352, 494);
-        g.stroke();
-        g.strokeStyle = '#2c6b8f';
-        g.lineWidth = 11;
-        g.beginPath();
-        g.moveTo(10, 30);
-        g.bezierCurveTo(60, 130, 120, 190, 148, 262);
-        g.bezierCurveTo(176, 330, 238, 360, 262, 420);
-        g.bezierCurveTo(280, 462, 320, 486, 352, 494);
-        g.stroke();
-        g.strokeStyle = 'rgba(160, 220, 255, 0.35)';
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(10, 30);
-        g.bezierCurveTo(60, 130, 120, 190, 148, 262);
-        g.bezierCurveTo(176, 330, 238, 360, 262, 420);
-        g.bezierCurveTo(280, 462, 320, 486, 352, 494);
-        g.stroke();
-
-        // roads
-        ROAD_LIST.forEach(function (r) {
-            const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
-            g.strokeStyle = 'rgba(226, 200, 150, 0.42)';
-            g.lineWidth = 3.2;
-            g.setLineDash([7, 6]);
-            g.beginPath();
-            g.moveTo(a.x, a.y);
-            const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.08;
-            const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.08;
-            g.quadraticCurveTo(mx, my, b.x, b.y);
-            g.stroke();
-        });
-        g.setLineDash([]);
-        // bridge glyph at river crossing near (255, 410)
-        g.fillStyle = '#b58a56';
-        g.fillRect(246, 398, 22, 7);
-        g.fillStyle = '#7a5a35';
-        g.fillRect(246, 398, 22, 2);
+        roundedClip(g, state.offX, state.offY, mapW, mapH, 8);
+        g.clip();
+        g.drawImage(img, state.offX, state.offY, mapW, mapH);
         g.restore();
 
-        // vignette frame
-        const vg = g.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.35, cw / 2, ch / 2, Math.max(cw, ch) * 0.72);
+        // decorative brass / gold border frame inside the canvas
+        const inset = 3.5;
+        const frameGrad = g.createLinearGradient(0, 0, cw, ch);
+        frameGrad.addColorStop(0, '#f6dc96');
+        frameGrad.addColorStop(0.28, '#b88a3a');
+        frameGrad.addColorStop(0.55, '#f0d28a');
+        frameGrad.addColorStop(0.8, '#8a6428');
+        frameGrad.addColorStop(1, '#e8c67c');
+        g.save();
+        roundedClip(g, inset, inset, cw - inset * 2, ch - inset * 2, 9);
+        g.strokeStyle = frameGrad; g.lineWidth = 2.2; g.stroke();
+        roundedClip(g, inset + 3.2, inset + 3.2, cw - (inset + 3.2) * 2, ch - (inset + 3.2) * 2, 7);
+        g.strokeStyle = 'rgba(255, 236, 180, 0.28)'; g.lineWidth = 0.9; g.stroke();
+        g.restore();
+        drawCornerOrnament(g, inset + 1.5, inset + 1.5, 1, 1, 9);
+        drawCornerOrnament(g, cw - inset - 1.5, inset + 1.5, -1, 1, 9);
+        drawCornerOrnament(g, inset + 1.5, ch - inset - 1.5, 1, -1, 9);
+        drawCornerOrnament(g, cw - inset - 1.5, ch - inset - 1.5, -1, -1, 9);
+
+        // soft vignette over the canvas edges
+        const vg = g.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.42, cw / 2, ch / 2, Math.max(cw, ch) * 0.78);
         vg.addColorStop(0, 'rgba(0,0,0,0)');
-        vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.42)');
         g.fillStyle = vg;
         g.fillRect(0, 0, cw, ch);
     }
@@ -675,7 +987,7 @@ export function createWorldMap(opts) {
                         state.floatAcc['e' + sq.id] = (state.floatAcc['e' + sq.id] || 0) + simDt;
                         if (state.floatAcc['e' + sq.id] > 1.6) {
                             state.floatAcc['e' + sq.id] = 0;
-                            addFloat(sq.pos.x, sq.pos.y - 16, '+EXP ' + whole * 2, '#9fe8ff', 10);
+                            addFloat(sq.pos.x, sq.pos.y - 16, '+EXP ' + whole, '#9fe8ff', 10);   // v6: 실제 지급량 그대로 표시
                         }
                     }
                     regenSquad(sq, simDt);
@@ -945,40 +1257,308 @@ export function createWorldMap(opts) {
     }
 
     // ---------------- draw ----------------
-    function drawToken(x, y, color, numberLabel, sub, selected, extra) {
-        const p = toScreen(x, y);
-        const r = 13 * Math.min(1.15, Math.max(0.85, state.scale * 1.0));
-        if (selected) {
-            const pu = 0.5 + 0.5 * Math.sin(state.now * 0.008);
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255, 226, 122, ' + (0.5 + 0.45 * pu) + ')';
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + pu * 2.5, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 244, 200, 0.4)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.5, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
+    const SQUAD_PALETTE = ['#3a86e8', '#2aa898', '#b26ad8', '#d08a2a', '#3f9e4c', '#c0507a', '#4a90c2', '#8a6ad8'];
+    function hexRgb(hex) {
+        const n = parseInt(String(hex).replace('#', ''), 16);
+        return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
+    }
+    function shadeHex(hex, mul) {
+        const n = parseInt(String(hex).replace('#', ''), 16);
+        const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * mul)));
+        const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * mul)));
+        const b = Math.max(0, Math.min(255, Math.round((n & 255) * mul)));
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+
+    function drawCrown(g, x, y, s, fill, stroke) {
+        g.save();
+        g.translate(x, y);
+        g.beginPath();
+        g.moveTo(-s, s * 0.55);
+        g.lineTo(-s * 1.05, -s * 0.35);
+        g.lineTo(-s * 0.42, s * 0.05);
+        g.lineTo(0, -s * 0.78);
+        g.lineTo(s * 0.42, s * 0.05);
+        g.lineTo(s * 1.05, -s * 0.35);
+        g.lineTo(s, s * 0.55);
+        g.closePath();
+        g.fillStyle = fill; g.fill();
+        g.lineWidth = 1.1; g.strokeStyle = stroke; g.stroke();
+        g.fillStyle = '#fff6d0';
+        [[-1.05, -0.35], [0, -0.78], [1.05, -0.35]].forEach(function (pt) {
+            g.beginPath(); g.arc(pt[0] * s, pt[1] * s, s * 0.15, 0, Math.PI * 2); g.fill();
+        });
+        g.restore();
+    }
+
+    // Custom hand-drawn landmark silhouettes inside each town medallion (unit box ≈ [-1..1])
+    function drawLandmark(g, id, cx, cy, s, ink, hole, glow) {
+        g.save();
+        g.translate(cx, cy + s * 0.1);
+        if (glow) { g.shadowColor = glow; g.shadowBlur = 7; }
+        g.fillStyle = ink; g.strokeStyle = ink;
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        const R = function (x0, y0, x1, y1) { g.fillRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s); };
+        const P = function (pts) {
+            g.beginPath();
+            g.moveTo(pts[0][0] * s, pts[0][1] * s);
+            for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * s, pts[i][1] * s);
+            g.closePath(); g.fill();
+        };
+        const C = function (x, y, r) { g.beginPath(); g.arc(x * s, y * s, r * s, 0, Math.PI * 2); g.fill(); };
+        const HOL = function (fn) { g.save(); g.shadowBlur = 0; g.fillStyle = hole; g.strokeStyle = hole; fn(); g.restore(); };
+        const LINE = function (pts, w) {
+            g.save(); g.lineWidth = (w || 0.09) * s;
+            g.beginPath(); g.moveTo(pts[0][0] * s, pts[0][1] * s);
+            for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * s, pts[i][1] * s);
+            g.stroke(); g.restore();
+        };
+
+        if (id === 'home') {
+            // 여명의 성채 — 성벽과 세 탑, 깃발
+            R(-0.86, -0.26, -0.48, 0.72);
+            R(0.48, -0.26, 0.86, 0.72);
+            R(-0.52, 0.12, 0.52, 0.72);
+            R(-0.26, -0.76, 0.26, 0.72);
+            HOL(function () {
+                R(-0.86, -0.44, -0.72, -0.26); R(-0.62, -0.44, -0.48, -0.26);
+                R(0.48, -0.44, 0.62, -0.26); R(0.72, -0.44, 0.86, -0.26);
+                R(-0.26, -0.92, -0.08, -0.76); R(0.08, -0.92, 0.26, -0.76);
+                g.beginPath(); g.moveTo(-0.17 * s, 0.72 * s); g.lineTo(-0.17 * s, 0.44 * s);
+                g.arc(0, 0.44 * s, 0.17 * s, Math.PI, 0, false); g.lineTo(0.17 * s, 0.72 * s); g.closePath(); g.fill();
+                R(-0.72, 0.2, -0.62, 0.5); R(0.62, 0.2, 0.72, 0.5);
+            });
+            LINE([[0, -0.92], [0, -1.28]], 0.07);
+            P([[0, -1.28], [0.4, -1.14], [0, -0.98]]);
+        } else if (id === 'forest') {
+            // 엘프의 숲 — 신목(神木) 수관
+            R(-0.13, 0.1, 0.13, 0.82);
+            C(0, -0.26, 0.5); C(-0.4, 0.04, 0.34); C(0.4, 0.04, 0.34); C(0, -0.6, 0.3);
+            HOL(function () { C(-0.2, -0.28, 0.08); C(0.16, -0.08, 0.07); C(0.06, -0.58, 0.07); C(-0.38, 0.08, 0.06); C(0.42, 0.1, 0.06); });
+        } else if (id === 'bridge') {
+            // 황혼의 다리 — 아치 석교
+            R(-0.95, -0.22, 0.95, 0.02);
+            R(-0.98, -0.52, -0.78, 0.02);
+            R(0.78, -0.52, 0.98, 0.02);
+            R(-0.78, -0.36, 0.78, -0.28);
+            g.save(); g.lineWidth = 0.17 * s;
+            g.beginPath(); g.arc(0, 0.6 * s, 0.5 * s, Math.PI, 0, false); g.stroke();
+            g.restore();
+            HOL(function () { R(-0.9, -0.3, -0.86, -0.22); R(0.86, -0.3, 0.9, -0.22); });
+        } else if (id === 'mine') {
+            // 드워프 광산 — 바위 산속 갱도 입구
+            P([[-0.98, 0.72], [-0.72, 0.06], [-0.42, -0.5], [0.42, -0.5], [0.72, 0.06], [0.98, 0.72]]);
+            HOL(function () {
+                g.beginPath(); g.moveTo(-0.34 * s, 0.72 * s); g.lineTo(-0.34 * s, 0.14 * s);
+                g.arc(0, 0.14 * s, 0.34 * s, Math.PI, 0, false); g.lineTo(0.34 * s, 0.72 * s); g.closePath(); g.fill();
+            });
+            LINE([[-0.42, 0.72], [-0.42, 0.14]], 0.09);
+            LINE([[0.42, 0.72], [0.42, 0.14]], 0.09);
+            LINE([[-0.42, 0.14], [-0.3, -0.02], [0, -0.08], [0.3, -0.02], [0.42, 0.14]], 0.09);
+            LINE([[-0.36, -0.5], [0.34, -0.88]], 0.09);
+            LINE([[0.36, -0.5], [-0.34, -0.88]], 0.09);
+            HOL(function () { C(-0.36, -0.5, 0.07); C(0.36, -0.5, 0.07); });
+        } else if (id === 'ruins') {
+            // 잊힌 폐허 — 부서진 신전 기둥
+            R(-0.92, 0.56, 0.92, 0.8);
+            R(-0.78, 0.46, 0.78, 0.58);
+            R(-0.74, 0.44, -0.5, -0.28);
+            R(0.36, 0.44, 0.6, -0.16);
+            R(-0.2, 0.44, 0.04, 0.02);
+            R(-0.84, -0.38, -0.4, -0.26);
+            R(0.26, -0.26, 0.7, -0.14);
+            P([[-0.86, -0.38], [-0.36, -0.74], [0.12, -0.38]]);
+            HOL(function () { R(-0.68, 0.02, -0.56, 0.36); R(0.42, 0.06, 0.54, 0.36); });
+        } else if (id === 'fortress') {
+            // 국경 요새 — 문루(門樓) 두 탑과 성문
+            R(-0.94, -0.5, -0.5, 0.76);
+            R(0.5, -0.5, 0.94, 0.76);
+            R(-0.54, -0.06, 0.54, 0.76);
+            R(-0.22, -0.5, 0.22, -0.06);
+            HOL(function () {
+                R(-0.94, -0.68, -0.8, -0.5); R(-0.64, -0.68, -0.5, -0.5);
+                R(0.5, -0.68, 0.64, -0.5); R(0.8, -0.68, 0.94, -0.5);
+                R(-0.22, -0.66, -0.08, -0.5); R(0.08, -0.66, 0.22, -0.5);
+                g.beginPath(); g.moveTo(-0.24 * s, 0.76 * s); g.lineTo(-0.24 * s, 0.4 * s);
+                g.arc(0, 0.4 * s, 0.24 * s, Math.PI, 0, false); g.lineTo(0.24 * s, 0.76 * s); g.closePath(); g.fill();
+                R(-0.78, -0.2, -0.68, 0.14); R(0.68, -0.2, 0.78, 0.14);
+            });
+            LINE([[0, -0.66], [0, -1.16]], 0.07);
+            P([[0, -1.16], [0.38, -1.02], [0, -0.88]]);
+        } else if (id === 'temple') {
+            // 불타는 신전 — 횃불 화로
+            R(-0.86, 0.58, 0.86, 0.8);
+            R(-0.66, 0.44, 0.66, 0.6);
+            P([[-0.58, 0.08], [0.58, 0.08], [0.38, 0.44], [-0.38, 0.44]]);
+            R(-0.66, 0.0, 0.66, 0.12);
+            g.beginPath(); g.moveTo(0, 0.02 * s);
+            g.bezierCurveTo(-0.52 * s, -0.12 * s, -0.3 * s, -0.62 * s, 0.02 * s, -1.0 * s);
+            g.bezierCurveTo(0.32 * s, -0.6 * s, 0.52 * s, -0.14 * s, 0, 0.02 * s);
+            g.closePath(); g.fill();
+            g.save(); g.shadowBlur = 0; g.fillStyle = '#ffab3e';
+            g.beginPath(); g.moveTo(0, -0.1 * s);
+            g.bezierCurveTo(-0.2 * s, -0.2 * s, -0.12 * s, -0.48 * s, 0, -0.68 * s);
+            g.bezierCurveTo(0.12 * s, -0.46 * s, 0.2 * s, -0.18 * s, 0, -0.1 * s);
+            g.closePath(); g.fill();
+            g.restore();
+        } else if (id === 'canyon') {
+            // 핏빛 협곡 — 뾰족한 화산 암봉
+            P([[-0.98, 0.76], [-0.74, 0.08], [-0.5, 0.36], [-0.24, -0.66], [0.0, 0.08], [0.28, -0.46], [0.52, 0.16], [0.74, -0.14], [0.98, 0.76]]);
+            g.save(); g.shadowBlur = 0; g.strokeStyle = '#ff5a3c'; g.lineWidth = 0.1 * s;
+            g.beginPath(); g.moveTo(-0.1 * s, -0.44 * s); g.lineTo(0.04 * s, -0.16 * s); g.lineTo(-0.06 * s, 0.12 * s); g.lineTo(0.1 * s, 0.5 * s); g.stroke();
+            g.restore();
+        } else {
+            // 심연의 마왕성 — 뿔 달린 흑요석 성채
+            P([[-0.22, 0.78], [-0.16, -0.2], [0, -0.84], [0.16, -0.2], [0.22, 0.78]]);
+            P([[-0.68, 0.78], [-0.62, -0.02], [-0.48, -0.46], [-0.36, -0.02], [-0.32, 0.78]]);
+            P([[0.32, 0.78], [0.36, -0.02], [0.48, -0.46], [0.62, -0.02], [0.68, 0.78]]);
+            // curved horns
+            g.beginPath(); g.moveTo(-0.2 * s, -0.36 * s);
+            g.quadraticCurveTo(-0.64 * s, -0.44 * s, -0.92 * s, -0.94 * s);
+            g.quadraticCurveTo(-0.54 * s, -0.58 * s, -0.2 * s, -0.16 * s);
+            g.closePath(); g.fill();
+            g.beginPath(); g.moveTo(0.2 * s, -0.36 * s);
+            g.quadraticCurveTo(0.64 * s, -0.44 * s, 0.92 * s, -0.94 * s);
+            g.quadraticCurveTo(0.54 * s, -0.58 * s, 0.2 * s, -0.16 * s);
+            g.closePath(); g.fill();
+            R(-0.82, 0.52, 0.82, 0.78);
+            HOL(function () {
+                g.beginPath(); g.moveTo(-0.2 * s, 0.78 * s); g.lineTo(-0.2 * s, 0.64 * s);
+                g.arc(0, 0.64 * s, 0.2 * s, Math.PI, 0, false); g.lineTo(0.2 * s, 0.78 * s); g.closePath(); g.fill();
+            });
+            g.save(); g.shadowBlur = 0; g.fillStyle = '#ff5ab0';
+            R(-0.12, -0.1, -0.05, 0.02); R(0.05, -0.1, 0.12, 0.02); R(-0.035, -0.44, 0.035, -0.3);
+            g.restore();
         }
+        g.restore();
+    }
+
+    function drawTownMedallion(g, p, rad, t, cap) {
+        const isFinal = !!t.final;
+        const isAlly = !!t.start || cap;
+        // crisp ground shadow
+        g.fillStyle = 'rgba(0,0,0,0.44)';
+        g.beginPath(); g.ellipse(p.x + 1, p.y + rad * 0.66, rad * 0.96, rad * 0.4, 0, 0, Math.PI * 2); g.fill();
+        // beveled faction rim
+        const rim = g.createLinearGradient(p.x - rad, p.y - rad, p.x + rad, p.y + rad);
+        if (isFinal) { rim.addColorStop(0, '#ffe4f6'); rim.addColorStop(0.3, '#ff5aa8'); rim.addColorStop(0.62, '#7a2bb8'); rim.addColorStop(0.86, '#ff8a5a'); rim.addColorStop(1, '#ffd4ec'); }
+        else if (isAlly) { rim.addColorStop(0, '#fff4cc'); rim.addColorStop(0.35, '#e2b24e'); rim.addColorStop(0.7, '#7c541a'); rim.addColorStop(1, '#f6d486'); }
+        else { rim.addColorStop(0, '#f6d0bc'); rim.addColorStop(0.35, '#b05c44'); rim.addColorStop(0.7, '#46261f'); rim.addColorStop(1, '#cf9276'); }
+        g.fillStyle = rim;
+        g.beginPath(); g.arc(p.x, p.y, rad, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(10, 8, 16, 0.5)';
+        g.beginPath(); g.arc(p.x, p.y, rad * 0.9, 0, Math.PI * 2); g.fill();
+        // inner faction disc
+        const ir = rad * 0.84;
+        const disc = g.createRadialGradient(p.x - ir * 0.35, p.y - ir * 0.42, ir * 0.12, p.x, p.y, ir);
+        if (isFinal) { disc.addColorStop(0, '#c44a9e'); disc.addColorStop(0.5, '#5e1e72'); disc.addColorStop(1, '#241038'); }
+        else if (t.start) { disc.addColorStop(0, '#4f8ee0'); disc.addColorStop(0.55, '#224d94'); disc.addColorStop(1, '#0f254c'); }
+        else if (cap) { disc.addColorStop(0, '#46a690'); disc.addColorStop(0.55, '#1c5e58'); disc.addColorStop(1, '#0d3234'); }
+        else { disc.addColorStop(0, '#b04c40'); disc.addColorStop(0.55, '#6b2822'); disc.addColorStop(1, '#2e1010'); }
+        g.fillStyle = disc;
+        g.beginPath(); g.arc(p.x, p.y, ir, 0, Math.PI * 2); g.fill();
+        // glass sheen
+        g.fillStyle = 'rgba(255,255,255,0.16)';
+        g.beginPath(); g.ellipse(p.x - ir * 0.26, p.y - ir * 0.44, ir * 0.56, ir * 0.28, -0.5, 0, Math.PI * 2); g.fill();
+        // landmark silhouette
+        const ink = isFinal ? '#fff2fc' : (isAlly ? '#fff3d2' : '#ffe7db');
+        const hole = isFinal ? '#3d1560' : (t.start ? '#1c3f7c' : (cap ? '#174a48' : '#4c1c18'));
+        drawLandmark(g, t.id, p.x, p.y, rad * 0.56, ink, hole, isFinal ? '#ff4f9c' : null);
+        g.strokeStyle = isFinal ? 'rgba(255, 190, 235, 0.85)' : (isAlly ? 'rgba(255, 240, 200, 0.72)' : 'rgba(255, 200, 180, 0.55)');
+        g.lineWidth = 1;
+        g.beginPath(); g.arc(p.x, p.y, ir, 0, Math.PI * 2); g.stroke();
+    }
+
+    function drawToken(x, y, colorHex, numberLabel, sub, selected, extra, opts) {
+        const p = toScreen(x, y);
+        const o = opts || {};
+        const r = 12.5 * Math.min(1.15, Math.max(0.85, state.scale * 1.0));
+        const rgb = o.rgb || hexRgb(colorHex);
+        const now = state.now || performance.now();
+        if (selected) {
+            const pu = 0.5 + 0.5 * Math.sin(now * 0.008);
+            const halo = ctx.createRadialGradient(p.x, p.y, r * 0.4, p.x, p.y, r + 13 + pu * 3);
+            halo.addColorStop(0, 'rgba(' + rgb + ',0.42)');
+            halo.addColorStop(1, 'rgba(' + rgb + ',0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r + 13 + pu * 3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 232, 150, ' + (0.6 + 0.35 * pu).toFixed(3) + ')';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r + 6.5 + pu * 2, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255, 246, 210, 0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.2, 0, Math.PI * 2); ctx.stroke();
+        }
+        // ground shadow
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.beginPath(); ctx.arc(p.x + 1, p.y + 2, r + 1, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.ellipse(p.x + 0.8, p.y + r * 0.74, r * 0.95, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        // beveled bronze ring
+        const ring = ctx.createLinearGradient(p.x - r, p.y - r, p.x + r, p.y + r);
+        ring.addColorStop(0, '#fff0c4'); ring.addColorStop(0.35, '#d9a84e'); ring.addColorStop(0.7, '#6e4c1c'); ring.addColorStop(1, '#f3cf86');
+        ctx.fillStyle = ring;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.8, 0, Math.PI * 2); ctx.fill();
+        // crest disc
+        const crest = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r);
+        crest.addColorStop(0, shadeHex(colorHex, 1.45));
+        crest.addColorStop(0.55, colorHex);
+        crest.addColorStop(1, shadeHex(colorHex, 0.52));
+        ctx.fillStyle = crest;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-        ctx.stroke();
+        // top sheen
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath(); ctx.ellipse(p.x - r * 0.22, p.y - r * 0.42, r * 0.52, r * 0.26, -0.5, 0, Math.PI * 2); ctx.fill();
+        // number
         ctx.fillStyle = '#fff';
-        ctx.font = '900 ' + Math.round(r * 1.05) + 'px "Noto Sans KR", sans-serif';
+        ctx.font = '900 ' + Math.round(r * 1.02) + 'px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(10, 8, 16, 0.68)';
+        ctx.strokeText(numberLabel, p.x, p.y + 0.5);
         ctx.fillText(numberLabel, p.x, p.y + 0.5);
+        // leader crown badge
+        if (o.crown) drawCrown(ctx, p.x, p.y - r - 5, r * 0.54, '#ffd65a', '#5a3a08');
         if (sub) {
             ctx.font = '800 9px "Noto Sans KR", sans-serif';
-            ctx.fillStyle = 'rgba(8,8,14,0.85)';
-            const w = ctx.measureText(sub).width + 8;
-            ctx.fillRect(p.x - w / 2, p.y + r + 3, w, 12);
+            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(8, 8, 14, 0.9)';
+            ctx.strokeText(sub, p.x, p.y + r + 10);
             ctx.fillStyle = '#fff';
-            ctx.fillText(sub, p.x, p.y + r + 9.5);
+            ctx.fillText(sub, p.x, p.y + r + 10);
         }
         if (extra) extra(p, r);
+    }
+
+    // Animated drifting cloud wisps + rising embers around the northern Demon Castle (lightweight)
+    function drawNorthernAtmosphere(now, gk) {
+        const c = toScreen(262, 56);
+        const r = 20 * gk;
+        const pu = 0.5 + 0.5 * Math.sin(now * 0.0022);
+        const aura = ctx.createRadialGradient(c.x, c.y, r * 0.4, c.x, c.y, r * 3.5);
+        aura.addColorStop(0, 'rgba(255, 70, 150, ' + (0.15 + 0.08 * pu).toFixed(3) + ')');
+        aura.addColorStop(0.5, 'rgba(150, 40, 190, ' + (0.08 + 0.05 * pu).toFixed(3) + ')');
+        aura.addColorStop(1, 'rgba(120, 30, 160, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(c.x, c.y, r * 3.5, 0, Math.PI * 2); ctx.fill();
+        // drifting cloud wisps
+        const span = 150;
+        for (let i = 0; i < 4; i++) {
+            const phase = (now * 0.0045 * (0.6 + i * 0.15) + i * 47) % span;
+            const wx = c.x - span / 2 + phase;
+            const wy = c.y - 15 + i * 9 + Math.sin(now * 0.0011 + i * 1.7) * 4;
+            const wr = 26 + i * 7;
+            const cg = ctx.createRadialGradient(wx, wy, 2, wx, wy, wr);
+            cg.addColorStop(0, 'rgba(196, 176, 228, ' + (0.09 + 0.03 * i).toFixed(3) + ')');
+            cg.addColorStop(1, 'rgba(196, 176, 228, 0)');
+            ctx.fillStyle = cg;
+            ctx.beginPath(); ctx.ellipse(wx, wy, wr, wr * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        // rising embers
+        for (let i = 0; i < 10; i++) {
+            const t = ((now * 0.00016 + i * 0.137) % 1 + 1) % 1;
+            const ex = c.x + Math.sin(i * 2.4 + now * 0.0009) * (12 + (i % 4) * 6);
+            const ey = c.y + 12 - t * 42;
+            const al = Math.sin(t * Math.PI) * 0.9;
+            ctx.fillStyle = 'rgba(255, ' + (120 + (i % 3) * 40) + ', 110, ' + al.toFixed(3) + ')';
+            ctx.beginPath(); ctx.arc(ex, ey, 1.2 + (i % 2) * 0.6, 0, Math.PI * 2); ctx.fill();
+        }
     }
 
     function draw() {
@@ -989,17 +1569,26 @@ export function createWorldMap(opts) {
         ctx.drawImage(terrain, 0, 0, cw, ch);
         if (!save) return;
         const now = state.now || performance.now();
+        const gk = glyphK(state.scale);
 
-        // --- town links? (roads already in terrain) ---
-        // --- selected squad trail + target line ---
+        // --- animated atmosphere near the Demon Castle ---
+        drawNorthernAtmosphere(now, gk);
+
+        // --- marching squad glow trails + target lines ---
         aliveSquads().forEach(function (sq) {
             if (sq.dispatchTown) return;
-            // trail dots
+            // soft directional glow trail
             if (sq.trail && sq.trail.length) {
-                for (let i = 0; i < sq.trail.length; i++) {
+                const col = SQUAD_PALETTE[(sq.id - 1) % SQUAD_PALETTE.length];
+                const rgb = hexRgb(col);
+                const n = sq.trail.length;
+                for (let i = 0; i < n; i++) {
                     const tp = toScreen(sq.trail[i].x, sq.trail[i].y);
-                    ctx.fillStyle = 'rgba(140, 210, 255, ' + (0.15 + 0.55 * (i / sq.trail.length)) + ')';
-                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.8, 0, Math.PI * 2); ctx.fill();
+                    const k = (i + 1) / n;
+                    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.03 + 0.10 * k).toFixed(3) + ')';
+                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 3 + 5.5 * k, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.12 + 0.55 * k).toFixed(3) + ')';
+                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.4 + 0.9 * k, 0, Math.PI * 2); ctx.fill();
                 }
             }
             if (sq.target && sq.state === 'march') {
@@ -1020,7 +1609,6 @@ export function createWorldMap(opts) {
                 ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
                 ctx.restore();
                 if (isSel) {
-                    // 선택 부대 전용: 목적지까지 또렷한 점선 화살표
                     const ang = Math.atan2(b.y - a.y, b.x - a.x);
                     ctx.save();
                     ctx.translate(b.x, b.y);
@@ -1039,7 +1627,7 @@ export function createWorldMap(opts) {
             }
         });
 
-        // --- enemy invasion lines & patrol markers ---
+        // --- enemy invasion lines ---
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
             if (e.state === 'invade' && e.invTownId) {
@@ -1048,7 +1636,7 @@ export function createWorldMap(opts) {
                 if (e.path) for (let pi = e.pathIdx || 0; pi < e.path.length; pi++) pts.push(e.path[pi]);
                 pts.push({ x: t.x, y: t.y });
                 ctx.save();
-                ctx.strokeStyle = 'rgba(255, 90, 80, ' + (0.55 + 0.35 * Math.sin(now * 0.012)) + ')';
+                ctx.strokeStyle = 'rgba(255, 90, 80, ' + (0.55 + 0.35 * Math.sin(now * 0.012)).toFixed(3) + ')';
                 ctx.lineWidth = 2.5;
                 ctx.setLineDash([6, 6]);
                 ctx.lineDashOffset = (now * 0.03) % 12;
@@ -1059,124 +1647,130 @@ export function createWorldMap(opts) {
             }
         });
 
-        // --- towns ---
-        const gk = glyphK(state.scale);
+        // --- towns (custom beveled medallions + landmark silhouettes) ---
         const townRad = 21 * gk;
-        const badgeQueue = [];   // 배지는 부대 토큰·이름표 위에 마지막으로 그린다
+        const badgeQueue = [];
         WORLD_TOWNS.forEach(function (t) {
             const p = toScreen(t.x, t.y);
             const cap = save.captured.indexOf(t.id) !== -1;
             const inv = state.enemies.find(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId === t.id; });
             const selected = state.selectedTownId === t.id;
             const rad = townRad;
+            // faction ground beacon glow
+            if (selected) {
+                const pu = 0.5 + 0.5 * Math.sin(now * 0.005);
+                ctx.fillStyle = 'rgba(255, 214, 110, ' + (0.10 + 0.10 * pu).toFixed(3) + ')';
+                ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, rad + 13 + pu * 5, (rad + 13 + pu * 5) * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 236, 170, ' + (0.62 + 0.3 * pu).toFixed(3) + ')';
+                ctx.lineWidth = 2.2;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 5 + pu * 2, 0, Math.PI * 2); ctx.stroke();
+                ctx.setLineDash([]);
+            } else if (t.final) {
+                const pu = 0.5 + 0.5 * Math.sin(now * 0.003);
+                ctx.strokeStyle = 'rgba(255, 90, 180, ' + (0.4 + 0.45 * pu).toFixed(3) + ')';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4 + pu * 3, 0, Math.PI * 2); ctx.stroke();
+            } else {
+                ctx.fillStyle = cap ? 'rgba(80, 220, 170, 0.10)' : 'rgba(255, 90, 70, 0.08)';
+                ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, rad + 7, (rad + 7) * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+            }
             if (inv) {
                 const pu = 0.5 + 0.5 * Math.sin(now * 0.014);
-                ctx.strokeStyle = 'rgba(255, 70, 60, ' + (0.4 + 0.6 * pu) + ')';
+                ctx.strokeStyle = 'rgba(255, 70, 60, ' + (0.4 + 0.6 * pu).toFixed(3) + ')';
                 ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.arc(p.x, p.y, rad + 6 + pu * 5, 0, Math.PI * 2); ctx.stroke();
+                ctx.strokeStyle = 'rgba(255, 160, 140, ' + (0.25 + 0.4 * (1 - pu)).toFixed(3) + ')';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 11 + pu * 4, 0, Math.PI * 2); ctx.stroke();
             }
-            if (selected) {
-                ctx.strokeStyle = 'rgba(255, 244, 200, 0.95)';
-                ctx.lineWidth = 2.5;
-                ctx.setLineDash([5, 4]);
-                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4, 0, Math.PI * 2); ctx.stroke();
-                ctx.setLineDash([]);
-            }
-            // base disc
-            const grd = ctx.createRadialGradient(p.x - 5, p.y - 6, 3, p.x, p.y, rad);
-            if (t.start) { grd.addColorStop(0, '#3f7fca'); grd.addColorStop(1, '#17335f'); }
-            else if (cap) { grd.addColorStop(0, '#3c8f74'); grd.addColorStop(1, '#173f3a'); }
-            else if (t.final) { grd.addColorStop(0, '#8a3a8f'); grd.addColorStop(1, '#3a1146'); }
-            else { grd.addColorStop(0, '#7a3430'); grd.addColorStop(1, '#3a1414'); }
-            ctx.fillStyle = 'rgba(0,0,0,0.45)';
-            ctx.beginPath(); ctx.arc(p.x + 1.5, p.y + 2.5, rad + 1, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = grd;
-            ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = cap ? 'rgba(140, 240, 190, 0.9)' : (t.final ? 'rgba(255, 140, 220, 0.9)' : 'rgba(255, 130, 110, 0.9)');
-            ctx.stroke();
-            // icon
-            ctx.font = Math.round(20 * gk) + 'px "Noto Color Emoji", "Noto Sans KR", sans-serif';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(t.icon, p.x, p.y + 1);
+            drawTownMedallion(ctx, p, rad, t, cap);
             // name
             ctx.font = '900 ' + (11 * gk).toFixed(1) + 'px "Noto Sans KR", sans-serif';
-            ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6, 8, 14, 0.92)';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.lineWidth = 3.6; ctx.strokeStyle = 'rgba(6, 8, 14, 0.94)';
             ctx.strokeText(t.name, p.x, p.y + rad + 13 * gk);
-            ctx.fillStyle = cap ? '#d9ffe9' : '#ffe1d6';
+            ctx.fillStyle = cap ? '#dcffe9' : (t.final ? '#ffd6f0' : '#ffe3d8');
             ctx.fillText(t.name, p.x, p.y + rad + 13 * gk);
-            // status badge (지도가 작게 그려질 때는 이웃 거점 배지와 겹치지 않게 짧은 문구)
-            let badge = null, badgeCol = '#ffd75e', badgeBg = 'rgba(20,16,10,0.86)';
+            // status badge
+            let badge = null, badgeCol = '#ffd75e', badgeBg = 'rgba(26, 20, 12, 0.88)';
             const compactBadge = state.scale < 0.62;
             if (inv) { badge = '⚠ 침공 중!'; badgeCol = '#fff'; badgeBg = 'rgba(196, 32, 32, 0.94)'; }
             else if (cap) {
                 const garr = aliveSquads().filter(function (q) { return q.dispatchTown === t.id; }).length;
-                if (garr) { badge = compactBadge ? ('🛡 ' + garr + '부대 수비') : ('🛡 ' + garr + '부대 수비/수련 중'); badgeCol = '#c9f6d8'; badgeBg = 'rgba(16, 52, 40, 0.9)'; }
-                else badge = t.hq ? '🏰 본진' : '✔ 점령';
+                if (garr) { badge = compactBadge ? ('🛡 ' + garr + '부대 수비') : ('🛡 ' + garr + '부대 수비/수련 중'); badgeCol = '#c9f6d8'; badgeBg = 'rgba(16, 58, 44, 0.92)'; }
+                else if (t.hq) { badge = '🏰 본진'; badgeBg = 'rgba(20, 44, 88, 0.92)'; badgeCol = '#ffe9b0'; }
+                else { badge = '✓ 점령'; badgeBg = 'rgba(16, 62, 40, 0.92)'; }
             } else if (t.siege) {
                 const st = siegeStatus(t.id);
                 badge = '집결 ' + st.gathered + '/' + st.required + '부대';
                 badgeCol = st.ok ? '#b8ffc9' : '#ffcf7a';
-                badgeBg = st.ok ? 'rgba(16, 62, 38, 0.92)' : 'rgba(64, 36, 8, 0.92)';
+                badgeBg = st.ok ? 'rgba(16, 62, 38, 0.94)' : 'rgba(64, 36, 8, 0.94)';
             } else {
                 badge = compactBadge ? ('적 Lv.' + t.recMin + '~' + t.recMax) : ('적 점령 · Lv.' + t.recMin + '~' + t.recMax);
-                badgeCol = '#ffc4b8'; badgeBg = 'rgba(52, 14, 14, 0.88)';
+                badgeCol = '#ffc4b8'; badgeBg = 'rgba(56, 16, 14, 0.9)';
             }
             badgeQueue.push({ text: badge, cx: p.x, cy: p.y - rad - 10 * gk, fg: badgeCol, bg: badgeBg, alpha: inv ? (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now * 0.016))) : 1 });
         });
 
-        // --- enemy tokens ---
+        // --- enemy tokens (beveled crimson crests) ---
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
             const p = toScreen(e.pos.x, e.pos.y);
             const invading = e.state === 'invade';
-            // facing arrow
             ctx.save();
             ctx.translate(p.x, p.y);
             ctx.rotate(e.facing || 0);
             ctx.fillStyle = invading ? '#ff5a4a' : '#d8483c';
-            ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-2, -8); ctx.lineTo(-2, 8); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-1, -8.5); ctx.lineTo(-1, 8.5); ctx.closePath(); ctx.fill();
             ctx.restore();
-            ctx.fillStyle = invading ? '#c4312b' : '#7c2620';
-            ctx.beginPath(); ctx.arc(p.x, p.y, 9.5, 0, Math.PI * 2); ctx.fill();
-            ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(255, 210, 200, 0.9)'; ctx.stroke();
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.beginPath(); ctx.ellipse(p.x + 0.6, p.y + 6.8, 8.6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+            const er = ctx.createLinearGradient(p.x - 10, p.y - 10, p.x + 10, p.y + 10);
+            er.addColorStop(0, invading ? '#ffb0a0' : '#c98274'); er.addColorStop(0.5, invading ? '#9a2a22' : '#6e221c'); er.addColorStop(1, '#2a0c0a');
+            ctx.fillStyle = er;
+            ctx.beginPath(); ctx.arc(p.x, p.y, 10.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 216, 200, 0.85)'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(p.x, p.y, 10.2, 0, Math.PI * 2); ctx.stroke();
             ctx.font = '11px "Noto Color Emoji", sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(e.icon, p.x, p.y + 0.5);
             if (invading) {
                 const pu = 0.5 + 0.5 * Math.sin(now * 0.016);
-                ctx.strokeStyle = 'rgba(255, 80, 70, ' + (0.5 + 0.5 * pu) + ')';
+                ctx.strokeStyle = 'rgba(255, 80, 70, ' + (0.5 + 0.5 * pu).toFixed(3) + ')';
                 ctx.lineWidth = 2.5;
-                ctx.beginPath(); ctx.arc(p.x, p.y, 14 + pu * 3, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(p.x, p.y, 14 + pu * 3.5, 0, Math.PI * 2); ctx.stroke();
             }
         });
 
-        // --- friendly squad tokens ---
+        // --- friendly squad tokens (beveled crests + leader crown) ---
         aliveSquads().forEach(function (sq) {
-            const palette = ['#2f7fe0', '#2a9d8f', '#b06ad8', '#d08a2a', '#3f9e4c', '#c0507a', '#4a90c2', '#8a6ad8'];
-            const col = palette[(sq.id - 1) % palette.length];
+            const col = SQUAD_PALETTE[(sq.id - 1) % SQUAD_PALETTE.length];
+            const rgb = hexRgb(col);
             const hpR = ROSTER.squadHpRatio(save, sq.id);
             const selected = state.selectedSquadId === sq.id;
             const dispatched = !!sq.dispatchTown;
             const hasHero = ROSTER.squadHasHero(save, sq.id);
             const subLabel = dispatched ? '🛡 수비/수련 중' : (hasHero ? null : '⚠ 영웅없음');
-            drawToken(sq.pos.x, sq.pos.y, hasHero ? col : '#6b5f4a', String(sq.id), subLabel, selected, function (p, r) {
+            drawToken(sq.pos.x, sq.pos.y, hasHero ? col : '#7a6c54', String(sq.id), subLabel, selected, function (p, r) {
                 // hp bar
-                const w = 26, h = 4;
-                ctx.fillStyle = 'rgba(0,0,0,0.65)';
-                ctx.fillRect(p.x - w / 2, p.y - r - 8, w, h);
+                const w = 28, h = 4.4;
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                roundRect(ctx, p.x - w / 2 - 0.6, p.y - r - 9.4, w + 1.2, h + 1.2, 2.2); ctx.fill();
                 ctx.fillStyle = hpR > 0.5 ? '#4ee38a' : (hpR > 0.25 ? '#ffc24a' : '#ff5a4a');
-                ctx.fillRect(p.x - w / 2, p.y - r - 8, w * Math.max(0.02, hpR), h);
+                roundRect(ctx, p.x - w / 2, p.y - r - 8.8, Math.max(1.6, w * Math.max(0.02, hpR)), h, 2); ctx.fill();
                 if (selected) {
-                    ctx.font = '800 9px "Noto Sans KR", sans-serif';
-                    ctx.fillStyle = 'rgba(255, 244, 200, 0.95)';
+                    ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
+                    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8, 8, 14, 0.9)';
+                    ctx.strokeText(sq.name, p.x, p.y - r - 15);
+                    ctx.fillStyle = 'rgba(255, 244, 200, 0.98)';
                     ctx.textAlign = 'center';
-                    ctx.fillText(sq.name, p.x, p.y - r - 14);
+                    ctx.fillText(sq.name, p.x, p.y - r - 15);
                 }
-            });
+            }, { rgb: rgb, crown: hasHero });
         });
 
-        // --- town badges on top (부대 토큰·이름표·적 토큰이 거점 배지를 가리지 않게 마지막에) ---
+        // --- town badges on top ---
         badgeQueue.forEach(function (b) {
             ctx.globalAlpha = b.alpha;
             drawBadge(b.text, b.cx, b.cy, b.fg, b.bg, gk);
@@ -1202,15 +1796,16 @@ export function createWorldMap(opts) {
     function drawBadge(text, cx, cy, fg, bg, k) {
         k = k || 1;
         ctx.font = '800 ' + (9 * k).toFixed(1) + 'px "Noto Sans KR", sans-serif';
-        const w = ctx.measureText(text).width + 10 * k;
-        const h = 14 * k;
+        const w = ctx.measureText(text).width + 11 * k;
+        const h = 14.5 * k;
         const x = cx - w / 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        roundRect(ctx, x, cy - h / 2 + 1.2, w, h, h / 2); ctx.fill();
         ctx.fillStyle = bg;
-        roundRect(ctx, x, cy - h / 2, w, h, h / 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        roundRect(ctx, x, cy - h / 2, w, h, h / 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 232, 180, 0.52)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        roundRect(ctx, x + 2 * k, cy - h / 2 + 1.2 * k, w - 4 * k, h * 0.36, h * 0.18); ctx.fill();
         ctx.fillStyle = fg;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(text, cx, cy + 0.5);

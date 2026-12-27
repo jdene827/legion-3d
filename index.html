@@ -19,6 +19,23 @@
         #canvas-container { position: absolute; inset: 0; z-index: 1; }
         #canvas-container canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
+        #gl-context-notice {
+            position: absolute; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
+            background: radial-gradient(ellipse at 50% 40%, rgba(30, 14, 40, 0.9), rgba(6, 4, 12, 0.96));
+            padding: 22px; text-align: center; color: #fff;
+        }
+        #gl-context-notice .gcn-card {
+            width: 100%; max-width: 320px; padding: 18px 16px 16px; border-radius: 20px;
+            background: linear-gradient(180deg, rgba(52, 34, 70, 0.96), rgba(20, 12, 30, 0.98));
+            border: 1.5px solid rgba(255, 205, 120, 0.6);
+            box-shadow: 0 0 34px rgba(255, 150, 60, 0.25), inset 0 1px 0 rgba(255, 235, 190, 0.18), 0 12px 30px rgba(0,0,0,0.55);
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+        }
+        #gl-context-notice .gcn-ico { font-size: 34px; line-height: 1; filter: drop-shadow(0 0 12px rgba(255,170,60,0.6)); }
+        #gl-context-notice .gcn-title { font-size: 17px; font-weight: 900; color: #ffe8b8; letter-spacing: 0.01em; }
+        #gl-context-notice .gcn-text { font-size: 12px; font-weight: 700; line-height: 1.5; color: #d9cfc0; }
+        #gl-context-notice .big-btn { margin-top: 6px; min-width: 0; width: 100%; padding: 12px 14px; font-size: 15px; }
+
         #error-banner {
             display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
             background: #c0392b; color: #fff; padding: 20px; border-radius: 10px;
@@ -1435,7 +1452,7 @@
         .dmg-num.hero-fall { animation: lvUpFloat 1.8s cubic-bezier(.2,.8,.3,1) forwards; font-size: 22px !important; }
 
         /* ============================================================
-           v5.1 — 🛡 편성 ⇄ 부대 이동 (First Queen 4식 2열 편성) · 자동 정지 표시
+           v5.1 — 🛡 편성 ⇄ 부대 이동 (2열 부대 편성) · 자동 정지 표시
            ============================================================ */
         .auto-pause-hint {
             flex: 0 0 auto; margin-left: auto; padding: 3px 8px; border-radius: 999px;
@@ -1556,6 +1573,174 @@
         }
         .sq-move-btn:active { transform: scale(0.96); }
 
+
+        /* ============================================================
+           v6 — Studio visual polish: dark velvet + antique bronze/gold beveled frames,
+           gold-tinted tactile buttons, cinematic title framing.
+           (레이아웃·간격·비겹침 구조는 PR #21/#22 그대로 유지 — 색·광택·입체감만 고도화)
+           ============================================================ */
+        /* --- beveled frames: HUD header, drawers, headers --- */
+        .hud-top {
+            background: linear-gradient(180deg, rgba(48, 34, 56, 0.88) 0%, rgba(24, 17, 34, 0.88) 52%, rgba(12, 9, 20, 0.92) 100%);
+            border: 1.5px solid rgba(226, 184, 104, 0.55);
+            box-shadow: inset 0 1px 0 rgba(255, 238, 196, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.32), inset 0 0 26px rgba(150, 96, 30, 0.14), 0 6px 18px rgba(0, 0, 0, 0.5);
+        }
+        .world-head, .squads-head, .roster-head {
+            background: linear-gradient(180deg, rgba(40, 27, 48, 0.99) 0%, rgba(20, 14, 30, 0.96) 68%, rgba(12, 9, 20, 0.98) 100%);
+            border-bottom: 1.5px solid rgba(226, 184, 104, 0.48);
+            box-shadow: inset 0 -1px 0 rgba(255, 230, 170, 0.12), 0 4px 14px rgba(0, 0, 0, 0.45);
+        }
+        .town-drawer {
+            background: linear-gradient(180deg, rgba(34, 23, 44, 0.985) 0%, rgba(18, 13, 28, 0.985) 100%);
+            border-top: 1.5px solid rgba(226, 184, 104, 0.52);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.18), 0 -8px 22px rgba(0, 0, 0, 0.45);
+        }
+        .world-squad-pills { background: linear-gradient(180deg, rgba(26, 18, 36, 0.97), rgba(12, 9, 20, 0.99)); border-top: 1px solid rgba(226, 184, 104, 0.3); }
+        .world-foot { background: linear-gradient(180deg, rgba(20, 14, 28, 0.99), rgba(8, 6, 14, 0.99)); border-top: 1px solid rgba(226, 184, 104, 0.24); }
+        .wh-kicker { color: #f6c874; text-shadow: 0 0 10px rgba(255, 170, 60, 0.35); }
+        .wh-title { color: #fff0cc; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 180, 70, 0.25); }
+        .world-res-row .wr { background: linear-gradient(180deg, rgba(70, 54, 86, 0.55), rgba(26, 20, 40, 0.6)); border-color: rgba(226, 190, 120, 0.35); box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.16); }
+
+        /* --- HUD pills & squad chips: velvet sheen + bevel --- */
+        .auto-toggle, .audio-toggle, .form-toggle {
+            background: linear-gradient(180deg, rgba(64, 50, 82, 0.95) 0%, rgba(34, 26, 52, 0.95) 50%, rgba(18, 14, 30, 0.96) 100%);
+            border-color: rgba(226, 190, 120, 0.5);
+            box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.42), 0 3px 8px rgba(0, 0, 0, 0.4);
+        }
+        .auto-toggle.on { box-shadow: 0 0 16px rgba(100, 255, 168, 0.55), inset 0 1px 0 rgba(200, 255, 225, 0.35), inset 0 0 10px rgba(140, 255, 190, 0.22); }
+        .sq-pill {
+            background: linear-gradient(180deg, rgba(62, 52, 94, 0.94) 0%, rgba(34, 28, 60, 0.95) 48%, rgba(18, 14, 32, 0.96) 100%);
+            border: 1.5px solid rgba(226, 190, 120, 0.4);
+            box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.4);
+        }
+        .sq-pill.active {
+            border-color: #ffd75e;
+            background: linear-gradient(180deg, rgba(128, 90, 32, 0.96) 0%, rgba(76, 50, 16, 0.96) 52%, rgba(32, 20, 8, 0.97) 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 200, 80, 0.55);
+        }
+        .sq-pill .sqp-cap { color: #ffe2a0; font-weight: 900; }
+        .world-speed {
+            background: linear-gradient(180deg, rgba(36, 26, 46, 0.95), rgba(14, 10, 22, 0.95));
+            border-color: rgba(226, 184, 104, 0.52);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.22), 0 3px 10px rgba(0, 0, 0, 0.45);
+        }
+        .wh-btn {
+            background: linear-gradient(180deg, #4c72bd 0%, #2a3f76 48%, #16244a 100%);
+            border-color: rgba(236, 200, 120, 0.62);
+            box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+        .wh-btn:active { transform: scale(0.96); }
+        .world-legend { background: linear-gradient(180deg, rgba(34, 24, 42, 0.86), rgba(14, 10, 22, 0.82)); border-color: rgba(226, 190, 120, 0.34); box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.14); }
+
+        /* --- guide bar --- */
+        .world-guide {
+            background: linear-gradient(180deg, rgba(42, 30, 46, 0.94) 0%, rgba(18, 13, 28, 0.94) 100%);
+            border-color: rgba(226, 184, 104, 0.55);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.22), 0 3px 10px rgba(0, 0, 0, 0.4);
+        }
+        .world-guide.tone-danger { background: linear-gradient(180deg, rgba(204, 44, 42, 0.96), rgba(112, 16, 20, 0.96)); border-color: #ff9a8a; }
+        .world-guide.tone-warn { background: linear-gradient(180deg, rgba(116, 72, 16, 0.95), rgba(54, 32, 8, 0.95)); border-color: #ffbe5e; }
+        .world-guide.tone-heal { background: linear-gradient(180deg, rgba(20, 88, 62, 0.95), rgba(8, 44, 32, 0.95)); border-color: #7ff0b0; }
+        .world-guide.tone-calm { background: linear-gradient(180deg, rgba(28, 46, 78, 0.94), rgba(10, 20, 38, 0.94)); border-color: rgba(140, 200, 255, 0.55); }
+
+        /* --- gold-tinted tactile primary buttons (:active scale micro-feedback) --- */
+        .td-btn.primary, .sq-act-btn.primary, .ss-big-btn:not(.red) {
+            background: linear-gradient(180deg, #ffe28f 0%, #f5b33c 42%, #d07c14 80%, #a45408 100%);
+            border: 1.5px solid #fff0c0; color: #2a1600; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.6);
+            box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.8), inset 0 -2px 0 rgba(110, 50, 0, 0.35), 0 4px 14px rgba(255, 150, 30, 0.35), 0 0 0 1px rgba(90, 44, 6, 0.45);
+        }
+        .tr-foot button:first-child {
+            background: linear-gradient(180deg, #ffe28f 0%, #f5b33c 44%, #d07c14 84%, #a45408 100%);
+            border: 1.5px solid #fff0c0; color: #2a1600; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.55);
+            box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.75), inset 0 -2px 0 rgba(110, 50, 0, 0.32), 0 3px 10px rgba(255, 150, 30, 0.3);
+        }
+        .tr-foot button { box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 2px 6px rgba(0, 0, 0, 0.3); }
+        .tr-foot button:active { transform: scale(0.97); }
+        .big-btn {
+            background: linear-gradient(180deg, #ffe28f 0%, #f5b33c 42%, #d07c14 80%, #a45408 100%);
+            border: 1.5px solid #fff0c0; color: #2a1600; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.6);
+            box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.8), inset 0 -3px 0 rgba(110, 50, 0, 0.35), 0 6px 22px rgba(243, 156, 18, 0.45);
+        }
+        .td-btn:active, .sq-act-btn:active, .tr-card-main:active, .tr-leader:active, .sq-card:active, .sq-sold-row:active, .sq-move-btn:active, .tr-swap:active, .tr-fpill:active, .big-btn:active, .tr-foot button:active { transform: scale(0.97); }
+        .td-btn { box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.18), 0 2px 6px rgba(0, 0, 0, 0.32); }
+        .td-btn.blue { background: linear-gradient(180deg, #4b86d6 0%, #27518e 52%, #142f56 100%); border-color: rgba(180, 216, 255, 0.7); box-shadow: inset 0 1px 0 rgba(230, 244, 255, 0.35), 0 3px 10px rgba(30, 90, 170, 0.3); }
+        .td-btn.green { background: linear-gradient(180deg, #44b072 0%, #1f6a42 54%, #0f3f27 100%); border-color: #a8f4c4; box-shadow: inset 0 1px 0 rgba(220, 255, 236, 0.35), 0 3px 10px rgba(30, 140, 80, 0.3); }
+        .td-btn { background: linear-gradient(180deg, rgba(66, 52, 98, 0.95), rgba(26, 20, 44, 0.95)); border-color: rgba(226, 190, 120, 0.45); }
+        .td-btn.primary { border-color: #fff0c0; }
+        .td-btn:disabled, .sq-act-btn:disabled, .tr-foot button:disabled { opacity: 0.4; filter: grayscale(0.6); box-shadow: none; }
+
+        /* --- ⇄ 부대 이동 2열 편성 cards & headers --- */
+        .tr-pick select {
+            background: linear-gradient(180deg, rgba(42, 34, 72, 0.97), rgba(18, 14, 36, 0.97));
+            border-color: rgba(226, 184, 104, 0.52);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.18), 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+        .tr-pick.left select { border-color: rgba(140, 210, 255, 0.68); }
+        .tr-pick.right select { border-color: rgba(255, 205, 120, 0.72); }
+        .tr-sum .trs-cap { color: #d8cba8; }
+        .tr-sum .trs-cap.full { padding: 0 5px; border-radius: 999px; background: rgba(255, 110, 100, 0.92); color: #2a0808; }
+        .tr-card {
+            background: linear-gradient(180deg, rgba(48, 40, 80, 0.94) 0%, rgba(26, 22, 50, 0.94) 100%);
+            border: 1.5px solid rgba(214, 178, 110, 0.36);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+        .tr-card.hero { border-color: rgba(255, 215, 94, 0.8); background: linear-gradient(180deg, rgba(80, 58, 22, 0.94), rgba(36, 26, 42, 0.95)); box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.3), 0 0 10px rgba(255, 200, 90, 0.18); }
+        .tr-card.dead { opacity: 0.55; }
+        .tr-card.dest-full { opacity: 0.6; filter: saturate(0.55); }
+        .tr-card.dest-full .tr-dir { color: #ff8f84; }
+        .tr-leader {
+            background: linear-gradient(180deg, rgba(112, 80, 24, 0.95) 0%, rgba(54, 38, 14, 0.96) 100%);
+            border: 1.5px solid rgba(255, 220, 130, 0.92);
+            box-shadow: inset 0 1px 0 rgba(255, 244, 200, 0.42), 0 0 12px rgba(255, 200, 90, 0.26), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+        }
+        .tr-leader-empty { background: linear-gradient(180deg, rgba(78, 30, 24, 0.82), rgba(36, 14, 12, 0.86)); border: 1.5px dashed rgba(255, 150, 120, 0.82); box-shadow: none; }
+        .tr-leader-reserve { background: linear-gradient(180deg, rgba(28, 46, 82, 0.9), rgba(12, 22, 42, 0.92)); border: 1.5px dashed rgba(140, 190, 255, 0.68); box-shadow: none; }
+        .tr-full-note { padding: 5px 6px; border-radius: 8px; background: rgba(96, 24, 20, 0.82); border: 1px solid rgba(255, 130, 110, 0.6); color: #ffd2c2; font-size: 9px; font-weight: 900; line-height: 1.35; text-align: left; }
+        .tr-filter .tr-fpill.active { background: linear-gradient(180deg, #ffe28f, #e9972c 62%, #b0561a); color: #2a1600; border-color: #fff0c0; text-shadow: none; }
+        .tr-swap { background: linear-gradient(180deg, #4a3e82, #241c46); border-color: rgba(255, 226, 150, 0.7); box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35); }
+        .sqc-full { display: inline-block; padding: 0 5px; border-radius: 999px; background: rgba(255, 110, 100, 0.88); color: #2a0808; font-size: 9px; font-weight: 900; }
+        .sq-card {
+            background: linear-gradient(180deg, rgba(50, 44, 90, 0.94) 0%, rgba(26, 22, 52, 0.95) 100%);
+            border: 1.5px solid rgba(226, 190, 120, 0.34);
+            box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+        .sq-card.nohero { border-color: rgba(255, 170, 90, 0.72); }
+
+        /* --- refine: guide/hint & roster surfaces --- */
+        .squads-wrap { background: linear-gradient(180deg, #15122c 0%, #0d0a1c 62%, #080612 100%); }
+        .roster-wrap { background: linear-gradient(180deg, #141026, #0b0918 62%, #07050f 100%); }
+        .sold-sheet, .sold-detail { border-color: rgba(226, 184, 104, 0.55); box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 6px 20px rgba(0, 0, 0, 0.5); }
+        .shop-card2 { background: linear-gradient(180deg, rgba(40, 34, 68, 0.9), rgba(24, 20, 46, 0.9)); border-color: rgba(226, 184, 104, 0.3); box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.12); }
+        .sc-btn2.blue { background: linear-gradient(180deg, #4b86d6, #27518e 55%, #142f56); border-color: rgba(180, 216, 255, 0.7); box-shadow: inset 0 1px 0 rgba(230, 244, 255, 0.3); }
+        .sc-btn2.green { background: linear-gradient(180deg, #44b072, #1f6a42 55%, #0f3f27); border-color: #a8f4c4; box-shadow: inset 0 1px 0 rgba(220, 255, 236, 0.3); }
+        .sc-btn2:not(.blue):not(.green):not(.red) { background: linear-gradient(180deg, #ffe28f 0%, #f5b33c 44%, #d07c14 84%, #a45408 100%); border-color: #fff0c0; color: #2a1600; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.55); box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.7), 0 3px 10px rgba(255, 150, 30, 0.28); }
+        .sc-btn2:active { transform: scale(0.97); }
+        .rtab.active { background: linear-gradient(180deg, #ffe28f, #e9972c 62%, #b0561a); color: #2a1600; border-color: #fff0c0; box-shadow: inset 0 1px 0 rgba(255, 250, 230, 0.6); }
+        .sqd-form-row .form-btn.active { background: linear-gradient(180deg, #ffe28f, #e9972c 62%, #b0561a); color: #2a1600; border-color: #fff0c0; }
+        .world-speed button.active { background: linear-gradient(180deg, #ffe28f, #e9972c 62%, #b0561a); color: #2a1600; box-shadow: inset 0 1px 0 rgba(255, 250, 230, 0.6), 0 0 10px rgba(255, 170, 50, 0.5); }
+        .ghost-btn { background: linear-gradient(180deg, rgba(58, 46, 78, 0.72), rgba(22, 16, 36, 0.78)); border-color: rgba(226, 190, 120, 0.42); box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.18), 0 2px 6px rgba(0, 0, 0, 0.3); }
+
+        /* --- title screen: cinematic framing over the live 3D battlefield panorama --- */
+        #loading-overlay {
+            background:
+                radial-gradient(ellipse at 50% 34%, rgba(14, 9, 22, 0.0) 0%, rgba(14, 9, 22, 0.16) 46%, rgba(10, 7, 18, 0.62) 82%, rgba(5, 3, 10, 0.92) 100%),
+                linear-gradient(180deg, rgba(8, 5, 14, 0.46) 0%, rgba(8, 5, 14, 0.0) 24%, rgba(8, 5, 14, 0.0) 58%, rgba(6, 4, 12, 0.8) 100%);
+            box-shadow: inset 0 0 130px 30px rgba(4, 2, 10, 0.62);
+        }
+        #loading-overlay::before {
+            content: ''; position: absolute; inset: 12px; border-radius: 22px; pointer-events: none;
+            border: 1px solid rgba(226, 184, 104, 0.3);
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 44px rgba(255, 170, 70, 0.08);
+        }
+        #loading-overlay h1 {
+            font-size: 42px; letter-spacing: 0.09em;
+            background: linear-gradient(180deg, #fff6d2 0%, #ffd374 38%, #e9972c 66%, #b0561a 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 18px rgba(255, 186, 70, 0.55)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
+        }
+        #loading-overlay .overlay-kicker { color: #ffd98c; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+        #loading-overlay p, #loading-overlay .overlay-foot, #loading-overlay .title-record, #loading-overlay .load-label { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+        #loading-overlay .divider { box-shadow: 0 0 12px rgba(255, 180, 70, 0.6); }
     </style>
     <!-- Import Map for Three.js + addons -->
     <script type="importmap">
@@ -1570,6 +1755,14 @@
 <body>
     <div id="canvas-container"></div>
     <div id="error-banner">WebGL 초기화에 실패했습니다. 최신 브라우저를 사용해 주세요.</div>
+    <div id="gl-context-notice" role="alert" aria-live="assertive">
+        <div class="gcn-card">
+            <div class="gcn-ico">⚠</div>
+            <div class="gcn-title">그래픽 엔진 연결이 끊겼습니다</div>
+            <div class="gcn-text">휴대폰 메모리가 부족할 때 잠깐 발생할 수 있습니다.<br>잠시 기다리거나 아래 버튼을 누르면 전투를 이어서 다시 불러옵니다.</div>
+            <button type="button" class="big-btn interactive" id="gl-retry-btn">🔄 다시 불러오기</button>
+        </div>
+    </div>
     <div id="damage-container"></div>
     <div id="wave-toast">⚠ 적 증원 부대 접근!</div>
     <div id="dialogue-banner" role="status" aria-live="polite">
@@ -1639,7 +1832,7 @@
 
     <!-- Loading / Title Overlay -->
     <div id="loading-overlay" class="overlay">
-        <div class="overlay-kicker">First Queen 4 · Real-Time Engine</div>
+        <div class="overlay-kicker">LEGION 3D · Real-Time Tactics</div>
         <h1>LEGION 3D</h1>
         <div class="divider"></div>
         <p>실시간 월드맵에서 최대 8개 부대를 이끌고 대륙을 통일하세요!<br><b>부대 탭 → 지도 탭 = 행군</b> · <b>드래그 이동</b> · <b>AUTO</b> · 병사 개별 육성</p>
@@ -1653,7 +1846,7 @@
             <button class="ghost-btn" id="title-reset-btn" style="display:none;">새로 시작</button>
         </div>
         <div class="title-record" id="title-record"></div>
-        <div class="overlay-foot">KayKit CC0 에셋 · Three.js</div>
+        <div class="overlay-foot">3D Assets: KayKit (CC0) · Three.js</div>
     </div>
 
     <!-- Reward Overlay (territory captured -> 3-pick) -->
@@ -1705,7 +1898,7 @@
         <div class="world-wrap" id="world-wrap">
             <div class="world-head">
                 <div class="wh-left">
-                    <span class="wh-kicker">FIRST QUEEN 4 · REAL-TIME ENGINE</span>
+                    <span class="wh-kicker">LEGION 3D · REAL-TIME TACTICS</span>
                     <span class="wh-title">대륙 전장 지도</span>
                 </div>
                 <div class="world-res-row">
@@ -1826,7 +2019,7 @@
         <div class="victory-banner">
             <div class="overlay-kicker">Victory · 대륙 통일</div>
             <div class="victory-title">대륙 통일!</div>
-            <div class="victory-sub">10개의 거점을 모두 점령하고 심연의 마왕을 쓰러뜨렸습니다</div>
+            <div class="victory-sub">9개의 거점을 모두 점령하고 심연의 마왕을 쓰러뜨렸습니다</div>
             <div class="victory-stats">
                 <div class="victory-row"><span>⏱ 총 시간</span><b id="vic-time">0초</b></div>
                 <div class="victory-row"><span>★ 보유 영웅</span><b id="vic-heroes">0명</b></div>
@@ -1845,12 +2038,13 @@
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
         import * as AUDIO from './audio.js';
-        import { ECON, TERRAIN_PALETTES, FACTIONS, DEFAULT_ENEMY_MIX, ACT1_NODES, CONTINENTS, PLANNED_HEROES, UNIT_CLASSES, PROMOTIONS, RELICS, ACT1_DIALOGUES, HERO_QUOTES, FQ4, WORLD_TOWNS, WORLD_SIZE, RACES, SOLDIER_CLASSES, GROWTH_GRADES, WEAPON_LIST, ARMOR_LIST, TOWN_EVENTS, CONVERT_POOLS, CONSCRIPT_POOLS, ENEMY_SQUAD_DEFS } from './data.js';
+        import { ECON, TERRAIN_PALETTES, BIOMES, FACTIONS, DEFAULT_ENEMY_MIX, ACT1_NODES, CONTINENTS, PLANNED_HEROES, UNIT_CLASSES, PROMOTIONS, RELICS, ACT1_DIALOGUES, HERO_QUOTES, FQ4, WORLD_TOWNS, WORLD_SIZE, RACES, SOLDIER_CLASSES, GROWTH_GRADES, WEAPON_LIST, ARMOR_LIST, TOWN_EVENTS, CONVERT_POOLS, CONSCRIPT_POOLS, ENEMY_SQUAD_DEFS } from './data.js';
         import * as ROSTER from './soldiers.js';
         import { createWorldMap } from './worldmap.js';
         const WEAPON_MAP = ROSTER.WEAPON_MAP;
         const ARMOR_MAP = ROSTER.ARMOR_MAP;
         const TOWN_MAP = ROSTER.TOWN_MAP;
+        const MAX_SQ = ROSTER.MAX_SQUAD_SIZE;   // v6: 부대 정원 (16명)
 
         // Runtime error recorder (used by live verification; read-only hook)
         window.__legionErrors = [];
@@ -1900,6 +2094,9 @@
         };
 
         const SAVE_KEY = 'legion3d_save_v1';
+        const SAVE_BACKUP_KEY = 'legion3d_save_v1_backup';   // 🛟 덮어쓰기 직전 정상 저장 자동 백업
+        let saveRestoredFromBackup = false;
+        let hiddenAt = 0;
         const LEGACY_BEST_TIME_KEY = 'legion_3d_best_time';
 
         const MODEL_URLS = {
@@ -1965,7 +2162,7 @@
         ];
 
         // ============================================================
-        //  Territory Conquest (First Queen 4-inspired campaign map)
+        //  Territory Conquest (classic conquest campaign map)
         // ============================================================
         // v4: 10-node Act 1 realm map lives in data.js (DESIGN.md §2.2)
         const TERRITORIES = WORLD_TOWNS;
@@ -2084,10 +2281,26 @@
         let embers = null;
         let sunLight = null;
         let hemiLight = null;
+        let rimLight = null;
+        let skyDome = null;
         let groundMat = null;
+        let groundCanvas = null, groundCtx = null, groundTex = null;
+        let groundBiomePainted = '';
+        let currentBiome = 'dawn';
+        const biomeScenery = {};       // biomeId -> THREE.Group (지형별 주변 경관 — 전환 시 visible 토글)
+        let activeBiomeGroup = null;
+        let activeFlames = [];         // 현재 지형의 모닥불 화염 스프라이트
+        let activeLights = [];         // 현재 지형의 모닥불 포인트 라이트
+        let activeWater = null;        // 황혼의 다리 강물 재질
+        let bannerSway = [];           // 펄럭이는 깃발
+        const dustPuffs = [];          // 달리기·타격 먼지 퍼프 풀
+        let dustPuffIdx = 0;
+        let contactShadowGeo = null, contactShadowMat = null;
+        let emberTheme = { rise: [0.45, 1.5], sway: 0.5, size: 0.3, opacity: 0.8, flicker: 0 };
         const skyTexCache = {};
         let glowTex = null;
         let isMobileDevice = false;
+        let glContextLost = false;
         let activeFaction = FACTIONS.undead;
         let currentDefense = false;
         let activeContinentTab = 1;
@@ -2345,9 +2558,21 @@
             const s = defaultSave();
             try {
                 const raw = localStorage.getItem(SAVE_KEY);
+                let d = null;
                 if (raw) {
-                    const d = JSON.parse(raw);
-                    if (d && typeof d === 'object') {
+                    try { d = JSON.parse(raw); } catch (pe) { d = null; }
+                }
+                if (!d) {
+                    // 🛟 기본 저장이 없거나 깨졌으면 자동 백업에서 복구 — 저장 초기화(전멸) 방지
+                    try {
+                        const bak = localStorage.getItem(SAVE_BACKUP_KEY);
+                        if (bak) {
+                            const bd = JSON.parse(bak);
+                            if (bd && typeof bd === 'object') { d = bd; saveRestoredFromBackup = true; }
+                        }
+                    } catch (e2) { /* backup also unreadable */ }
+                }
+                if (d && typeof d === 'object') {
                         if (Array.isArray(d.captured)) {
                             // v2/v3/v4 territory save (legacy Act1 node ids mapped onto the 6 FQ4 towns)
                             const seen = { home: true };
@@ -2415,7 +2640,6 @@
                         if (typeof d.lastWorldTick === 'number' && isFinite(d.lastWorldTick)) s.lastWorldTick = Math.min(Date.now(), Math.max(0, d.lastWorldTick));
                         if (d.worldSpeed === 0 || d.worldSpeed === 1 || d.worldSpeed === 2) s.worldSpeed = d.worldSpeed;
                         s.version = FQ4.saveVersion;
-                    }
                 } else {
                     const legacy = localStorage.getItem(LEGACY_BEST_TIME_KEY);
                     if (legacy && isFinite(parseInt(legacy, 10))) s.bestTime = parseInt(legacy, 10);
@@ -2425,11 +2649,24 @@
             // v4: persistent named soldiers + dynamic squads (seeds the starter roster on old v1~v3 saves)
             ROSTER.normalizeRoster(s);
             s.version = FQ4.saveVersion;
+            if (saveRestoredFromBackup) {
+                console.log('[legion-3d] save restored from backup (guide=legion3d_save_v1_backup)');
+            }
             return s;
         }
         function persistSave() {
             if (saveData && saveData.soldiers) ROSTER.syncHeroes(saveData);
-            try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) { /* storage unavailable */ }
+            try {
+                const json = JSON.stringify(saveData);
+                const prev = localStorage.getItem(SAVE_KEY);
+                // 🛟 덮어쓰기 전에 직전 정상 저장을 자동 백업으로 보관 (손상된 데이터는 백업하지 않음)
+                if (prev && prev !== json) {
+                    let okPrev = false;
+                    try { const pv = JSON.parse(prev); okPrev = !!(pv && typeof pv === 'object'); } catch (eBad) { okPrev = false; }
+                    if (okPrev) localStorage.setItem(SAVE_BACKUP_KEY, prev);
+                }
+                localStorage.setItem(SAVE_KEY, json);
+            } catch (e) { /* storage unavailable */ }
         }
         function resetRun() {
             const keepAuto = saveData ? !!saveData.autoBattle : false;
@@ -2540,7 +2777,15 @@
                 reserveN = Math.round(total * 0.28);
                 hpMul *= 0.80; dmgMul *= 0.80;
                 hasBoss = false;
-            } else if (mode === 'assault' && siegeNeed && gathered < siegeNeed) {
+            }
+            // v6: 침공(방어)·야전 적은 점령 거점 수에 따라 조금씩 강해진다 — 후반에도 긴장 유지 (최대 +36% HP · +22% 공격)
+            if (mode === 'skirmish' || mode === 'defense') {
+                const capN = (saveData && Array.isArray(saveData.captured)) ? saveData.captured.length : 1;
+                const lateN = Math.max(0, Math.min(8, capN - 1));
+                hpMul *= (1 + 0.045 * lateN);
+                dmgMul *= (1 + 0.028 * lateN);
+            }
+            if (mode === 'assault' && siegeNeed && gathered < siegeNeed) {
                 shortfall = siegeNeed - gathered;
                 hpMul *= 1 + 0.22 * shortfall;
                 dmgMul *= 1 + 0.14 * shortfall;
@@ -2560,13 +2805,18 @@
             }
             const reserveMelee = reserves.reduce(function (a, w) { return a + w.melee; }, 0);
             const reserveCaster = reserves.reduce(function (a, w) { return a + w.caster; }, 0);
+            // v6: 중반·후반 보스일수록 예고 충격파(광역 강타)·베기 피해가 강해진다 — 위치 선정·탱킹·치유·다중 부대가 의미를 가진다
+            const smashMulByTier = [1.6, 1.62, 1.72, 1.9, 2.12, 2.32];
+            const bossSmashMul = smashMulByTier[Math.max(0, Math.min(5, tier))];
+            const bossCleaveMax = tier >= 4 ? 4 : 3;
             const out = {
                 stage: tier, title: b.title, land: b.land, theme: theme, tint: b.tint, emissive: b.emissive, accent: b.accent,
-                territory: node, faction: fac, terrain: t.terrain || 'plain', bossModelKey: b.modelKey || 'Skeleton',
+                territory: node, faction: fac, terrain: t.terrain || 'plain', biome: t.biome || t.terrain || 'dawn', bossModelKey: b.modelKey || 'Skeleton',
                 enemyMix: Object.assign({}, DEFAULT_ENEMY_MIX, t.enemyMix || {}),
                 defense: mode === 'defense', mode: mode,
                 hasBoss: hasBoss, siegeNeed: siegeNeed, siegeShortfall: shortfall, gatheredSquads: gathered,
                 bossScale: bossScale, bossHp: Math.round(bossHp), bossDmg: bossDmg,
+                bossSmashMul: bossSmashMul, bossCleaveMax: bossCleaveMax,
                 bossSmashR: 5.6 * (bossScale / 2.0),
                 bossSmashEvery: Math.max(4.6, 7.2 - 0.3 * (tier - 1)),
                 enemyHpMul: hpMul, enemyDmgMul: dmgMul,
@@ -2653,6 +2903,55 @@
             return PROMOTION_MAP[star] || PROMOTIONS[0];
         }
 
+        function showGlContextNotice(on) {
+            const el = document.getElementById('gl-context-notice');
+            if (!el) return;
+            el.style.display = on ? 'flex' : 'none';
+            if (on) {
+                const btn = document.getElementById('gl-retry-btn');
+                if (btn && !btn._bound) {
+                    btn._bound = true;
+                    btn.addEventListener('click', function () { try { location.reload(); } catch (e) {} });
+                }
+            }
+        }
+
+        // 📱 화면 숨김/복귀(visibilitychange): 경과 시간을 깨끗하게 다시 계산하고 WebAudio 를 안전하게 멈춘다
+        function setupVisibilityHandler() {
+            if (typeof document === 'undefined' || document._legionVisBound) return;
+            document._legionVisBound = true;
+            document.addEventListener('visibilitychange', function () {
+                try {
+                    if (document.hidden) {
+                        hiddenAt = Date.now();
+                        try { if (AUDIO.suspendForHidden) AUDIO.suspendForHidden(); } catch (e) {}
+                        if (saveData) {
+                            try { persistSave(); } catch (e) {}
+                            // 파견 훈련 오프라인 정산 기준 시각은 마지막 저장 시각 그대로 — 복귀 시 applyOfflineProgress 가 계산
+                        }
+                        console.log('[legion-3d] hidden — state flushed');
+                    } else {
+                        const away = hiddenAt ? (Date.now() - hiddenAt) : 0;
+                        hiddenAt = 0;
+                        try { if (AUDIO.resumeFromHidden) AUDIO.resumeFromHidden(); } catch (e) {}
+                        try { clock.getDelta(); } catch (e) {}   // 복귀 직후 큰 dt 방지
+                        if (worldMap && phase === 'map' && worldMap.state.visible && saveData) {
+                            try {
+                                worldMap.state.offlineDone = false;
+                                worldMap.setSave(saveData);
+                                const rep = worldMap.applyOfflineProgress();
+                                if (rep && rep.totalExp > 0) worldToast(offlineReportText(rep));
+                            } catch (e) {}
+                            try { worldMap.resize(); renderWorldUI(); } catch (e) {}
+                        } else if (phase === 'map' && saveData) {
+                            try { renderWorldUI(); } catch (e) {}
+                        }
+                        console.log('[legion-3d] visible again after ' + Math.round(away / 1000) + 's');
+                    }
+                } catch (e) { /* visibility handling must never break the game */ }
+            });
+        }
+
         // ============================================================
         //  Init: renderer, lights, sky, battlefield
         // ============================================================
@@ -2673,12 +2972,28 @@
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.75 : 2));
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.12;
+            if ('toneMapping' in renderer) {
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.08;
+            }
             container.appendChild(renderer.domElement);
+            // 📱 WebGL 컨텍스트 손실/복구 대응 — 검은 화면 대신 친절한 한국어 재시도 안내
+            renderer.domElement.addEventListener('webglcontextlost', function (ev) {
+                try { ev.preventDefault(); } catch (e) {}
+                glContextLost = true;
+                showGlContextNotice(true);
+            }, false);
+            renderer.domElement.addEventListener('webglcontextrestored', function () {
+                glContextLost = false;
+                showGlContextNotice(false);
+                try { groundBiomePainted = ''; paintGroundBiome(currentBiome); applyTerrainPalette(currentBiome); } catch (e) {}
+                console.log('[legion-3d] webgl context restored');
+            }, false);
+            setupVisibilityHandler();
 
-            // Sky gradient backdrop
-            scene.background = makeSkyTexture();
+            // Sky gradient dome (biome-tinted 3-color vertical gradient)
+            scene.background = makeSkyTexture(BIOMES.dawn.sky);
+            skyDome = makeSkyDome();
 
             // Lights (warm dusk — retinted per terrain palette in applyTerrainPalette)
             hemiLight = new THREE.HemisphereLight(0xffe2b8, 0x3b2c28, 0.95);
@@ -2703,12 +3018,14 @@
             scene.add(sunLight);
             scene.add(sunLight.target);
 
-            const rim = new THREE.DirectionalLight(0x7f9cff, 0.55);
-            rim.position.set(-18, 14, -20);
-            scene.add(rim);
+            rimLight = new THREE.DirectionalLight(0x7f9cff, 0.55);
+            rimLight.position.set(-18, 14, -20);
+            scene.add(rimLight);
 
             buildScenery();
             buildEmbers();
+            buildDustPool();
+            applyTerrainPalette('dawn');
 
             setupInputs();
             setupUI();
@@ -2718,6 +3035,15 @@
             renderer.setAnimationLoop(animate);
         }
 
+        function shadeHex(hex, mul) {
+            const n = parseInt(String(hex).replace('#', ''), 16);
+            const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * mul)));
+            const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * mul)));
+            const b = Math.max(0, Math.min(255, Math.round((n & 255) * mul)));
+            return 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+        // 짙은 밤하늘(천정) → 상단 → 중단 → 지평선 → 지평선 아래 안개 → 땅 아래 어둠.
+        // 스카이 돔(구)의 적도가 캔버스 y=0.5 라서 지평선 색이 화면 지평선과 만난다.
         function makeSkyTexture(stops) {
             const keys = (stops && stops.length === 4) ? stops : ['#1d1b3a', '#5a3d6b', '#c9704a', '#f0b273'];
             const key = keys.join('|');
@@ -2726,134 +3052,416 @@
             c.width = 16; c.height = 256;
             const ctx = c.getContext('2d');
             const g = ctx.createLinearGradient(0, 0, 0, 256);
-            g.addColorStop(0, keys[0]);
-            g.addColorStop(0.42, keys[1]);
-            g.addColorStop(0.72, keys[2]);
-            g.addColorStop(1, keys[3]);
+            g.addColorStop(0.00, keys[0]);
+            g.addColorStop(0.20, keys[1]);
+            g.addColorStop(0.38, keys[2]);
+            g.addColorStop(0.50, keys[3]);
+            g.addColorStop(0.58, shadeHex(keys[3], 0.86));
+            g.addColorStop(0.78, shadeHex(keys[1], 0.62));
+            g.addColorStop(1.00, shadeHex(keys[0], 0.72));
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, 16, 256);
+            // soft horizon sun-glow band + faint cloud streaks for a richer painted sky
+            const hg = ctx.createLinearGradient(0, 104, 0, 152);
+            hg.addColorStop(0, 'rgba(255,255,255,0)');
+            hg.addColorStop(0.5, 'rgba(255,244,220,0.16)');
+            hg.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = hg;
+            ctx.fillRect(0, 104, 16, 48);
             const tex = new THREE.CanvasTexture(c);
             tex.colorSpace = THREE.SRGBColorSpace;
             skyTexCache[key] = tex;
             return tex;
         }
 
-        // v4: terrain palettes (plain / forest / bridge / ruin / volcano / citadel)
+        function makeSkyDome() {
+            const geo = new THREE.SphereGeometry(290, 24, 16);
+            const mat = new THREE.MeshBasicMaterial({
+                map: makeSkyTexture(BIOMES.dawn.sky), side: THREE.BackSide,
+                depthWrite: false, fog: false
+            });
+            mat.toneMapped = false;
+            const dome = new THREE.Mesh(geo, mat);
+            dome.renderOrder = -10;
+            dome.frustumCulled = false;
+            scene.add(dome);
+            return dome;
+        }
+
+        function resolveBiome(key) {
+            if (key && BIOMES[key]) return BIOMES[key];
+            const legacy = { title: 'dawn', plain: 'dawn', forest: 'forest', bridge: 'bridge', mountain: 'mine', ruin: 'ruins', citadel: 'fort', volcano: 'canyon' };
+            return BIOMES[legacy[key] || key] || BIOMES.dawn;
+        }
+
+        // v6: biome themes per territory — sky dome + fog + light rig + ground art + scenery + motes
         function applyTerrainPalette(terrainId) {
-            const pal = TERRAIN_PALETTES[terrainId] || TERRAIN_PALETTES.title;
+            const biome = resolveBiome(terrainId);
             if (!scene) return;
-            scene.background = makeSkyTexture(pal.sky);
-            if (scene.fog) scene.fog.color.setHex(pal.fog);
-            if (hemiLight) {
-                hemiLight.color.setHex(pal.hemiSky);
-                hemiLight.groundColor.setHex(pal.hemiGround);
+            currentBiome = biome.id;
+            const skyTex = makeSkyTexture(biome.sky);
+            scene.background = skyTex;
+            if (skyDome && skyDome.material) {
+                skyDome.material.map = skyTex;
+                skyDome.material.needsUpdate = true;
             }
-            if (sunLight) sunLight.color.setHex(pal.sun);
-            if (groundMat && groundMat.color) groundMat.color.setHex(pal.groundTint);
+            if (scene.fog) {
+                scene.fog.color.setHex(biome.fog);
+                scene.fog.near = biome.fogNear || 60;
+                scene.fog.far = biome.fogFar || 185;
+            }
+            if (hemiLight) {
+                hemiLight.color.setHex(biome.hemiSky);
+                hemiLight.groundColor.setHex(biome.hemiGround);
+                hemiLight.intensity = biome.hemiInt || 1.0;
+            }
+            if (sunLight) {
+                sunLight.color.setHex(biome.sun);
+                sunLight.intensity = biome.sunInt || 2.0;
+            }
+            if (rimLight) {
+                rimLight.color.setHex(biome.rim);
+                rimLight.intensity = biome.rimInt || 0.6;
+            }
+            if (groundMat && groundMat.color) groundMat.color.setHex(0xffffff);
+            paintGroundBiome(biome.ground || biome.id);
+            applyBiomeScenery(biome.id);
+            applyParticleTheme(biome.particle, biome.id);
         }
 
         // ============================================================
-        //  Battlefield: ground texture + low-poly scenery + KayKit props
+        //  Battlefield: biome ground canvas (repainted on biome change) + low-poly scenery + KayKit props
         // ============================================================
         const GROUND_SIZE = 244;
         const GROUND_TEX = 1024;
         const PX_PER_M = GROUND_TEX / GROUND_SIZE;   // 4.197 px per meter
         function worldToCanvasZ(z) { return (z + GROUND_SIZE / 2) * PX_PER_M; }
-        function makeGroundTexture() {
-            const size = GROUND_TEX;
-            const c = document.createElement('canvas');
-            c.width = size; c.height = size;
-            const ctx = c.getContext('2d');
 
+        const GROUND_STYLES = {
+            dawn: {
+                base: ['#79a74a', '#699a40', '#568a34'],
+                blotch: ['#8bbd58', '#5f8f3a', '#9dc968', '#4f7f2e', '#7aa64a', '#a8cc70', '#719f45'],
+                road: ['rgba(190,152,96,0.95)', 'rgba(164,128,80,0.84)', 'rgba(150,116,72,0)'],
+                clearing: ['#8b8e56', '#95945c', '#7f8450', '#a09c62'],
+                speck: ['rgba(38,66,26,0.42)', 'rgba(176,206,116,0.34)'],
+                blade: 'rgba(44,80,28,0.58)', pebble: 'rgba(232,206,150,0.55)',
+                ring: 'rgba(255,232,168,0.18)', ringEdge: 'rgba(74,52,26,0.32)',
+                vignette: 'rgba(22,24,10,0.55)', mode: 'meadow'
+            },
+            forest: {
+                base: ['#4f7f3e', '#3f6f36', '#2d5a2c'],
+                blotch: ['#5b9046', '#356330', '#69a052', '#2a5327', '#4b7f3c', '#76ab5c'],
+                road: ['rgba(146,120,74,0.92)', 'rgba(120,98,60,0.82)', 'rgba(104,86,52,0)'],
+                clearing: ['#7f7a4c', '#8a8552', '#6f6b42', '#98925c'],
+                speck: ['rgba(20,52,24,0.46)', 'rgba(130,190,96,0.32)'],
+                blade: 'rgba(30,66,28,0.55)', pebble: 'rgba(190,176,128,0.45)',
+                ring: 'rgba(210,255,170,0.16)', ringEdge: 'rgba(24,46,24,0.35)',
+                vignette: 'rgba(6,20,12,0.62)', mode: 'meadow'
+            },
+            bridge: {
+                base: ['#5b6c7c', '#4e5f70', '#415062'],
+                blotch: ['#687b8e', '#46566a', '#76899c', '#3b4a5c', '#5a6d80', '#7f92a6'],
+                road: ['rgba(150,150,152,0.95)', 'rgba(120,122,128,0.86)', 'rgba(98,102,110,0)'],
+                clearing: ['#8b8a88', '#95938f', '#7d7c7c', '#a09e98'],
+                speck: ['rgba(34,40,50,0.36)', 'rgba(190,200,210,0.28)'],
+                blade: 'rgba(70,96,56,0.42)', pebble: 'rgba(210,214,220,0.5)',
+                ring: 'rgba(255,214,170,0.18)', ringEdge: 'rgba(40,36,52,0.36)',
+                vignette: 'rgba(22,18,40,0.58)', mode: 'cobble', cobble: ['#97a1b0', '#7f8a9c', '#aab2be', '#6c778a', '#9aa0a8']
+            },
+            mine: {
+                base: ['#75736e', '#63625e', '#52514e'],
+                blotch: ['#8a8780', '#55534f', '#9a968c', '#464543', '#7c7972', '#a6a094'],
+                road: ['rgba(166,148,120,0.95)', 'rgba(136,120,96,0.86)', 'rgba(112,98,78,0)'],
+                clearing: ['#857f74', '#8e887a', '#767168', '#999282'],
+                speck: ['rgba(40,34,28,0.42)', 'rgba(206,182,136,0.32)'],
+                blade: 'rgba(70,80,44,0.35)', pebble: 'rgba(214,192,150,0.55)',
+                ring: 'rgba(255,170,90,0.18)', ringEdge: 'rgba(52,34,18,0.38)',
+                vignette: 'rgba(26,16,8,0.62)', mode: 'quarry', forge: 'rgba(255,140,60,0.12)'
+            },
+            ruins: {
+                base: ['#55607e', '#46516e', '#39425e'],
+                blotch: ['#616d8c', '#3d4763', '#6d7998', '#333c56', '#505b7a', '#7884a2'],
+                road: ['rgba(140,150,178,0.92)', 'rgba(108,118,146,0.84)', 'rgba(90,100,126,0)'],
+                clearing: ['#7c86a2', '#868faa', '#6e7894', '#939bb4'],
+                speck: ['rgba(22,28,48,0.4)', 'rgba(170,214,232,0.28)'],
+                blade: 'rgba(84,110,86,0.35)', pebble: 'rgba(196,212,230,0.45)',
+                ring: 'rgba(180,240,255,0.17)', ringEdge: 'rgba(24,28,52,0.38)',
+                vignette: 'rgba(8,12,30,0.64)', mode: 'flagstone', slab: ['#8a94b0', '#7681a0', '#98a2bc', '#6a7492']
+            },
+            fort: {
+                base: ['#7d6a58', '#6d5c4c', '#5a4c40'],
+                blotch: ['#8c7660', '#5e4f42', '#998268', '#4f4238', '#806c58', '#a58c6e'],
+                road: ['rgba(170,146,110,0.94)', 'rgba(142,120,90,0.84)', 'rgba(118,100,76,0)'],
+                clearing: ['#94806a', '#9e8a70', '#85725e', '#aa957a'],
+                speck: ['rgba(42,30,24,0.42)', 'rgba(220,190,140,0.3)'],
+                blade: 'rgba(96,86,52,0.36)', pebble: 'rgba(224,200,156,0.5)',
+                ring: 'rgba(255,190,120,0.18)', ringEdge: 'rgba(58,32,20,0.38)',
+                vignette: 'rgba(30,14,14,0.6)', mode: 'cobble', cobble: ['#9a8872', '#85735f', '#ab977e', '#79685a', '#a08a70']
+            },
+            canyon: {
+                base: ['#5c3528', '#4b2a22', '#3a201c'],
+                blotch: ['#6b3d2c', '#40231e', '#7a4630', '#331a18', '#62382a', '#8a4e32'],
+                road: ['rgba(110,82,64,0.92)', 'rgba(86,62,48,0.84)', 'rgba(70,50,40,0)'],
+                clearing: ['#6e4a38', '#78523c', '#5e3e30', '#845a42'],
+                speck: ['rgba(20,10,10,0.45)', 'rgba(255,140,80,0.25)'],
+                blade: 'rgba(60,40,26,0.3)', pebble: 'rgba(150,110,86,0.5)',
+                ring: 'rgba(255,130,70,0.22)', ringEdge: 'rgba(40,14,10,0.42)',
+                vignette: 'rgba(18,6,6,0.66)', mode: 'ash', crack: '#ff7a2e', crackGlow: 'rgba(255,90,30,0.55)'
+            },
+            temple: {
+                base: ['#3a3038', '#2c242e', '#211b24'],
+                blotch: ['#463a44', '#251f28', '#54424a', '#1c1720', '#3f333c', '#5e3c44'],
+                road: ['rgba(84,70,80,0.92)', 'rgba(64,52,62,0.84)', 'rgba(52,42,52,0)'],
+                clearing: ['#4a3e48', '#54464e', '#3e343e', '#5e4c54'],
+                speck: ['rgba(10,6,12,0.5)', 'rgba(255,120,90,0.28)'],
+                blade: 'rgba(70,50,50,0.25)', pebble: 'rgba(130,110,120,0.45)',
+                ring: 'rgba(255,110,150,0.24)', ringEdge: 'rgba(40,10,24,0.46)',
+                vignette: 'rgba(10,4,14,0.68)', mode: 'ash', crack: '#ff5a6e', crackGlow: 'rgba(255,60,110,0.6)'
+            },
+            abyss: {
+                base: ['#2c2038', '#21182c', '#181120'],
+                blotch: ['#382846', '#1c1426', '#473056', '#140e1c', '#32243e', '#5a2c52'],
+                road: ['rgba(72,54,86,0.92)', 'rgba(54,40,66,0.84)', 'rgba(44,32,54,0)'],
+                clearing: ['#3c2c4a', '#463452', '#30243e', '#523a5c'],
+                speck: ['rgba(8,4,14,0.52)', 'rgba(255,90,170,0.3)'],
+                blade: 'rgba(60,40,70,0.22)', pebble: 'rgba(120,96,140,0.42)',
+                ring: 'rgba(255,80,170,0.26)', ringEdge: 'rgba(30,8,34,0.5)',
+                vignette: 'rgba(6,2,12,0.7)', mode: 'ash', crack: '#ff3b8e', crackGlow: 'rgba(255,50,150,0.62)'
+            }
+        };
+
+        const GROUND_RES = 2;   // v6: 1024 논리 좌표 × 2 = 2048px 텍스처 (전투 확대 시에도 선명)
+        function initGroundCanvas() {
+            groundCanvas = document.createElement('canvas');
+            groundCanvas.width = GROUND_TEX * GROUND_RES; groundCanvas.height = GROUND_TEX * GROUND_RES;
+            groundCtx = groundCanvas.getContext('2d');
+            groundTex = new THREE.CanvasTexture(groundCanvas);
+            groundTex.colorSpace = THREE.SRGBColorSpace;
+            groundTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+            groundBiomePainted = '';
+        }
+
+        // Biome-painted ground: base gradient → organic blotches → worn clearing → biome detail → road → battle ring → vignette
+        function paintGroundBiome(biomeId) {
+            if (!groundCtx || groundBiomePainted === biomeId) return;
+            groundBiomePainted = biomeId;
+            const st = GROUND_STYLES[biomeId] || GROUND_STYLES.dawn;
+            const size = GROUND_TEX;
+            const ctx = groundCtx;
+            const rng = mulberry32(4242);
+            ctx.setTransform(GROUND_RES, 0, 0, GROUND_RES, 0, 0);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+
+            // 1) base
             const bg = ctx.createLinearGradient(0, 0, 0, size);
-            bg.addColorStop(0, '#557f36');
-            bg.addColorStop(0.5, '#4b7632');
-            bg.addColorStop(1, '#3f682c');
+            bg.addColorStop(0, st.base[0]);
+            bg.addColorStop(0.5, st.base[1]);
+            bg.addColorStop(1, st.base[2]);
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, size, size);
 
-            const greens = ['#5d8c3c', '#456f2d', '#6b9745', '#3c6527', '#59853a', '#739f4c'];
-            const rng = mulberry32(42);
-            for (let i = 0; i < 1700; i++) {
+            // 2) organic ground blotches (soft, small — keeps the base biome colour dominant)
+            for (let i = 0; i < 1100; i++) {
                 const x = rng() * size, y = rng() * size;
-                const r = 8 + rng() * 42;
-                ctx.globalAlpha = 0.12 + rng() * 0.16;
-                ctx.fillStyle = greens[(rng() * greens.length) | 0];
+                const r = 6 + rng() * 26;
+                ctx.globalAlpha = 0.05 + rng() * 0.09;
+                ctx.fillStyle = st.blotch[(rng() * st.blotch.length) | 0];
                 ctx.beginPath();
                 ctx.ellipse(x, y, r, r * (0.5 + rng() * 0.5), rng() * Math.PI, 0, Math.PI * 2);
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
 
-            // Dirt road down the middle (x = 512 = world X 0)
-            for (let y = 0; y < size; y += 5) {
-                const wob = Math.sin(y * 0.017) * 12 + Math.sin(y * 0.043) * 6;
-                const w = 42 + Math.sin(y * 0.05) * 9;
-                const g = ctx.createRadialGradient(512 + wob, y, w * 0.15, 512 + wob, y, w * 1.5);
-                g.addColorStop(0, 'rgba(138, 107, 68, 0.95)');
-                g.addColorStop(0.6, 'rgba(118, 91, 58, 0.82)');
-                g.addColorStop(1, 'rgba(110, 86, 54, 0)');
-                ctx.fillStyle = g;
-                ctx.beginPath();
-                ctx.arc(512 + wob, y, w * 1.5, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // Worn battle clearing spanning the whole arena (center world z = -20)
-            const dirtCols = ['#7d6244', '#8a6d4a', '#6f573b', '#9a7b52'];
             const cy = worldToCanvasZ(-20);
-            for (let i = 0; i < 130; i++) {
+
+            // 3) worn battle clearing (subtle oval, mostly covered by biome detail underneath)
+            for (let i = 0; i < 95; i++) {
                 const a = rng() * Math.PI * 2;
                 const rr = Math.sqrt(rng());
-                const x = 512 + Math.cos(a) * rr * 155;
-                const y = cy + Math.sin(a) * rr * 255;
-                ctx.globalAlpha = 0.12 + rng() * 0.22;
-                ctx.fillStyle = dirtCols[(rng() * dirtCols.length) | 0];
+                const x = 512 + Math.cos(a) * rr * 140;
+                const y = cy + Math.sin(a) * rr * 230;
+                ctx.globalAlpha = 0.05 + rng() * 0.09;
+                ctx.fillStyle = st.clearing[(rng() * st.clearing.length) | 0];
                 ctx.beginPath();
-                ctx.ellipse(x, y, 10 + rng() * 30, 7 + rng() * 18, rng() * 3, 0, Math.PI * 2);
+                ctx.ellipse(x, y, 12 + rng() * 26, 8 + rng() * 14, rng() * 3, 0, Math.PI * 2);
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
 
-            // Grass speckles / dark dots
-            for (let i = 0; i < 2200; i++) {
-                const x = rng() * size, y = rng() * size;
-                ctx.fillStyle = rng() < 0.5 ? 'rgba(28,52,20,0.42)' : 'rgba(125,170,84,0.32)';
-                ctx.beginPath();
-                ctx.ellipse(x, y, 1 + rng() * 2.5, 1 + rng() * 2, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            // Grass blades
-            ctx.strokeStyle = 'rgba(38,68,26,0.5)';
-            ctx.lineWidth = 1.6;
-            for (let i = 0; i < 300; i++) {
-                const x = rng() * size, y = rng() * size;
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x + (rng() - 0.5) * 5, y - 4 - rng() * 6);
-                ctx.stroke();
-            }
-            // Pebbles on the road
-            for (let i = 0; i < 280; i++) {
-                const y = rng() * size;
-                const x = 512 + (rng() - 0.5) * 96;
-                ctx.fillStyle = 'rgba(178,158,126,0.55)';
-                ctx.beginPath();
-                ctx.ellipse(x, y, 1.5 + rng() * 3, 1 + rng() * 2, 0, 0, Math.PI * 2);
-                ctx.fill();
+            // 4) biome-specific surface detail
+            if (st.mode === 'meadow') {
+                for (let i = 0; i < 3600; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.fillStyle = st.speck[(rng() * st.speck.length) | 0];
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, 0.8 + rng() * 2.2, 0.8 + rng() * 1.8, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.strokeStyle = st.blade; ctx.lineWidth = 1.5;
+                for (let i = 0; i < 1500; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 5, y - 3 - rng() * 6); ctx.stroke();
+                }
+                // tiny meadow flowers
+                const flowerCol = biomeId === 'forest' ? ['rgba(236,246,190,0.75)', 'rgba(190,236,160,0.7)'] : ['rgba(255,248,214,0.8)', 'rgba(255,224,120,0.75)'];
+                for (let i = 0; i < 130; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.fillStyle = flowerCol[(rng() * flowerCol.length) | 0];
+                    ctx.beginPath(); ctx.arc(x, y, 0.9 + rng() * 0.7, 0, Math.PI * 2); ctx.fill();
+                }
+            } else if (st.mode === 'cobble') {
+                const cols = st.cobble;
+                const step = 6.4;
+                for (let gy = cy - 320; gy < cy + 320; gy += step) {
+                    for (let gx = 512 - 195 + ((Math.floor(gy / step) % 2) ? step / 2 : 0); gx < 512 + 195; gx += step) {
+                        const dx = (gx - 512) / 190, dy = (gy - cy) / 305;
+                        if (dx * dx + dy * dy > 1) continue;
+                        const jx = gx + (rng() - 0.5) * 1.4, jy = gy + (rng() - 0.5) * 1.4;
+                        const w = 2.5 + rng() * 0.8, h = 2.2 + rng() * 0.7;
+                        ctx.fillStyle = 'rgba(12,12,20,0.62)';
+                        ctx.beginPath(); ctx.ellipse(jx + 0.45, jy + 0.55, w + 0.45, h + 0.45, 0, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = cols[(rng() * cols.length) | 0];
+                        ctx.globalAlpha = 0.82 + rng() * 0.17;
+                        ctx.beginPath(); ctx.ellipse(jx, jy, w, h, rng() * 0.5, 0, Math.PI * 2); ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+                // moss tufts in the gaps
+                for (let i = 0; i < 300; i++) {
+                    const a = rng() * Math.PI * 2, rr = Math.sqrt(rng());
+                    const x = 512 + Math.cos(a) * rr * 185, y = cy + Math.sin(a) * rr * 300;
+                    ctx.fillStyle = 'rgba(96, 128, 70, ' + (0.12 + rng() * 0.2).toFixed(3) + ')';
+                    ctx.beginPath(); ctx.ellipse(x, y, 1.2 + rng() * 2.2, 0.9 + rng() * 1.4, rng() * 3, 0, Math.PI * 2); ctx.fill();
+                }
+                for (let i = 0; i < 600; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.fillStyle = st.speck[(rng() * st.speck.length) | 0];
+                    ctx.beginPath(); ctx.ellipse(x, y, 0.6 + rng() * 1.6, 0.5 + rng() * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+                }
+            } else if (st.mode === 'quarry') {
+                for (let i = 0; i < 620; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    const s = 2 + rng() * 6;
+                    ctx.globalAlpha = 0.24 + rng() * 0.3;
+                    ctx.fillStyle = st.speck[(rng() * st.speck.length) | 0];
+                    ctx.beginPath();
+                    ctx.moveTo(x - s, y + s * 0.5); ctx.lineTo(x - s * 0.3, y - s * 0.7); ctx.lineTo(x + s, y - s * 0.1); ctx.lineTo(x + s * 0.5, y + s * 0.8);
+                    ctx.closePath(); ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+                [[-10, 33], [10, -47]].forEach(function (p) {
+                    const px = 512 + p[0] * PX_PER_M, py = worldToCanvasZ(p[1]);
+                    const fg = ctx.createRadialGradient(px, py, 6, px, py, 160);
+                    fg.addColorStop(0, st.forge); fg.addColorStop(1, 'rgba(255,140,60,0)');
+                    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(px, py, 160, 0, Math.PI * 2); ctx.fill();
+                });
+            } else if (st.mode === 'flagstone') {
+                const slabs = st.slab;
+                const step = 5.6;
+                for (let gy = cy - 320; gy < cy + 320; gy += step) {
+                    for (let gx = 512 - 200 + ((Math.floor(gy / step) % 2) ? step / 2 : 0); gx < 512 + 200; gx += step) {
+                        const dx = (gx - 512) / 195, dy = (gy - cy) / 305;
+                        if (dx * dx + dy * dy > 1) continue;
+                        if (rng() < 0.12) continue;
+                        ctx.fillStyle = 'rgba(10,12,24,0.5)';
+                        ctx.fillRect(gx - 2.7 + (rng() - 0.5) * 0.6, gy - 2.7 + (rng() - 0.5) * 0.6, step - 0.8, step - 0.8);
+                        ctx.fillStyle = slabs[(rng() * slabs.length) | 0];
+                        ctx.globalAlpha = 0.5 + rng() * 0.3;
+                        ctx.fillRect(gx - 2.2 + (rng() - 0.5) * 0.6, gy - 2.2 + (rng() - 0.5) * 0.6, step - 1.8, step - 1.8);
+                        ctx.globalAlpha = 1;
+                    }
+                }
+                ctx.strokeStyle = 'rgba(16,20,40,0.55)'; ctx.lineWidth = 0.5;
+                for (let i = 0; i < 160; i++) {
+                    const x = 512 + (rng() - 0.5) * 360, y = cy + (rng() - 0.5) * 560;
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 16, y + (rng() - 0.5) * 14); ctx.stroke();
+                }
+                for (let i = 0; i < 900; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.fillStyle = st.speck[(rng() * st.speck.length) | 0];
+                    ctx.beginPath(); ctx.ellipse(x, y, 0.6 + rng() * 1.5, 0.5 + rng() * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+                }
+            } else if (st.mode === 'ash') {
+                for (let i = 0; i < 360; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    const s = 6 + rng() * 20;
+                    ctx.globalAlpha = 0.14 + rng() * 0.2;
+                    ctx.fillStyle = rng() < 0.5 ? '#0a060c' : st.clearing[(rng() * st.clearing.length) | 0];
+                    ctx.beginPath(); ctx.ellipse(x, y, s, s * (0.5 + rng() * 0.5), rng() * 3, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+                // glowing fissures (ember glow underlay + crisp core)
+                for (let i = 0; i < 18; i++) {
+                    const x = 512 + (rng() - 0.5) * 430, y = cy + (rng() - 0.5) * 620;
+                    const ang0 = rng() * Math.PI * 2;
+                    const segs = 5 + Math.floor(rng() * 4);
+                    ctx.save();
+                    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                    for (let pass = 0; pass < 2; pass++) {
+                        let px = x, py = y, ang = ang0;
+                        ctx.beginPath(); ctx.moveTo(px, py);
+                        for (let k = 0; k < segs; k++) {
+                            ang += (rng() - 0.5) * 1.3;
+                            px += Math.cos(ang) * (18 + rng() * 26); py += Math.sin(ang) * (18 + rng() * 26);
+                            ctx.lineTo(px, py);
+                        }
+                        if (pass === 0) {
+                            ctx.strokeStyle = st.crackGlow; ctx.lineWidth = 7 + rng() * 4;
+                            ctx.shadowColor = st.crack; ctx.shadowBlur = 18;
+                        } else {
+                            ctx.strokeStyle = st.crack; ctx.lineWidth = 1.8;
+                            ctx.shadowBlur = 0;
+                        }
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+                for (let i = 0; i < 700; i++) {
+                    const x = rng() * size, y = rng() * size;
+                    ctx.fillStyle = st.speck[(rng() * st.speck.length) | 0];
+                    ctx.beginPath(); ctx.ellipse(x, y, 1 + rng() * 2.6, 1 + rng() * 2, 0, 0, Math.PI * 2); ctx.fill();
+                }
             }
 
-            // Edge vignette
+            // 5) dirt / stone road winding down the middle (x = 512 = world X 0) — 조금 좁게 그려 양옆 지형이 살아나게
+            const roadHalf = (st.mode === 'cobble' || st.mode === 'flagstone') ? 7 : 5;
+            for (let y = 0; y < size; y += 3) {
+                const wob = Math.sin(y * 0.017) * 9 + Math.sin(y * 0.043) * 4;
+                const w = roadHalf + Math.sin(y * 0.05) * 2.4;
+                const g = ctx.createRadialGradient(512 + wob, y, w * 0.2, 512 + wob, y, w * 1.95);
+                g.addColorStop(0, st.road[0]);
+                g.addColorStop(0.6, st.road[1]);
+                g.addColorStop(1, st.road[2]);
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.arc(512 + wob, y, w * 1.95, 0, Math.PI * 2); ctx.fill();
+            }
+            for (let i = 0; i < 260; i++) {
+                const y = rng() * size;
+                const x = 512 + (rng() - 0.5) * (roadHalf * 4.2);
+                ctx.fillStyle = st.pebble;
+                ctx.beginPath(); ctx.ellipse(x, y, 0.7 + rng() * 1.4, 0.5 + rng() * 1.0, 0, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // 6) worn battle ring (subtle elliptical duel ring around the arena centre)
+            ctx.save();
+            ctx.translate(512, cy);
+            ctx.scale(1, 1.5);
+            ctx.strokeStyle = st.ring; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.arc(0, 0, 150, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = st.ringEdge; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(0, 0, 158, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, 142, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+
+            // 7) edge vignette
             const v = ctx.createRadialGradient(512, cy, 340, 512, cy, 760);
             v.addColorStop(0, 'rgba(0,0,0,0)');
-            v.addColorStop(1, 'rgba(10,14,8,0.6)');
+            v.addColorStop(1, st.vignette);
             ctx.fillStyle = v;
             ctx.fillRect(0, 0, size, size);
 
-            const tex = new THREE.CanvasTexture(c);
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-            return tex;
+            if (groundTex) groundTex.needsUpdate = true;
         }
 
         // Is a point inside the playable arena (with margin)?
@@ -2862,99 +3470,302 @@
         }
 
         function buildScenery() {
-            // Ground
-            groundMat = new THREE.MeshStandardMaterial({ map: makeGroundTexture(), roughness: 1, metalness: 0 });
+            // Ground (single canvas texture, repainted per biome in paintGroundBiome)
+            initGroundCanvas();
+            groundMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 });
             const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMat);
             ground.rotation.x = -Math.PI / 2;
             ground.position.z = -20;
             ground.receiveShadow = true;
             scene.add(ground);
+        }
 
-            const rng = mulberry32(1337);
+        // ============================================================
+        //  v6: Biome perimeter scenery — instanced pines/oaks/rocks/shard/pillars,
+        //  iron braziers (flickering flame sprite + subtle point light), bridge water.
+        //  Each biome is built once, cached and toggled by visibility (low mobile draw calls).
+        // ============================================================
+        const SCENERY_CFG = {
+            dawn:   { seed: 11, pines: 26, oaks: 30, bushes: 24, rocks: 16, shards: 0,  pillars: 0,  braziers: 4, flame: 0xffc66a, leaves: [0x3d7a45, 0x4f9152, 0x2f6a3c, 0x62a45e], rock: 0x9a968c, lights: 0 },
+            forest: { seed: 23, pines: 30, oaks: 58, bushes: 44, rocks: 12, shards: 0,  pillars: 2,  braziers: 4, flame: 0x9ef07a, leaves: [0x2e7a4a, 0x3e9457, 0x256a40, 0x4aa864], rock: 0x7d8a78, lights: 0 },
+            bridge: { seed: 37, pines: 14, oaks: 24, bushes: 16, rocks: 18, shards: 0,  pillars: 12, braziers: 4, flame: 0xffb066, leaves: [0x4a7a52, 0x5c8e5a, 0x3a6a48, 0x6d9f62], rock: 0x8a8d96, lights: 0, water: true },
+            mine:   { seed: 41, pines: 6,  oaks: 0,  bushes: 4,  rocks: 62, shards: 0,  pillars: 0,  braziers: 8, flame: 0xff9a3c, leaves: [0x4c6a40], rock: 0x8a7a64, lights: 2 },
+            ruins:  { seed: 53, pines: 8,  oaks: 10, bushes: 12, rocks: 30, shards: 0,  pillars: 22, braziers: 6, flame: 0x9fe8ff, leaves: [0x48687a, 0x567a8c, 0x3a5668], rock: 0x77809a, lights: 2 },
+            fort:   { seed: 67, pines: 10, oaks: 8,  bushes: 8,  rocks: 34, shards: 0,  pillars: 14, braziers: 6, flame: 0xffa050, leaves: [0x5c7048, 0x6b8052, 0x4a5e3c], rock: 0x8f8172, lights: 2 },
+            canyon: { seed: 71, pines: 0,  oaks: 0,  bushes: 3,  rocks: 44, shards: 28, pillars: 0,  braziers: 8, flame: 0xff7a2e, leaves: [0x6a4030], rock: 0x6e4a3a, lights: 2 },
+            temple: { seed: 83, pines: 0,  oaks: 0,  bushes: 0,  rocks: 30, shards: 24, pillars: 18, braziers: 8, flame: 0xff5a6e, leaves: [0x4a3a44], rock: 0x4e4250, lights: 2 },
+            abyss:  { seed: 97, pines: 0,  oaks: 0,  bushes: 0,  rocks: 26, shards: 36, pillars: 14, braziers: 8, flame: 0xff4a9c, leaves: [0x3a2c4a], rock: 0x3e3050, lights: 2 }
+        };
+        // 모닥불 위치 — 아레나 밖 양쪽 진영 앞(카메라 시야 중앙 통로는 비워 둔다)
+        const BRAZIER_SLOTS = [
+            [-54.0, 35.2], [54.0, 35.2], [-54.0, -7.5], [54.0, -7.5],
+            [-54.0, -51.5], [54.0, -51.5], [-13.2, 35.6], [13.2, 35.6],
+            [-16.6, -47.8], [16.6, -47.8]
+        ];
 
-            // Stylized low-poly trees (only outside the arena rim so nothing blocks the fight)
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 1 });
-            const leafMats = [0x2e6b3a, 0x377a42, 0x448a4b, 0x2a5f35].map(function (col) {
-                return new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true });
-            });
-            const treePositions = [];
+        let sharedSceneryGeo = null;
+        function sceneryGeos() {
+            if (sharedSceneryGeo) return sharedSceneryGeo;
+            sharedSceneryGeo = {
+                trunk: new THREE.CylinderGeometry(0.22, 0.38, 1.9, 6),
+                pine1: new THREE.ConeGeometry(1.5, 2.3, 7),
+                pine2: new THREE.ConeGeometry(1.1, 1.9, 7),
+                pine3: new THREE.ConeGeometry(0.72, 1.5, 7),
+                oak: new THREE.IcosahedronGeometry(1.3, 0),
+                bush: new THREE.IcosahedronGeometry(0.55, 0),
+                rock: new THREE.DodecahedronGeometry(0.85, 0),
+                shard: new THREE.ConeGeometry(0.78, 4.4, 5),
+                pillar: new THREE.CylinderGeometry(0.42, 0.52, 3.6, 8),
+                pillarCap: new THREE.BoxGeometry(1.16, 0.3, 1.16),
+                pillarBase: new THREE.BoxGeometry(1.32, 0.28, 1.32),
+                bowl: new THREE.CylinderGeometry(0.66, 0.4, 0.5, 8),
+                leg: new THREE.CylinderGeometry(0.07, 0.1, 0.95, 5),
+                water: new THREE.PlaneGeometry(64, 176)
+            };
+            return sharedSceneryGeo;
+        }
+
+        const _scM4 = new THREE.Matrix4();
+        const _scQ = new THREE.Quaternion();
+        const _scE = new THREE.Euler();
+        const _scP = new THREE.Vector3();
+        const _scS = new THREE.Vector3();
+        const _scCol = new THREE.Color();
+        function makeInstanced(geo, mat, items, castShadow) {
+            const inst = new THREE.InstancedMesh(geo, mat, items.length);
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                _scE.set(it.rx || 0, it.ry || 0, it.rz || 0);
+                _scQ.setFromEuler(_scE);
+                _scP.set(it.x, it.y, it.z);
+                _scS.set(it.sx === undefined ? 1 : it.sx, it.sy === undefined ? 1 : it.sy, it.sz === undefined ? 1 : it.sz);
+                _scM4.compose(_scP, _scQ, _scS);
+                inst.setMatrixAt(i, _scM4);
+                if (it.color !== undefined) inst.setColorAt(i, _scCol.setHex(it.color));
+            }
+            inst.instanceMatrix.needsUpdate = true;
+            if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+            inst.castShadow = !!castShadow;
+            inst.receiveShadow = true;
+            inst.frustumCulled = false;
+            return inst;
+        }
+
+        function scenerySpots(rng, count, margin, sep, allowCorridor) {
+            const out = [];
             let guard = 0;
-            while (treePositions.length < 70 && guard++ < 4000) {
-                const x = (rng() - 0.5) * 226;
-                const z = (rng() - 0.5) * 226 - 20;
-                if (insideArena(x, z, 9)) continue;                  // keep clear of arena + rim
-                if (Math.abs(x) < 56 && z > -92 && z < 54) continue; // keep the center corridor open
+            while (out.length < count && guard++ < 6000) {
+                const x = (rng() - 0.5) * 236;
+                const z = (rng() - 0.5) * 232 - 20;
+                if (insideArena(x, z, margin)) continue;
+                if (!allowCorridor && Math.abs(x) < 56 && z > -96 && z < 56) continue;
                 let ok = true;
-                for (let i = 0; i < treePositions.length; i++) {
-                    const p = treePositions[i];
-                    if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 42) { ok = false; break; }
+                for (let i = 0; i < out.length; i++) {
+                    const p = out[i];
+                    if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < sep) { ok = false; break; }
                 }
                 if (!ok) continue;
-                treePositions.push({ x: x, z: z });
+                out.push({ x: x, z: z });
             }
-            treePositions.forEach(function (p, i) {
-                const g = new THREE.Group();
-                const s = 0.9 + rng() * 0.85;
-                if (i % 3 === 0) {
-                    // Oak: trunk + blob canopy
-                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 2.2, 6), trunkMat);
-                    trunk.position.y = 1.1; trunk.castShadow = true; g.add(trunk);
+            return out;
+        }
+
+        function buildBiomeScenery(biomeId) {
+            const cfg = SCENERY_CFG[biomeId] || SCENERY_CFG.dawn;
+            const G = sceneryGeos();
+            const group = new THREE.Group();
+            group.visible = false;
+            const rng = mulberry32(cfg.seed * 977 + 13);
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+            const trunkMat = getMat('scTrunk', function () { return new THREE.MeshStandardMaterial({ color: 0x5b3d26, roughness: 1 }); });
+            const pillarMat = getMat('scPillar', function () { return new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 0.9, flatShading: true }); });
+
+            // --- stylized pine clusters ---
+            if (cfg.pines > 0) {
+                const spots = scenerySpots(rng, cfg.pines, 8, 38, false);
+                const trunks = [], c1 = [], c2 = [], c3 = [];
+                spots.forEach(function (p) {
+                    const sc = 0.9 + rng() * 0.85;
+                    const ry = rng() * Math.PI * 2;
+                    const col = cfg.leaves[(rng() * cfg.leaves.length) | 0];
+                    trunks.push({ x: p.x, y: 0.95 * sc, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry });
+                    c1.push({ x: p.x, y: 2.35 * sc, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry, color: col });
+                    c2.push({ x: p.x, y: 3.45 * sc, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry + 0.5, color: col });
+                    c3.push({ x: p.x, y: 4.5 * sc, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry + 1.0, color: col });
+                });
+                group.add(makeInstanced(G.trunk, trunkMat, trunks, true));
+                group.add(makeInstanced(G.pine1, leafMat, c1, true));
+                group.add(makeInstanced(G.pine2, leafMat, c2, true));
+                group.add(makeInstanced(G.pine3, leafMat, c3, true));
+            }
+
+            // --- oak canopies ---
+            if (cfg.oaks > 0) {
+                const spots = scenerySpots(rng, cfg.oaks, 8, 34, false);
+                const trunks = [], blobs = [];
+                spots.forEach(function (p) {
+                    const sc = 0.85 + rng() * 0.7;
+                    const ry = rng() * Math.PI * 2;
+                    const col = cfg.leaves[(rng() * cfg.leaves.length) | 0];
+                    trunks.push({ x: p.x, y: 1.0 * sc, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry });
                     for (let k = 0; k < 3; k++) {
-                        const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 - k * 0.24, 0), leafMats[(i + k) % leafMats.length]);
-                        blob.position.set((k - 1) * 0.72, 2.65 + k * 0.68, (k % 2 - 0.5) * 0.5);
-                        blob.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-                        blob.castShadow = true; g.add(blob);
+                        blobs.push({
+                            x: p.x + (k - 1) * 0.72 * sc, y: (2.7 + k * 0.62) * sc, z: p.z + ((k % 2) - 0.5) * 0.5 * sc,
+                            sx: sc * (1.05 - k * 0.16), sy: sc * (0.95 - k * 0.12), sz: sc * (1.05 - k * 0.16),
+                            rx: rng() * 3, ry: rng() * 3, rz: rng() * 3, color: col
+                        });
                     }
-                } else {
-                    // Pine: trunk + 3 stacked cones
-                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 1.6, 6), trunkMat);
-                    trunk.position.y = 0.8; trunk.castShadow = true; g.add(trunk);
-                    const sizes = [[1.55, 2.0, 2.15], [1.18, 1.7, 3.45], [0.78, 1.4, 4.65]];
-                    sizes.forEach(function (sz, k) {
-                        const cone = new THREE.Mesh(new THREE.ConeGeometry(sz[0], sz[1], 7), leafMats[(i + k) % leafMats.length]);
-                        cone.position.y = sz[2]; cone.rotation.y = k * 0.5; cone.castShadow = true; g.add(cone);
+                });
+                group.add(makeInstanced(G.trunk, trunkMat, trunks, true));
+                group.add(makeInstanced(G.oak, leafMat, blobs, true));
+            }
+
+            // --- bushes ---
+            if (cfg.bushes > 0) {
+                const spots = scenerySpots(rng, cfg.bushes, 5, 8, true);
+                const items = [];
+                spots.forEach(function (p) {
+                    const sc = 0.8 + rng() * 0.7;
+                    for (let k = 0; k < 3; k++) {
+                        items.push({
+                            x: p.x + (k - 1) * 0.5 * sc, y: 0.34 * sc, z: p.z + (rng() - 0.5) * 0.5,
+                            sx: sc * (0.9 + rng() * 0.4), sy: sc * (0.75 + rng() * 0.3), sz: sc * (0.9 + rng() * 0.4),
+                            ry: rng() * 3, color: cfg.leaves[(rng() * cfg.leaves.length) | 0]
+                        });
+                    }
+                });
+                if (items.length) group.add(makeInstanced(G.bush, bushMat, items, true));
+            }
+
+            // --- rock outcrops ---
+            if (cfg.rocks > 0) {
+                const spots = scenerySpots(rng, cfg.rocks, 4.5, 4.5, true);
+                const items = [];
+                spots.forEach(function (p) {
+                    const sc = 0.6 + rng() * 1.1;
+                    items.push({
+                        x: p.x, y: 0.28 * sc, z: p.z,
+                        sx: sc * (1 + rng() * 0.7), sy: sc * (0.55 + rng() * 0.7), sz: sc * (1 + rng() * 0.7),
+                        rx: rng() * 3, ry: rng() * 3, rz: rng() * 3,
+                        color: cfg.rock
                     });
-                }
-                g.position.set(p.x, 0, p.z);
-                g.scale.setScalar(s);
-                g.rotation.y = rng() * Math.PI * 2;
-                scene.add(g);
-            });
-
-            // Rocks (rim + outer field)
-            const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.95, flatShading: true });
-            const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x6f747c, roughness: 0.95, flatShading: true });
-            let rocks = 0, rguard = 0;
-            while (rocks < 54 && rguard++ < 2500) {
-                const x = (rng() - 0.5) * 210;
-                const z = (rng() - 0.5) * 210 - 20;
-                if (insideArena(x, z, 5)) continue;
-                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + rng() * 0.9, 0), rocks % 2 ? rockMat : rockMat2);
-                rock.position.set(x, 0.22, z);
-                rock.scale.set(1 + rng() * 0.8, 0.5 + rng() * 0.7, 1 + rng() * 0.8);
-                rock.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-                rock.castShadow = true; rock.receiveShadow = true;
-                scene.add(rock);
-                rocks++;
+                });
+                if (items.length) group.add(makeInstanced(G.rock, rockMat, items, true));
             }
 
-            // Bushes (rim + outer field)
-            const bushMat = new THREE.MeshStandardMaterial({ color: 0x3d7a3c, roughness: 1, flatShading: true });
-            let bushes = 0, bguard = 0;
-            while (bushes < 48 && bguard++ < 2500) {
-                const x = (rng() - 0.5) * 200;
-                const z = (rng() - 0.5) * 200 - 20;
-                if (insideArena(x, z, 4)) continue;
-                const bush = new THREE.Group();
-                for (let k = 0; k < 3; k++) {
-                    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + rng() * 0.3, 0), bushMat);
-                    b.position.set((k - 1) * 0.45, 0.32, (rng() - 0.5) * 0.5);
-                    b.castShadow = true; bush.add(b);
-                }
-                bush.position.set(x, 0, z);
-                scene.add(bush);
-                bushes++;
+            // --- jagged shards (volcanic spires / obsidian) ---
+            if (cfg.shards > 0) {
+                const spots = scenerySpots(rng, cfg.shards, 7, 16, false);
+                const items = [];
+                spots.forEach(function (p) {
+                    const sc = 0.7 + rng() * 1.35;
+                    items.push({
+                        x: p.x, y: 1.6 * sc, z: p.z,
+                        sx: sc * (0.75 + rng() * 0.5), sy: sc, sz: sc * (0.75 + rng() * 0.5),
+                        rx: (rng() - 0.5) * 0.36, rz: (rng() - 0.5) * 0.36, ry: rng() * 3,
+                        color: cfg.rock
+                    });
+                });
+                if (items.length) group.add(makeInstanced(G.shard, rockMat, items, true));
             }
+
+            // --- ruined stone pillars ---
+            if (cfg.pillars > 0) {
+                const spots = scenerySpots(rng, cfg.pillars, 7, 22, false);
+                const bodies = [], caps = [], bases = [];
+                spots.forEach(function (p) {
+                    const sc = 0.8 + rng() * 0.7;
+                    const broken = rng() < 0.45;
+                    const hSc = broken ? 0.45 + rng() * 0.4 : 1;
+                    const ry = rng() * Math.PI * 2;
+                    const tilt = broken ? (rng() - 0.5) * 0.3 : 0;
+                    bases.push({ x: p.x, y: 0.14, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry });
+                    bodies.push({ x: p.x, y: 1.8 * sc * hSc, z: p.z, sx: sc, sy: sc * hSc, sz: sc, ry: ry, rx: tilt, rz: tilt * 0.6 });
+                    if (!broken) caps.push({ x: p.x + Math.sin(tilt) * 1.8 * sc, y: 3.6 * sc + 0.15, z: p.z, sx: sc, sy: sc, sz: sc, ry: ry });
+                });
+                group.add(makeInstanced(G.pillarBase, pillarMat, bases, true));
+                group.add(makeInstanced(G.pillar, pillarMat, bodies, true));
+                if (caps.length) group.add(makeInstanced(G.pillarCap, pillarMat, caps, true));
+            }
+
+            // --- glowing iron braziers (flame sprites + subtle point lights) ---
+            const flames = [];
+            const lights = [];
+            if (cfg.braziers > 0) {
+                const ironMat = getMat('brazierIron', function () { return new THREE.MeshStandardMaterial({ color: 0x2e2a2c, roughness: 0.6, metalness: 0.65 }); });
+                const coalMat = new THREE.MeshStandardMaterial({ color: 0x1a1210, emissive: cfg.flame, emissiveIntensity: 0.85, roughness: 1 });
+                const glowMap = makeGlowTexture();
+                const n = Math.min(cfg.braziers, BRAZIER_SLOTS.length);
+                for (let i = 0; i < n; i++) {
+                    const sl = BRAZIER_SLOTS[i];
+                    const b = new THREE.Group();
+                    const bowl = new THREE.Mesh(G.bowl, ironMat); bowl.position.y = 1.25; bowl.castShadow = true; b.add(bowl);
+                    const coal = new THREE.Mesh(G.bowl, coalMat); coal.scale.set(0.72, 0.4, 0.72); coal.position.y = 1.44; b.add(coal);
+                    for (let k = 0; k < 3; k++) {
+                        const leg = new THREE.Mesh(G.leg, ironMat);
+                        const a = (k / 3) * Math.PI * 2;
+                        leg.position.set(Math.cos(a) * 0.34, 0.48, Math.sin(a) * 0.34);
+                        leg.rotation.z = Math.cos(a) * 0.22; leg.rotation.x = -Math.sin(a) * 0.22;
+                        leg.castShadow = true; b.add(leg);
+                    }
+                    b.position.set(sl[0], 0, sl[1]);
+                    group.add(b);
+                    const sm = new THREE.SpriteMaterial({ map: glowMap, color: cfg.flame, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+                    const sp = new THREE.Sprite(sm);
+                    sp.position.set(sl[0], 2.08, sl[1]);
+                    sp.scale.set(1.5, 2.15, 1);
+                    sp.renderOrder = 6;
+                    group.add(sp);
+                    flames.push({ sprite: sp, baseY: 2.08, baseW: 1.5, baseH: 2.15, phase: rng() * 6.28 });
+                }
+                const nl = Math.min(cfg.lights || 0, 2);
+                for (let i = 0; i < nl; i++) {
+                    const sl = BRAZIER_SLOTS[i === 0 ? (cfg.braziers > 4 ? 6 : 0) : (cfg.braziers > 4 ? 8 : 2)];
+                    const pl = new THREE.PointLight(cfg.flame, 1.5, 30, 2);
+                    pl.position.set(sl[0], 2.3, sl[1]);
+                    group.add(pl);
+                    lights.push({ light: pl, base: 1.5 });
+                }
+            }
+
+            // --- bridge biome: shimmering river flanks + stone embankments ---
+            let water = null;
+            if (cfg.water) {
+                const wMat = new THREE.MeshStandardMaterial({ color: 0x2f7aa4, roughness: 0.22, metalness: 0.45, emissive: 0x123a5a, emissiveIntensity: 0.5 });
+                [-1, 1].forEach(function (sx) {
+                    const wp = new THREE.Mesh(G.water, wMat);
+                    wp.rotation.x = -Math.PI / 2;
+                    wp.position.set(sx * 90, 0.03, -20);
+                    group.add(wp);
+                    const bankMat = getMat('scBank', function () { return new THREE.MeshStandardMaterial({ color: 0x7c766a, roughness: 0.95 }); });
+                    const bank = new THREE.Mesh(getGeo('scBankBox', function () { return new THREE.BoxGeometry(3.2, 0.34, 176); }), bankMat);
+                    bank.position.set(sx * 57.4, 0.1, -20);
+                    bank.receiveShadow = true;
+                    group.add(bank);
+                });
+                water = wMat;
+            }
+
+            group.userData.flames = flames;
+            group.userData.lights = lights;
+            group.userData.water = water;
+            biomeScenery[biomeId] = group;
+            scene.add(group);
+            return group;
+        }
+
+        function applyBiomeScenery(biomeId) {
+            if (!scene) return;
+            if (activeBiomeGroup) activeBiomeGroup.visible = false;
+            let g = biomeScenery[biomeId];
+            if (!g) g = buildBiomeScenery(biomeId);
+            g.visible = true;
+            activeBiomeGroup = g;
+            activeFlames = g.userData.flames || [];
+            activeLights = g.userData.lights || [];
+            activeWater = g.userData.water || null;
         }
 
         function placeProp(key, x, z, rotY, scale, yOffset) {
@@ -2966,6 +3777,7 @@
             obj.rotation.y = rotY || 0;
             obj.scale.setScalar(scale || 1);
             scene.add(obj);
+            if (key.indexOf('banner') === 0) bannerSway.push({ obj: obj, phase: (x * 0.13 + z * 0.07) });
             return obj;
         }
 
@@ -3050,7 +3862,7 @@
         }
 
         // ============================================================
-        //  Ambient embers
+        //  Ambient motes (biome themed: pollen / firefly / spark / dust / ember) + dust puff pool
         // ============================================================
         let emberSpeeds = null;
         const EMBER_SPAN = 96;
@@ -3062,7 +3874,7 @@
                 pos[i * 3] = (Math.random() - 0.5) * EMBER_SPAN;
                 pos[i * 3 + 1] = Math.random() * 13 + 0.5;
                 pos[i * 3 + 2] = (Math.random() - 0.5) * EMBER_SPAN;
-                emberSpeeds[i] = 0.45 + Math.random() * 1.1;
+                emberSpeeds[i] = Math.random();   // 0..1 — biome theme maps this to rise speed
             }
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -3075,6 +3887,79 @@
             embers.frustumCulled = false;
             scene.add(embers);
         }
+
+        const PARTICLE_THEMES = {
+            pollen:  { rise: [0.10, 0.34], sway: 0.6,  size: 0.26, opacity: 0.82, flicker: 0.3 },
+            firefly: { rise: [0.04, 0.22], sway: 0.9,  size: 0.24, opacity: 0.95, flicker: 0.6 },
+            spark:   { rise: [1.20, 2.80], sway: 0.5,  size: 0.20, opacity: 0.95, flicker: 0.45 },
+            dust:    { rise: [0.03, 0.18], sway: 0.5,  size: 0.24, opacity: 0.74, flicker: 0.2 },
+            ember:   { rise: [0.85, 2.20], sway: 0.62, size: 0.27, opacity: 0.95, flicker: 0.5 }
+        };
+        function applyParticleTheme(particle, biomeId) {
+            if (!embers || !particle) return;
+            const th = PARTICLE_THEMES[particle.kind] || PARTICLE_THEMES.pollen;
+            emberTheme = Object.assign({ kind: particle.kind, baseOpacity: particle.opacity || th.opacity }, th);
+            embers.material.color.setHex(particle.color || 0xffd08a);
+            embers.material.size = th.size;
+            embers.material.opacity = particle.opacity || th.opacity;
+            embers.material.needsUpdate = true;
+        }
+
+        function buildDustPool() {
+            if (dustPuffs.length) return;
+            for (let i = 0; i < 16; i++) {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0xdcc8a4, transparent: true, opacity: 0, depthWrite: false }));
+                sp.visible = false;
+                scene.add(sp);
+                dustPuffs.push({ sprite: sp, life: 0, dur: 0.5, vx: 0, vz: 0, s0: 0.5, alive: false });
+            }
+        }
+        function emitDust(pos, scale) {
+            if (!dustPuffs.length || !pos) return;
+            const p = dustPuffs[dustPuffIdx++ % dustPuffs.length];
+            p.alive = true; p.life = 0; p.dur = 0.4 + Math.random() * 0.24;
+            p.sprite.visible = true;
+            p.sprite.position.set(pos.x + (Math.random() - 0.5) * 0.35, 0.26, pos.z + (Math.random() - 0.5) * 0.35);
+            p.s0 = (scale || 1) * (0.5 + Math.random() * 0.3);
+            p.sprite.scale.set(p.s0, p.s0 * 0.62, 1);
+            p.vx = (Math.random() - 0.5) * 0.9; p.vz = (Math.random() - 0.5) * 0.9;
+            p.sprite.material.opacity = 0.32;
+        }
+        function updateDust(dt) {
+            for (let i = 0; i < dustPuffs.length; i++) {
+                const p = dustPuffs[i];
+                if (!p.alive) continue;
+                p.life += dt;
+                const k = Math.min(1, p.life / p.dur);
+                p.sprite.position.y = 0.26 + k * 0.42;
+                p.sprite.position.x += p.vx * dt; p.sprite.position.z += p.vz * dt;
+                const sc = p.s0 * (1 + k * 1.3);
+                p.sprite.scale.set(sc, sc * 0.62, 1);
+                p.sprite.material.opacity = 0.32 * (1 - k);
+                if (k >= 1) { p.alive = false; p.sprite.visible = false; }
+            }
+        }
+
+        function updateAmbientExtras(dt, t) {
+            for (let i = 0; i < activeFlames.length; i++) {
+                const f = activeFlames[i];
+                const k = 0.82 + 0.18 * Math.sin(t * 11 + f.phase) * Math.sin(t * 6.3 + f.phase * 0.7);
+                f.sprite.scale.set(f.baseW * (0.9 + 0.15 * k), f.baseH * (0.85 + 0.3 * k), 1);
+                f.sprite.material.opacity = 0.68 + 0.28 * k;
+                f.sprite.position.y = f.baseY + Math.sin(t * 9 + f.phase) * 0.05;
+            }
+            for (let i = 0; i < activeLights.length; i++) {
+                const l = activeLights[i];
+                l.light.intensity = l.base * (0.82 + 0.18 * Math.sin(t * 9.5 + i * 2.1) * Math.sin(t * 5.1 + i));
+            }
+            for (let i = 0; i < bannerSway.length; i++) {
+                const b = bannerSway[i];
+                b.obj.rotation.z = Math.sin(t * 1.7 + b.phase) * 0.05;
+            }
+            if (activeWater) activeWater.emissiveIntensity = 0.42 + 0.2 * Math.sin(t * 1.3) + 0.06 * Math.sin(t * 4.1);
+            updateDust(dt);
+        }
+
         function updateEmbers(dt) {
             if (!embers) return;
             const attr = embers.geometry.attributes.position;
@@ -3083,17 +3968,23 @@
             const fz = leader ? leader.pos.z : -20;
             const t = performance.now() * 0.001;
             const half = EMBER_SPAN / 2;
+            const th = emberTheme;
+            const rise = th.rise || [0.45, 1.5];
+            const sway = th.sway || 0.5;
             for (let i = 0; i < emberSpeeds.length; i++) {
                 const ix = i * 3;
-                arr[ix + 1] += emberSpeeds[i] * dt;
-                arr[ix] += Math.sin(t + i * 1.7) * dt * 0.5;
-                if (arr[ix + 1] > 15) arr[ix + 1] = 0.4;
+                arr[ix + 1] += (rise[0] + (rise[1] - rise[0]) * emberSpeeds[i]) * dt;
+                arr[ix] += Math.sin(t * 0.8 + i * 1.7) * dt * sway;
+                arr[ix + 2] += Math.cos(t * 0.7 + i * 2.3) * dt * sway * 0.7;
+                if (arr[ix + 1] > 15) arr[ix + 1] = 0.3;
                 if (arr[ix] < fx - half) arr[ix] += EMBER_SPAN;
                 if (arr[ix] > fx + half) arr[ix] -= EMBER_SPAN;
                 if (arr[ix + 2] < fz - half) arr[ix + 2] += EMBER_SPAN;
                 if (arr[ix + 2] > fz + half) arr[ix + 2] -= EMBER_SPAN;
             }
             attr.needsUpdate = true;
+            if (th.flicker) embers.material.opacity = (th.baseOpacity || 0.85) * (1 - th.flicker * 0.5 * (0.5 + 0.5 * Math.sin(t * 2.4)));
+            updateAmbientExtras(dt, t);
         }
 
         // ============================================================
@@ -3415,6 +4306,14 @@
                 if (unit.flashTimer <= 0 && unit.flashOn) setFlash(unit, false);
             }
             unit.moving = !!moving;
+            // v6: subtle running dust puffs (pooled sprites, cheap)
+            if (moving && !unit.dead && !unit.isBoss) {
+                unit._dustT = (unit._dustT === undefined ? Math.random() * 0.3 : unit._dustT) - dt;
+                if (unit._dustT <= 0) {
+                    unit._dustT = 0.2 + Math.random() * 0.22;
+                    emitDust(unit.pos, unit.isLeader || unit.isCaptain ? 1.05 : 0.78);
+                }
+            }
             if (!unit.mixer) return;
             unit.mixer.update(dt);
             if (unit.dead) return;
@@ -3467,6 +4366,16 @@
             root.add(holder);
             root.position.copy(opts.pos);
             scene.add(root);
+            // v6: crisp ground contact-shadow decal so every unit reads clearly against any biome ground
+            if (!contactShadowGeo) { contactShadowGeo = new THREE.CircleGeometry(1, 20); contactShadowGeo.userData.shared = true; }
+            if (!contactShadowMat) { contactShadowMat = new THREE.MeshBasicMaterial({ color: 0x05060a, transparent: true, opacity: 0.36, depthWrite: false }); contactShadowMat.userData.shared = true; }
+            const csr = opts.isBoss ? (2.7 * (opts.scale / 2.0)) : ((opts.isLeader || opts.isCaptain ? 1.02 : (opts.isHero ? 0.96 : 0.8)) * Math.max(0.86, opts.scale || 1));
+            const csh = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+            csh.rotation.x = -Math.PI / 2;
+            csh.position.y = 0.035;
+            csh.scale.set(csr, csr, 1);
+            csh.renderOrder = 1;
+            root.add(csh);
 
             const unit = {
                 team: opts.team,
@@ -3600,7 +4509,7 @@
                 const isCapVis = unit.isLeader || unit.isCaptain;
                 const r = isCapVis ? 1.05 : (isHero ? (heroDef.id === 'lina' ? 0.78 : 0.92) : 0.68);
                 const color = isCapVis ? (unit.isLeader ? 0xffcf3a : 0xffb347) : (isHero ? heroDef.ringColor : (unit.team === 'ally' ? 0x2f9bff : 0xff3b30));
-                ring = makeRingMesh(r, r + (isHero ? 0.24 : 0.19), color, isCapVis ? 0.9 : (isHero ? 0.92 : 0.78));
+                ring = makeRingMesh(r, r + (isHero ? 0.24 : 0.17), color, isCapVis ? 0.88 : (isHero ? 0.9 : 0.6));
                 root.add(ring);
                 if (unit.team === 'ally' && unit.promoStar >= 2) {
                     const pm = PROMOTION_MAP[unit.promoStar];
@@ -4123,7 +5032,7 @@
                     hp: cfg.bossHp, speed: 6.2 + Math.min(1.8, 0.15 * (cfg.stage - 1)), radius: 2.2 * (bs / 2.0),
                     attackRange: Math.min(5.8, RANGES.bossBase * (bs / 2.0)),
                     damage: cfg.bossDmg, attackInterval: Math.max(1.35, 1.8 - 0.05 * (cfg.stage - 1)),
-                    isBoss: true, attackCooldown: 1.0, cleaveMax: 3, cleaveCos: 0.1, cleaveRatio: 0.6
+                    isBoss: true, attackCooldown: 1.0, cleaveMax: (cfg.bossCleaveMax || 3), cleaveCos: 0.1, cleaveRatio: 0.6
                 });
                 boss.smashTimer = Math.max(3.6, 6.5 - 0.35 * (cfg.stage - 1));
                 boss.isSmashing = false;
@@ -4367,22 +5276,25 @@
         }
 
         function spawnHitBurst(pos, color) {
+            if (Math.random() < 0.45) emitDust(pos, 0.85);
             if (vfxList.length >= MAX_VFX) return;
-            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const ring = new THREE.Mesh(getGeo('hitBurst', function () { return new THREE.RingGeometry(0.16, 0.3, 16); }), mat);
+            const hot = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.3);
+            const mat = new THREE.MeshBasicMaterial({ color: hot, transparent: true, opacity: 1.0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            const ring = new THREE.Mesh(getGeo('hitBurst', function () { return new THREE.RingGeometry(0.14, 0.3, 16); }), mat);
             ring.position.set(pos.x, 1.45, pos.z);
             ring.lookAt(camera.position);
-            addVfx(ring, 0.24, function (m, k) {
-                m.scale.setScalar(1 + k * 2.9);
-                m.material.opacity = 0.95 * (1 - k);
+            addVfx(ring, 0.26, function (m, k) {
+                m.scale.setScalar(1 + k * 3.3);
+                m.material.opacity = 1.0 * (1 - k);
             });
         }
 
         // Wide crescent slash arc matching melee reach
         function spawnSlashArc(pos, facing, radius, color) {
             if (vfxList.length >= MAX_VFX) return;
-            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-            const geo = getGeo('slashArc', function () { return new THREE.RingGeometry(0.58, 1.0, 22, 1, Math.PI / 2 - 0.95, 1.9); });
+            const hot = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.42);
+            const mat = new THREE.MeshBasicMaterial({ color: hot, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+            const geo = getGeo('slashArc', function () { return new THREE.RingGeometry(0.52, 1.0, 22, 1, Math.PI / 2 - 0.98, 1.96); });
             const arc = new THREE.Mesh(geo, mat);
             arc.rotation.x = Math.PI / 2;
             arc.position.set(pos.x, 0.17, pos.z);
@@ -4391,13 +5303,13 @@
             arc.rotation.order = 'YXZ';
             arc.rotation.y = facing;
             arc.renderOrder = 5;
-            const base = radius * 0.96;
+            const base = radius * 1.0;
             arc.scale.set(base, base, 1);
-            addVfx(arc, 0.19, function (m, k) {
+            addVfx(arc, 0.21, function (m, k) {
                 const e = 1 - Math.pow(1 - k, 2);
-                const s = base * (0.88 + 0.16 * e);
+                const s = base * (0.86 + 0.2 * e);
                 m.scale.set(s, s, 1);
-                m.material.opacity = 0.72 * (1 - k);
+                m.material.opacity = 0.96 * (1 - k);
             });
         }
 
@@ -4520,16 +5432,16 @@
             tip.position.z = 0.72;
             const glow = new THREE.Mesh(
                 getGeo('arrowGlow', function () { return new THREE.SphereGeometry(0.2, 6, 6); }),
-                getMat('arrowGlow_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }); })
+                getMat('arrowGlow_' + key, function () { return new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.25), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }); })
             );
             glow.position.z = 0.25;
             // glowing trail behind the shaft so arrows read clearly on a phone screen
             const trail = new THREE.Mesh(
-                getGeo('arrowTrail', function () { return new THREE.CylinderGeometry(0.02, 0.13, 2.3, 6); }),
-                getMat('arrowTrail_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }); })
+                getGeo('arrowTrail', function () { return new THREE.CylinderGeometry(0.02, 0.15, 2.9, 6); }),
+                getMat('arrowTrail_' + key, function () { return new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.2), transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending, depthWrite: false }); })
             );
             trail.rotation.x = -Math.PI / 2;
-            trail.position.z = -1.35;
+            trail.position.z = -1.62;
             g.add(shaft); g.add(tip); g.add(glow); g.add(trail);
             return g;
         }
@@ -4543,7 +5455,7 @@
             );
             const halo = new THREE.Mesh(
                 getGeo('boltHalo', function () { return new THREE.SphereGeometry(0.42, 10, 10); }),
-                getMat('boltHalo_' + key, function () { return new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); })
+                getMat('boltHalo_' + key, function () { return new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.2), transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }); })
             );
             g.add(core); g.add(halo);
             return g;
@@ -5422,7 +6334,7 @@
                         const a = all[i];
                         if (!a || a.dead) continue;
                         if (a.pos.distanceTo(boss.pos) <= smR + (a.radius || 0) * 0.5) {
-                            damageUnit(a, Math.round(boss.damage * 1.6), '#ff5b4d');
+                            damageUnit(a, Math.round(boss.damage * ((stageCfg && stageCfg.bossSmashMul) || 1.6)), '#ff5b4d');
                             if (!a.dead) {
                                 const kb = tmpV2.subVectors(a.pos, boss.pos).setY(0);
                                 if (kb.lengthSq() > 0.0001) {
@@ -5972,7 +6884,7 @@
             });
             battleCasualties = fallen;
             ROSTER.syncHeroes(saveData);
-            // 🆚 First Queen 4 규칙: 영웅(★/◆)이 전사해 영웅이 없어진 부대는 즉시 해산 —
+            // ⚔ 영웅 필수 규칙: 영웅(★/◆)이 전사해 영웅이 없어진 부대는 즉시 해산 —
             // 생존 병사는 전원 🏰 본진 대기 병력(squadId 0)으로 복귀한다 (병사 유실 없음).
             battleHeroDisband = ROSTER.cleanupHerolessSquads(saveData);
             return fallen;
@@ -6044,7 +6956,7 @@
                 btn.classList.toggle('active', sid === activeSquadId);
                 btn.classList.toggle('dead', alive === 0);
                 const top = btn.querySelector('.sqp-top');
-                if (top) top.innerHTML = (sid === activeSquadId ? '▶ ' : '') + sid + '부대 <span style="opacity:.75">' + alive + '명</span>';
+                if (top) top.innerHTML = (sid === activeSquadId ? '▶ ' : '') + sid + '부대 <span class="sqp-cap" style="opacity:.82">' + alive + '/' + MAX_SQ + '명</span>';
                 const bar = btn.querySelector('.sqp-hp i');
                 if (bar) bar.style.width = Math.round(ratio * 100) + '%';
                 const cmp = btn.querySelector('.sqp-comp');
@@ -7136,7 +8048,7 @@
                 const active = sq.id === worldMap.selectedSquadId;
                 const st = squadStatusInfo(sq);
                 html += '<button type="button" class="sq-pill' + (active ? ' active' : '') + (alive ? '' : ' dead') + '" data-squad="' + sq.id + '">' +
-                    '<span class="sqp-top"><span>' + (active ? '▶' : '') + sq.id + '부대 <span style="opacity:.75">' + alive + '/' + total + '</span></span>' +
+                    '<span class="sqp-top"><span>' + (active ? '▶' : '') + sq.id + '부대 <span class="sqp-cap">' + alive + '/' + MAX_SQ + '명</span></span>' +
                     '<span class="sqp-status st-' + st.cls + '" data-st="' + st.cls + '|' + st.text + '">' + st.text + '</span></span>' +
                     '<span class="sqp-name">' + sq.name + (avg ? ' · Lv.' + avg : '') + '</span>' +
                     '<span class="sqp-comp">' + squadComp(sq.id, true) + '</span>' +
@@ -7387,7 +8299,7 @@
             if (!(saveData.squads || []).length) opts += '<option value="0" selected>🏰 본진 대기 병력</option>';
             (saveData.squads || []).forEach(function (q) {
                 const has = ROSTER.squadHasHero(saveData, q.id);
-                opts += '<option value="' + q.id + '"' + (q.id === cur ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + (has ? '' : ' (⚠ 영웅없음)') + '</option>';
+                opts += '<option value="' + q.id + '"' + (q.id === cur ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + ' (' + ROSTER.squadAlive(saveData, q.id).length + '/' + MAX_SQ + '명' + (ROSTER.squadIsFull(saveData, q.id) ? ' · 정원 가득' : '') + ')' + (has ? '' : ' ⚠ 영웅없음') + '</option>';
             });
             return '<div class="hq-target-row"><span>배치 부대</span><select id="hq-target-sq">' + opts + '</select></div>';
         }
@@ -7429,7 +8341,7 @@
             renderSquads();
         }
 
-        // ⇄ 부대 이동 (First Queen 4식 2열 편성) — 1탭으로 왼쪽↔오른쪽 부대 이동
+        // ⇄ 부대 이동 (2열 부대 편성) — 1탭으로 왼쪽↔오른쪽 부대 이동
         function openTransfer(opts) {
             if (!saveData) return;
             squadStep = 'transfer'; squadSoldierId = null; squadMenuOpen = false;
@@ -7469,7 +8381,7 @@
                 const alive = ROSTER.squadAlive(saveData, q.id).length;
                 const total = ROSTER.squadSoldiers(saveData, q.id).length;
                 const hasHero = ROSTER.squadHasHero(saveData, q.id);
-                html += '<option value="' + q.id + '"' + (cur === q.id ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + ' (' + alive + '/' + total + ')' + (hasHero ? '' : ' ⚠') + '</option>';
+                html += '<option value="' + q.id + '"' + (cur === q.id ? ' selected' : '') + '>' + q.id + '부대 · ' + q.name + ' (' + alive + '/' + MAX_SQ + '명' + (ROSTER.squadIsFull(saveData, q.id) ? ' · 정원 가득' : '') + ')' + (hasHero ? '' : ' ⚠') + '</option>';
             });
             const rAlive = ROSTER.reserveAlive(saveData).length;
             const rTotal = ROSTER.reserveSoldiers(saveData).length;
@@ -7486,18 +8398,19 @@
             const comp = squadComp(id, true);
             const hasHero = ROSTER.squadHasHero(saveData, id);
             const heroTxt = hasHero ? '<span class="trs-ok">영웅 ✔</span>' : (id === 0 ? '<span>영웅 없음</span>' : '<span class="trs-no">⚠ 영웅없음</span>');
-            return '<span class="tr-sum"><span class="trs-comp">' + (comp || '병사 없음') + '</span><span>' + alive + '/' + total + '명</span>' + heroTxt + '</span>';
+            const capTxt = id === 0 ? '<span class="trs-cap">정원 없음</span>' : ('<span class="trs-cap' + (ROSTER.squadIsFull(saveData, id) ? ' full' : '') + '">정원 ' + alive + '/' + MAX_SQ + '명</span>');
+            return '<span class="tr-sum"><span class="trs-comp">' + (comp || '병사 없음') + '</span>' + capTxt + heroTxt + '</span>';
         }
-        function transferCardHtml(s, side, squadId) {
+        function transferCardHtml(s, side, squadId, destFull) {
             const cls = SOLDIER_CLASSES[s.class] || {};
             const alive = s.alive && s.hp > 0;
             const hpPct = s.maxHp ? Math.max(0, Math.min(100, Math.round((s.hp / s.maxHp) * 100))) : 0;
             const isHeroUnit = !!(s.isHero || s.isCommander);
             const badge = s.isHero ? '<span class="trb trb-star">★</span>' : (s.isCommander ? '<span class="trb trb-dia">◆' + (s.grade || 'C') + '</span>' : '');
             const flash = (transferFlash && transferFlash.id === s.id && transferFlash.side === side) ? ' flash' : '';
-            const dir = side === 'left' ? '→' : '←';
+            const dir = destFull ? '⛔' : (side === 'left' ? '→' : '←');
             const crown = (alive && isHeroUnit && squadId !== 0) ? '<button type="button" class="tr-crown" data-tr-lead="' + s.id + '" aria-label="대장으로 임명" title="👑 이 부대의 대장(영웅)으로 임명">👑</button>' : '';
-            return '<div class="tr-card' + (isHeroUnit ? ' hero' : '') + (alive ? '' : ' dead') + flash + '">' +
+            return '<div class="tr-card' + (isHeroUnit ? ' hero' : '') + (alive ? '' : ' dead') + (destFull ? ' dest-full' : '') + flash + '">' +
                 '<button type="button" class="tr-card-main" data-tr-move="' + s.id + '" data-side="' + side + '">' +
                 '<span class="tr-ico">' + (cls.icon || '⚔️') + '</span>' +
                 '<span class="tr-main"><span class="tr-name">' + s.name + badge + '</span>' +
@@ -7505,9 +8418,18 @@
                 '<span class="tr-hpbar"><i style="width:' + hpPct + '%"></i></span></span>' +
                 '<span class="tr-dir">' + dir + '</span></button>' + crown + '</div>';
         }
+        function transferDestId(side) {
+            return side === 'left' ? transferRightId : transferLeftId;
+        }
+        function transferDestFull(side) {
+            const dest = transferDestId(side);
+            if (dest === null || dest === 0) return false;
+            return ROSTER.squadIsFull(saveData, dest);
+        }
         function transferColHtml(side, id) {
             const dir = side === 'left' ? '→' : '←';
             const isReserve = id === 0;
+            const destFull = transferDestFull(side);
             let leaderHtml = '', leaderId = null;
             if (isReserve) {
                 const heroes = ROSTER.reserveAlive(saveData).filter(ROSTER.isLeaderHero);
@@ -7549,7 +8471,8 @@
             if (id === null) {
                 cards = '<button type="button" class="tr-leader tr-leader-ok" data-sq-act="tr-newright" style="justify-content:center"><span class="trl-name">＋ 새 부대 만들기</span></button>';
             } else {
-                list.forEach(function (s) { cards += transferCardHtml(s, side, id); });
+                list.forEach(function (s) { cards += transferCardHtml(s, side, id, destFull); });
+                if (destFull) cards = '<div class="tr-empty tr-full-note">⛔ 반대쪽 부대 정원(' + MAX_SQ + '명) 가득 — 병사를 보내려면 🏰 본진 대기 병력으로 옮기거나 다른 부대로</div>' + cards;
                 if (!list.length) cards = '<div class="tr-empty">' + (transferFilter === 'all' ? (isReserve ? '대기 병력 없음' : '이 부대에 병사 없음') : '이 병과 병사 없음') + '</div>';
             }
             return '<div class="tr-col" data-side="' + side + '">' + leaderHtml + '<div class="tr-list" data-tr-list="' + side + '">' + cards + '</div></div>';
@@ -7561,7 +8484,7 @@
                 fpills += '<button type="button" class="tr-fpill' + (transferFilter === f[0] ? ' active' : '') + '" data-sq-act="tr-filter" data-f="' + f[0] + '">' + f[1] + '</button>';
             });
             let html = '<div class="tr-root">';
-            html += '<div class="tr-topline"><button type="button" class="sq-back" data-sq-act="back-list">← 편성</button><span class="tr-hint">탭 한 번으로 반대쪽 부대 이동</span></div>';
+            html += '<div class="tr-topline"><button type="button" class="sq-back" data-sq-act="back-list">← 편성</button><span class="tr-hint">탭 한 번으로 이동 · 부대 정원 ' + MAX_SQ + '명</span></div>';
             html += '<div class="tr-pick-row">';
             html += '<div class="tr-pick left"><select id="tr-sel-left" aria-label="왼쪽 부대">' + transferSquadOptions(transferLeftId, 'left') + '</select>' + transferSummaryHtml(transferLeftId) + '</div>';
             html += '<button type="button" class="tr-swap" data-sq-act="tr-swap" aria-label="좌우 바꾸기">⇄</button>';
@@ -7587,7 +8510,7 @@
             else if (squadStep === 'squad' && !ROSTER.getSquad(saveData, squadViewId)) { squadStep = 'list'; squadViewId = null; }
             if (squadStep === 'soldier' && !(saveData.soldiers || []).some(function (s) { return s.id === squadSoldierId; })) { squadStep = squadViewId ? 'squad' : 'list'; squadSoldierId = null; }
             if (titleEl) titleEl.textContent = squadStep === 'list' ? '🛡 편성' : (squadStep === 'squad' ? '🛡 부대 상세' : (squadStep === 'transfer' ? '⇄ 부대 이동' : '🛡 병사 상세'));
-            if (subEl) subEl.textContent = squadStep === 'transfer' ? 'First Queen 4식 2열 편성' : ('전투 가능 ' + battleReady + ' / ' + squads.length + '부대');
+            if (subEl) subEl.textContent = squadStep === 'transfer' ? '2열 부대 편성' : ('전투 가능 ' + battleReady + ' / ' + squads.length + '부대');
             const key = squadStep === 'transfer'
                 ? ('transfer|' + transferLeftId + '|' + transferRightId + '|' + transferFilter)
                 : (squadStep + '|' + (squadViewId || '') + '|' + (squadSoldierId || ''));
@@ -7630,7 +8553,7 @@
                 html += '<button type="button" class="sq-card' + (alive ? (hasHero ? '' : ' nohero') : ' dead') + '" data-sq-open="' + sq.id + '">' +
                     '<span class="sqc-top"><span class="sqc-id">' + sq.id + '</span><span class="sqc-name">' + sq.name + '</span>' +
                     (alive ? (hasHero ? '<span class="sqc-badge hero">영웅</span>' : '<span class="sqc-badge nohero">⚠ 영웅없음</span>') : '') + '</span>' +
-                    '<span class="sqc-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive + '/' + total + '명 · ' + comp + '</span>' +
+                    '<span class="sqc-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive + '/' + MAX_SQ + '명' + (ROSTER.squadIsFull(saveData, sq.id) ? ' <span class="sqc-full">정원 가득</span>' : '') + ' · ' + comp + '</span>' +
                     '<span class="sqc-foot"><span class="sqc-status st-' + st.cls + '">' + st.text + '</span>' + (alive && !hasHero ? '<span class="sqc-hint">전투 불가</span>' : '<span class="sqc-hint">상세 ›</span>') + '</span>' +
                     '<span class="sqc-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
             });
@@ -7663,7 +8586,7 @@
             let html = '<button type="button" class="sq-back" data-sq-act="back-list">← 부대 목록</button>';
             html += '<div class="sqd-head"><div class="sqd-head-row"><div class="sqd-name">' + sq.id + '부대 · ' + sq.name + '</div>' +
                 '<button type="button" class="sq-move-btn" data-sq-act="open-transfer" data-sq-preset="' + sq.id + '">⇄ 이동</button></div>' +
-                '<div class="sqd-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive.length + '/' + total + '명 · 전투력 <b>' + ROSTER.squadPower(saveData, squadId) + '</b> · <span class="sqc-status st-' + st.cls + '">' + st.text + '</span></div></div>';
+                '<div class="sqd-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive.length + '/' + MAX_SQ + '명' + (ROSTER.squadIsFull(saveData, squadId) ? ' <span class="sqc-full">정원 가득 (' + MAX_SQ + '/' + MAX_SQ + ')</span>' : '') + ' · 전투력 <b>' + ROSTER.squadPower(saveData, squadId) + '</b> · <span class="sqc-status st-' + st.cls + '">' + st.text + '</span></div></div>';
             let fbtns = '';
             ROSTER.FORMATION_IDS.forEach(function (fid) {
                 const f = ROSTER.FORMATIONS[fid];
@@ -7794,10 +8717,16 @@
             const dest = transferTargetId(fromSide);
             if (dest === null) { squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.'); return false; }
             if (src === dest) return false;
+            // v6: 부대 정원(16명) 초과 이동 차단 — 토스트로 안내
+            if (dest !== 0 && ROSTER.squadIsFull(saveData, dest)) {
+                const dq = ROSTER.getSquad(saveData, dest);
+                squadsToast('⛔ 정원 초과 — ' + (dq ? dq.id + '부대 · ' + dq.name : dest + '부대') + '는 최대 ' + MAX_SQ + '명까지! (정원 ' + MAX_SQ + '/' + MAX_SQ + ')');
+                return false;
+            }
             if (!ROSTER.moveSoldier(saveData, s.id, dest)) return false;
             persistSave();
             transferFlash = { id: s.id, side: fromSide === 'left' ? 'right' : 'left' };
-            squadsToast('🔄 ' + s.name + ' → ' + squadText(dest) + ((s.isHero || s.isCommander) ? ' (영웅)' : ''));
+            squadsToast('🔄 ' + s.name + ' → ' + squadText(dest) + ((s.isHero || s.isCommander) ? ' (영웅)' : '') + ' (' + ROSTER.squadMemberCount(saveData, dest) + '/' + MAX_SQ + '명)');
             return true;
         }
         function transferBulk(side) {
@@ -7807,10 +8736,16 @@
             if (dest === null) { squadsToast('부대는 최대 ' + FQ4.maxSquads + '개까지 만들 수 있습니다.'); return; }
             if (srcId === dest) return;
             const list = ROSTER.squadSoldiers(saveData, srcId).filter(function (s) { return s.alive && s.hp > 0 && !(s.isHero || s.isCommander); });
+            if (!list.length) { squadsToast('이동할 일반 병사가 없습니다.'); return; }
+            const room = dest === 0 ? Infinity : ROSTER.squadRoom(saveData, dest);
+            if (room <= 0) { squadsToast('⛔ 정원 초과 — ' + squadText(dest) + '는 이미 ' + MAX_SQ + '/' + MAX_SQ + '명 가득입니다.'); return; }
             let n = 0;
-            list.forEach(function (s) { if (ROSTER.moveSoldier(saveData, s.id, dest)) n++; });
-            if (n) { persistSave(); squadsToast('🔄 병사 ' + n + '명 → ' + squadText(dest)); }
-            else squadsToast('이동할 일반 병사가 없습니다.');
+            for (let i = 0; i < list.length && n < room; i++) { if (ROSTER.moveSoldier(saveData, list[i].id, dest)) n++; }
+            if (n) {
+                persistSave();
+                const left = list.length - n;
+                squadsToast('🔄 병사 ' + n + '명 → ' + squadText(dest) + ' (' + ROSTER.squadMemberCount(saveData, dest) + '/' + MAX_SQ + '명)' + (left > 0 ? ' · 정원 ' + MAX_SQ + '명 도달, ' + left + '명은 그대로' : ''));
+            } else squadsToast('⛔ 정원 초과 — ' + squadText(dest) + '는 최대 ' + MAX_SQ + '명까지!');
         }
 
         function onSquadsClick(t) {
@@ -7855,7 +8790,10 @@
             if (ms) {
                 const sid = parseInt(ms, 10);
                 const sold = soldNow();
-                if (sold && sid !== sold.squadId && ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); squadsToast(sold.name + ' → ' + sid + '부대 이동!'); squadViewId = sid; squadStep = 'soldier'; renderSquads(); }
+                if (sold && sid !== sold.squadId) {
+                    if (sid !== 0 && ROSTER.squadIsFull(saveData, sid)) { squadsToast('⛔ 정원 초과 — ' + squadText(sid) + '는 최대 ' + MAX_SQ + '명까지!'); return; }
+                    if (ROSTER.moveSoldier(saveData, sold.id, sid)) { persistSave(); squadsToast(sold.name + ' → ' + squadText(sid) + ' (' + ROSTER.squadMemberCount(saveData, sid) + '/' + MAX_SQ + '명)'); squadViewId = sid; squadStep = 'soldier'; renderSquads(); }
+                }
                 return;
             }
             const act = t.getAttribute('data-sq-act');
@@ -8054,7 +8992,7 @@
             const now = Date.now();
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
             let html = hqTargetRow();
-            html += '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '🏰 본진 대기 병력') + '</b>. 예비병은 시간이 지나면 다시 채워집니다.</div>';
+            html += '<div class="roster-note">📯 <b>징병</b> — 점령 거점의 예비병을 <b>골드+식량</b>으로 즉시 모집합니다(1회 최대 3명). 대상 부대: <b>' + (tgt ? tgt.id + '부대 · ' + tgt.name : '🏰 본진 대기 병력') + '</b>. 부대 정원은 <b>' + MAX_SQ + '명</b> — 가득 차면 🏰 본진 대기 병력으로 합류합니다. 예비병은 시간이 지나면 다시 채워집니다.</div>';
             TERRITORIES.forEach(function (t) {
                 if (saveData.captured.indexOf(t.id) === -1) return;
                 const stock = ROSTER.refillConscript(saveData, t.id, now);
@@ -8096,7 +9034,7 @@
             const tv = saveData.tavern;
             const tgt = ROSTER.getSquad(saveData, shopTargetSquadId());
             let html = hqTargetRow();
-            html += '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 영웅이 없는 부대는 전투할 수 없으니 모집 후 <b>' + (tgt ? tgt.id + '부대' : '새 부대') + '</b>에 배치하세요. (사망 시 영구 소멸 · 장비 소실)</div>';
+            html += '<div class="roster-note">🍺 <b>주점</b> — <b>◆ 일반 영웅(지휘관)</b> 후보 3인. 영웅이 없는 부대는 전투할 수 없으니 모집 후 <b>' + (tgt ? tgt.id + '부대' : '새 부대') + '</b>에 배치하세요. 부대 정원은 <b>' + MAX_SQ + '명</b>. (사망 시 영구 소멸 · 장비 소실)</div>';
             if (ROSTER.canEmergencyHero(saveData)) {
                 html += '<div class="td-hero-block"><b>🚨 긴급 신병 대장 무료 임명</b><small>생존 영웅 0명 · 골드 부족 상태입니다. 여명의 성채 전용 — ◆ 일반 영웅 1명을 무료로 임명합니다.</small><button type="button" class="sc-btn2" data-r="emergency" style="align-self:flex-start">🚨 무료 임명</button></div>';
             }
@@ -8485,7 +9423,7 @@
             if (worldMap) { worldMap.onBattleStart({ mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, squads: sqIds }); worldMap.hide(); }
             hideAllOverlays();
             clearBattlefield();
-            applyTerrainPalette(stageCfg.terrain);
+            applyTerrainPalette(stageCfg.biome || stageCfg.terrain);
             spawnStageUnits(stageCfg);
             if (!leader) return false;
 
@@ -8569,6 +9507,7 @@
 
         let debugPaused = false;
         function animate() {
+            if (glContextLost) return;
             const dt = Math.min(clock.getDelta(), 0.05);
             if (!debugPaused) {
                 updateGame(dt);
@@ -8644,7 +9583,7 @@
             const h = rep.seconds / 3600;
             const dur = h >= 1 ? (Math.round(h * 10) / 10) + '시간' : Math.round(rep.seconds / 60) + '분';
             const parts = (rep.squads || []).map(function (q) { return q.id + '부대 Lv.' + q.lvBefore + '→' + q.lvAfter; });
-            return '🛡 파견 훈련 완료: +' + rep.totalExp + ' EXP (' + dur + ' · 최대 12시간)' + (parts.length ? ' — ' + parts.join(', ') : '');
+            return '🛡 파견 훈련 완료: +' + rep.totalExp + ' EXP (' + dur + ' · 최대 4시간)' + (parts.length ? ' — ' + parts.join(', ') : '');
         }
         if (document.readyState === 'loading') {
             window.addEventListener('DOMContentLoaded', boot);
@@ -8717,6 +9656,21 @@
             get roster() {
                 return { open: rosterOpen, tab: rosterTab, squadFilter: rosterSquadFilter, selected: rosterSelectedSoldier, squadOpen: squadOpen, squadStep: squadStep, squadViewId: squadViewId, squadSoldierId: squadSoldierId, squadMenuOpen: squadMenuOpen, transfer: { left: transferLeftId, right: transferRightId, filter: transferFilter }, inventory: JSON.parse(JSON.stringify(saveData.inventory || {})), tavern: saveData.tavern ? JSON.parse(JSON.stringify(saveData.tavern)) : null, flags: JSON.parse(JSON.stringify(saveData.flags || {})) };
             },
+            get saveMeta() {
+                let bak = false;
+                try { bak = !!localStorage.getItem(SAVE_BACKUP_KEY); } catch (e) {}
+                return { restoredFromBackup: saveRestoredFromBackup, backupPresent: bak };
+            },
+            get squadCap() {
+                return {
+                    max: MAX_SQ,
+                    squads: (saveData ? (saveData.squads || []) : []).map(function (q) {
+                        return { id: q.id, members: ROSTER.squadMemberCount(saveData, q.id), alive: ROSTER.squadAlive(saveData, q.id).length, room: ROSTER.squadRoom(saveData, q.id), full: ROSTER.squadIsFull(saveData, q.id) };
+                    }),
+                    reserve: ROSTER.reserveSoldiers(saveData || {}).length,
+                    totalSoldiers: saveData ? (saveData.soldiers || []).length : 0
+                };
+            },
             get heroRule() {
                 if (!saveData) return null;
                 return {
@@ -8772,8 +9726,8 @@
                 return {
                     stage: stageCfg.stage, title: stageCfg.title, land: stageCfg.land,
                     territory: currentTerritory ? currentTerritory.id : null,
-                    terrain: stageCfg.terrain, faction: stageCfg.faction ? stageCfg.faction.id : null,
-                    defense: !!stageCfg.defense, bossModelKey: stageCfg.bossModelKey,
+                    terrain: stageCfg.terrain, biome: stageCfg.biome, faction: stageCfg.faction ? stageCfg.faction.id : null,
+                    defense: !!stageCfg.defense, bossModelKey: stageCfg.bossModelKey, bossSmashMul: stageCfg.bossSmashMul, bossCleaveMax: stageCfg.bossCleaveMax, enemyHpMul: stageCfg.enemyHpMul, enemyDmgMul: stageCfg.enemyDmgMul,
                     initCounts: stageCfg.initCounts,
                     bossHp: stageCfg.bossHp, bossScale: stageCfg.bossScale, bossRange: boss ? boss.attackRange : null,
                     totalEnemies: stageCfg.totalEnemies, ranges: Object.assign({}, RANGES),
@@ -9151,7 +10105,7 @@
                 },
                 giveItem: function (kind, id, n) { ROSTER.addItem(saveData, kind, id, n || 1); persistSave(); return (saveData.inventory[kind === 'armor' ? 'armors' : 'weapons'][id] || 0); },
                 resetStorage: function () {
-                    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('legion3d_audio_v1'); } catch (e) {}
+                    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_BACKUP_KEY); localStorage.removeItem('legion3d_audio_v1'); } catch (e) {}
                     saveData = defaultSave(); ROSTER.createDefaultRoster(saveData);
                     if (worldMap) { worldMap.setSave(saveData); worldMap.reset(); }
                     updateTitleUI(); updateAudioUI();

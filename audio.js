@@ -88,6 +88,13 @@ export function init() {
 
 export function isEnabled() { return enabled; }
 export function isAmbientOn() { return ambientOn; }
+// 📱 화면 숨김(visibilitychange) 대응 — WebAudio 안전 일시정지 / 복귀 시 재개
+export function suspendForHidden() {
+    try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { /* ignore */ }
+}
+export function resumeFromHidden() {
+    try { if (ctx && enabled && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ }
+}
 export function audioState() { return ctx ? ctx.state : 'none'; }
 
 export function setEnabled(v) {
