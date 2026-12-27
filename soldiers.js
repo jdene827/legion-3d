@@ -5,8 +5,21 @@
 // ============================================================
 import {
     FQ4, SOLDIER_CLASSES, RACES, GROWTH_GRADES, WEAPON_LIST, ARMOR_LIST,
-    NAME_POOL, STARTER_SQUADS, CONSCRIPT_POOLS, CONVERT_POOLS, TOWN_EVENTS, WORLD_TOWNS, SQUAD_DEFAULT_NAMES
+    NAME_POOL, STARTER_SQUADS, CONSCRIPT_POOLS, CONVERT_POOLS, TOWN_EVENTS, WORLD_TOWNS, SQUAD_DEFAULT_NAMES,
+    UNARMED_COMBAT, WEAPON_STYLE_LABEL, WEAPON_STYLE_ICON
 } from './data.js';
+
+// 부대 진형 프리셋
+export const FORMATION_IDS = ['wedge', 'shieldwall', 'ranged'];
+export const FORMATIONS = {
+    wedge:      { id: 'wedge',      name: '쐐기 돌격',   icon: '🔺', desc: '방패·검 전열이 앞장서고 원거리는 뒤에서 따라오는 기본 쐐기 진형' },
+    shieldwall: { id: 'shieldwall', name: '방패 방진',   icon: '🛡️', desc: '방패병이 촘촘한 전열 벽을 세우고 뒤에 근접·원거리가 밀집' },
+    ranged:     { id: 'ranged',     name: '원거리 보호', icon: '🏹', desc: '전열이 맨 앞과 양쪽 날개를 막고 궁수·마법사를 중앙 뒤편에 보호' }
+};
+export function squadFormationId(sq) {
+    return (sq && FORMATIONS[sq.formation]) ? sq.formation : 'wedge';
+}
+
 
 export const CLASS_MAP = SOLDIER_CLASSES;
 export const WEAPON_MAP = {};
@@ -46,6 +59,44 @@ export function pickName(save, exclude) {
 // ------------------------------------------------------------
 //  Soldier stats
 // ------------------------------------------------------------
+// 장착 무기로 결정되는 전투 방식(사거리·원거리 여부·광역 범위)
+// 활/석궁 → 화살(15~19m) · 지팡이 → 마법탄(13~16m) · 대검/룬도끼 → 근접 광역(4.0~4.8m) · 검/전투도끼 → 근접(3.3~3.8m) · 맨손 → 2.6m 짧은 근접
+export function weaponCombat(weaponDef, race, cls) {
+    const rMul = 1 + ((race && race.rangeMul ? race.rangeMul : 1) - 1) * 0.6;
+    if (weaponDef && weaponDef.style) {
+        const style = weaponDef.style;
+        const ranged = style === 'arrow' || style === 'bolt';
+        let range = round1((weaponDef.range || 3.5) * rMul);
+        if (style === 'arrow') range = Math.max(15.0, Math.min(19.0, range));
+        else if (style === 'bolt') range = Math.max(13.0, Math.min(16.0, range));
+        else if (style === 'cleave') range = Math.max(4.0, Math.min(4.8, range));
+        else if (style === 'melee') range = Math.max(3.3, Math.min(3.8, range));
+        const baseCleave = (cls && cls.cleaveMax) || 1;
+        return {
+            style: style, ranged: ranged, isCaster: style === 'bolt', range: range,
+            aoe: style === 'bolt' ? (weaponDef.aoe || (cls && cls.aoe) || 2.4) : 0,
+            cleaveMax: style === 'cleave' ? Math.max(2, baseCleave) : (style === 'melee' ? Math.max(1, Math.min(2, baseCleave)) : 1),
+            cleaveCos: style === 'cleave' ? 0.05 : 0.38,
+            cleaveRatio: style === 'cleave' ? 0.72 : 0.5
+        };
+    }
+    const u = UNARMED_COMBAT || { style: 'fist', range: 2.6 };
+    return {
+        style: u.style, ranged: false, isCaster: false, range: u.range, aoe: 0,
+        cleaveMax: 1, cleaveCos: 0.4, cleaveRatio: 0.5
+    };
+}
+
+export function combatStyleText(style) {
+    return (WEAPON_STYLE_ICON[style] || '✊') + ' ' + (WEAPON_STYLE_LABEL[style] || '맨손');
+}
+
+export function weaponRangeText(weaponDef) {
+    if (!weaponDef) return '';
+    const wc = weaponCombat(weaponDef, null, null);
+    return '사거리 ' + wc.range + 'm';
+}
+
 export function soldierStats(s) {
     const cls = SOLDIER_CLASSES[s.class] || SOLDIER_CLASSES.sword;
     const race = RACES[s.race] || RACES['인간'];
@@ -68,13 +119,14 @@ export function soldierStats(s) {
     const maxHp = Math.max(1, Math.round((baseHp + (bonus.hp || 0)) * race.hpMul + (armor ? armor.hp : 0)));
     const atk = round1((baseAtk + (bonus.atk || 0)) * race.atkMul + (weapon ? weapon.atk : 0));
     const def = round1((baseDef + (bonus.def || 0) + (race.defAdd || 0) + (armor ? armor.def : 0)));
+    const wc = weaponCombat(weapon, race, cls);
     return {
         maxHp: maxHp, atk: atk, def: def,
-        range: cls.range * (race.rangeMul || 1), interval: cls.interval, speed: cls.speed,
-        radius: cls.radius, scale: cls.scale, ranged: !!cls.ranged, isCaster: !!cls.isCaster,
-        aoe: cls.aoe || 0, cleaveMax: cls.cleaveMax || 1,
-        cleaveCos: cls.cleaveCos === undefined ? 0.35 : cls.cleaveCos,
-        cleaveRatio: cls.cleaveRatio === undefined ? 0.55 : cls.cleaveRatio,
+        range: wc.range, interval: cls.interval, speed: cls.speed,
+        radius: cls.radius, scale: cls.scale, ranged: wc.ranged, isCaster: wc.isCaster,
+        combatStyle: wc.style, combatStyleText: combatStyleText(wc.style),
+        aoe: wc.aoe, cleaveMax: wc.cleaveMax,
+        cleaveCos: wc.cleaveCos, cleaveRatio: wc.cleaveRatio,
         aura: cls.aura || 0
     };
 }
@@ -207,7 +259,7 @@ export function createSquad(save, name) {
         name: name || (SQUAD_DEFAULT_NAMES[id] || (id + '부대')),
         pos: { x: home.x + Math.cos(ang) * (18 + id * 4), y: home.y + Math.abs(Math.sin(ang)) * (14 + id * 3) },
         target: null, destTown: null, state: 'idle', dispatchTown: null,
-        dispatchSince: 0, trail: [], trailMax: 24
+        dispatchSince: 0, trail: [], trailMax: 24, formation: 'wedge'
     };
     save.squads.push(sq);
     save.squads.sort(function (a, b) { return a.id - b.id; });
@@ -397,6 +449,175 @@ export function craftItem(save, kind, itemId) {
     save.resources.iron -= def.cost.iron;
     addItem(save, kind, itemId, 1);
     return true;
+}
+
+// ------------------------------------------------------------
+//  QoL: 진형 · 부상병 귀환 · 역할 자동 배치 · 빈 장비 자동 장착
+// ------------------------------------------------------------
+export function setFormation(save, squadId, formationId) {
+    const sq = getSquad(save, squadId);
+    if (!sq || FORMATION_IDS.indexOf(formationId) === -1) return false;
+    sq.formation = formationId;
+    return true;
+}
+
+function stylePrefForClass(cls) {
+    if (!cls) return ['melee', 'cleave'];
+    if (cls.isCaster || cls.heroId === 'lina') return ['bolt', 'arrow'];
+    if (cls.ranged) return ['arrow', 'bolt'];
+    if ((cls.cleaveMax || 1) >= 3 || cls.heroId === 'brak') return ['cleave', 'melee'];
+    return ['melee', 'cleave'];
+}
+
+export function ensureRestSquad(save) {
+    let sq = (save.squads || []).find(function (q) { return q.isRestSquad; });
+    if (sq) return sq;
+    if ((save.squads || []).length < MAX_SQUADS) {
+        sq = createSquad(save, '본진 휴양대');
+        if (sq) { sq.isRestSquad = true; sq.formation = 'wedge'; }
+    }
+    if (!sq) {
+        // 부대 정원이 꽉 찼으면 본진에 파견된 부대를 휴양대로 쓴다
+        sq = (save.squads || []).find(function (q) { return q.dispatchTown === 'home'; }) || null;
+    }
+    return sq;
+}
+
+// 🚑 부상병(HP 50% 미만)을 본진(여명의 성채)의 휴양 부대로 귀환
+export function returnInjuredToBase(save, hpRatio) {
+    const thr = hpRatio === undefined ? 0.5 : hpRatio;
+    const rest = ensureRestSquad(save);
+    if (!rest) return { moved: 0, squad: null, reason: 'no_slot' };
+    const home = TOWN_MAP.home || WORLD_TOWNS[0];
+    rest.dispatchTown = 'home';
+    rest.state = 'idle';
+    rest.target = null; rest.destTown = null;
+    rest.dispatchSince = Date.now();
+    rest.pos = { x: home.x + Math.min(24, (rest.id || 1) * 6), y: home.y + 16 };
+    const ids = [];
+    (save.soldiers || []).forEach(function (s) {
+        if (!s.alive || s.squadId === rest.id) return;
+        if ((s.maxHp || 1) > 0 && (s.hp / (s.maxHp || 1)) < thr) {
+            s.squadId = rest.id;
+            ids.push(s.id);
+        }
+    });
+    return { moved: ids.length, squad: rest, ids: ids };
+}
+
+// 🧰 빈 장비 슬롯만 자동 장착 (이미 장착된 장비는 절대 덮지 않음)
+export function autoEquipEmpty(save) {
+    if (!save.inventory) save.inventory = emptyInventory();
+    if (!save.inventory.weapons) save.inventory.weapons = {};
+    if (!save.inventory.armors) save.inventory.armors = {};
+    let weapons = 0, armors = 0;
+    (save.soldiers || []).forEach(function (s) {
+        if (!s.alive) return;
+        const cls = SOLDIER_CLASSES[s.class] || {};
+        const race = RACES[s.race] || RACES['인간'];
+        if (!s.weapon || !WEAPON_MAP[s.weapon]) {
+            const want = stylePrefForClass(cls);
+            const inv = save.inventory.weapons;
+            let best = null, bestScore = -1;
+            Object.keys(inv).forEach(function (id) {
+                if (!inv[id] || !WEAPON_MAP[id]) return;
+                const w = WEAPON_MAP[id];
+                const wc = weaponCombat(w, race, cls);
+                const prefIdx = want.indexOf(w.style);
+                const score = w.atk * 20 + (prefIdx !== -1 ? 80 - prefIdx * 15 : 0) + wc.range * 0.4;
+                if (score > bestScore) { bestScore = score; best = id; }
+            });
+            if (best) {
+                if (!s.weapon) { s.weapon = best; inv[best] -= 1; if (inv[best] <= 0) delete inv[best]; weapons++; }
+                else if (equipItem(save, s, 'weapon', best)) weapons++;
+            }
+        }
+        if (!s.armor || !ARMOR_MAP[s.armor]) {
+            const inv = save.inventory.armors;
+            let best = null, bestScore = -1;
+            Object.keys(inv).forEach(function (id) {
+                if (!inv[id] || !ARMOR_MAP[id]) return;
+                const a = ARMOR_MAP[id];
+                const score = a.def * 4 + a.hp;
+                if (score > bestScore) { bestScore = score; best = id; }
+            });
+            if (best) {
+                if (!s.armor) { s.armor = best; inv[best] -= 1; if (inv[best] <= 0) delete inv[best]; armors++; }
+                else if (equipItem(save, s, 'armor', best)) armors++;
+            }
+        }
+    });
+    return { weapons: weapons, armors: armors };
+}
+
+// ⚡ 역할 자동 배치 — 전열(탱커·근접)과 원거리를 부대별로 고르게 나누고, 고체력 전열을 부대 앞(부대장)으로
+const ROLE_RANK = { shield: 0, hero_garen: 0, cap_shield: 0, barbarian: 1, cap_axe: 1, hero_brock: 1, sword: 2, cap_sword: 2, cap_archer: 3, archer: 3, cap_mage: 4, mage: 4, hero_lina: 4 };
+export function autoBalanceSquads(save) {
+    const squads = (save.squads || []).filter(function (q) { return !q.isRestSquad; });
+    if (!squads.length) return { moved: 0, squads: 0 };
+    const sqIds = {};
+    squads.forEach(function (q) { sqIds[q.id] = true; });
+    const alive = (save.soldiers || []).filter(function (s) { return s.alive && sqIds[s.squadId]; });
+    if (!alive.length) return { moved: 0, squads: squads.length };
+    const fronts = [], ranged = [];
+    alive.forEach(function (s) {
+        const st = soldierStats(s);
+        if (st.ranged) ranged.push(s); else fronts.push(s);
+    });
+    fronts.sort(function (a, b) { return (b.maxHp || 0) - (a.maxHp || 0); });
+    ranged.sort(function (a, b) { return (b.level || 1) - (a.level || 1); });
+    const N = squads.length;
+    // 현재 부대별 인원을 최대한 유지하면서 전열/원거리 비율을 고르게 재배치
+    const members = {};
+    squads.forEach(function (q) { members[q.id] = []; });
+    const cap = {};
+    squads.forEach(function (q) { cap[q.id] = squadAlive(save, q.id).length; });
+    const totalAlive = alive.length;
+    // 목표 인원: 기존 부대 크기 비율대로
+    const target = {};
+    let assigned = 0;
+    squads.forEach(function (q, i) {
+        const t = i === squads.length - 1 ? totalAlive - assigned : Math.round(totalAlive * (cap[q.id] / Math.max(1, totalAlive)));
+        target[q.id] = Math.max(0, Math.min(totalAlive - assigned, t));
+        assigned += target[q.id];
+    });
+    // 1) 전열 배분: 각 부대 목표 인원의 절반 내외(최소 1)을 전열로 채운다
+    let fi = 0, ri = 0;
+    squads.forEach(function (q) {
+        const wantFront = Math.min(target[q.id], Math.max(fronts.length ? 1 : 0, Math.ceil(target[q.id] * 0.6)));
+        while (members[q.id].length < wantFront && fi < fronts.length) {
+            const s = fronts[fi++]; s.squadId = q.id; members[q.id].push(s);
+        }
+    });
+    // 2) 남은 전열을 인원이 적은 부대로
+    while (fi < fronts.length) {
+        let bestSq = null, bestN = 1e9;
+        squads.forEach(function (q) { const n = members[q.id].length; if (n < target[q.id] && n < bestN) { bestN = n; bestSq = q; } });
+        if (!bestSq) bestSq = squads.reduce(function (a, b) { return members[a.id].length <= members[b.id].length ? a : b; });
+        const s = fronts[fi++]; s.squadId = bestSq.id; members[bestSq.id].push(s);
+    }
+    // 3) 원거리를 전열이 있는 부대 뒤로 고르게
+    while (ri < ranged.length) {
+        let bestSq = null, bestN = 1e9;
+        squads.forEach(function (q) { const n = members[q.id].length; if (n < target[q.id] && n < bestN) { bestN = n; bestSq = q; } });
+        if (!bestSq) bestSq = squads.reduce(function (a, b) { return members[a.id].length <= members[b.id].length ? a : b; });
+        const s = ranged[ri++]; s.squadId = bestSq.id; members[bestSq.id].push(s);
+    }
+    // 부대별 정렬: 전열(방패→광역→검, 체력 높은 순) → 원거리(궁수→마법)
+    const ordered = [];
+    let moved = 0;
+    squads.forEach(function (q) {
+        members[q.id].sort(function (a, b) {
+            const ra = ROLE_RANK[a.class] === undefined ? 5 : ROLE_RANK[a.class];
+            const rb = ROLE_RANK[b.class] === undefined ? 5 : ROLE_RANK[b.class];
+            if (ra !== rb) return ra - rb;
+            return (b.maxHp || 0) - (a.maxHp || 0);
+        });
+        members[q.id].forEach(function (s) { ordered.push(s); });
+    });
+    const keep = (save.soldiers || []).filter(function (s) { return !s.alive || !sqIds[s.squadId]; });
+    save.soldiers = ordered.concat(keep);
+    return { moved: moved, squads: squads.length, alive: totalAlive, fronts: fronts.length, ranged: ranged.length };
 }
 
 // ------------------------------------------------------------
@@ -645,7 +866,7 @@ export function createDefaultRoster(save) {
         const sq = {
             id: tpl.id, name: tpl.name,
             pos: { x: home.x + tpl.offset.x, y: home.y + tpl.offset.y },
-            target: null, destTown: null, rallyTown: null, state: 'idle', dispatchTown: null, dispatchSince: 0, trail: []
+            target: null, destTown: null, rallyTown: null, state: 'idle', dispatchTown: null, dispatchSince: 0, trail: [], formation: 'wedge'
         };
         save.squads.push(sq);
         tpl.soldiers.forEach(function (sp) {
@@ -669,6 +890,7 @@ export function normalizeRoster(save) {
             const home = TOWN_MAP.home;
             q.pos = { x: home.x, y: home.y + 26 };
         }
+        if (!q.formation || FORMATION_IDS.indexOf(q.formation) === -1) q.formation = 'wedge';
         if (q.state === undefined) q.state = 'idle';
         if (q.trail === undefined) q.trail = [];
         q.trailMax = q.trailMax || 24;

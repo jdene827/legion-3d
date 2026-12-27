@@ -457,17 +457,26 @@ export const GROWTH_GRADES = {
 };
 
 // ---------- Weapons & armor (crafted at 🔨 대장간 using iron + gold) ----------
+// style: 'arrow' (활/석궁 화살) · 'bolt' (지팡이 마법) · 'cleave' (대검/도끼 광역) · 'melee' (한손검/전투 도끼)
+// range: 무기 기준 사거리(m) — 병사·일반 영웅의 실제 전투 사거리와 공격 방식이 장착 무기에 따라 바뀐다.
 export const WEAPON_LIST = [
-    { id: 'hand_axe',    name: '전투 도끼',     icon: '🪓', atk: 4,  cost: { gold: 55,  iron: 9 },  tier: 1 },
-    { id: 'iron_sword',  name: '강철 검',       icon: '🗡️', atk: 4,  cost: { gold: 60,  iron: 10 }, tier: 1 },
-    { id: 'oak_staff',   name: '참나무 지팡이', icon: '🪄', atk: 5,  cost: { gold: 70,  iron: 10 }, tier: 1 },
-    { id: 'elf_bow',     name: '엘프 활',       icon: '🏹', atk: 6,  cost: { gold: 90,  iron: 12 }, tier: 1 },
-    { id: 'steel_blade', name: '정예 대검',     icon: '⚔️', atk: 9,  cost: { gold: 140, iron: 28 }, tier: 2 },
-    { id: 'rune_axe',    name: '룬 도끼',       icon: '🪓', atk: 11, cost: { gold: 170, iron: 34 }, tier: 2 },
-    { id: 'mithril_bow', name: '미스릴 활',     icon: '🏹', atk: 12, cost: { gold: 180, iron: 36 }, tier: 2 },
-    { id: 'flame_staff', name: '화염 지팡이',   icon: '🔥', atk: 12, cost: { gold: 190, iron: 38 }, tier: 2 },
-    { id: 'warlord_axe', name: '전장의 도끼',   icon: '🪓', atk: 16, cost: { gold: 280, iron: 55 }, tier: 3 }
+    { id: 'hand_axe',    name: '전투 도끼',     icon: '🪓', atk: 4,  cost: { gold: 55,  iron: 9 },  tier: 1, style: 'melee',  range: 3.6 },
+    { id: 'iron_sword',  name: '강철 검',       icon: '🗡️', atk: 4,  cost: { gold: 60,  iron: 10 }, tier: 1, style: 'melee',  range: 3.5 },
+    { id: 'oak_staff',   name: '참나무 지팡이', icon: '🪄', atk: 5,  cost: { gold: 70,  iron: 10 }, tier: 1, style: 'bolt',   range: 14.0, aoe: 2.4 },
+    { id: 'hunter_bow',  name: '사냥꾼 활',     icon: '🏹', atk: 4,  cost: { gold: 55,  iron: 9 },  tier: 1, style: 'arrow',  range: 15.0 },
+    { id: 'elf_bow',     name: '엘프 활',       icon: '🏹', atk: 6,  cost: { gold: 90,  iron: 12 }, tier: 1, style: 'arrow',  range: 16.5 },
+    { id: 'steel_blade', name: '정예 대검',     icon: '⚔️', atk: 9,  cost: { gold: 140, iron: 28 }, tier: 2, style: 'cleave', range: 4.4 },
+    { id: 'rune_axe',    name: '룬 도끼',       icon: '🪓', atk: 11, cost: { gold: 170, iron: 34 }, tier: 2, style: 'cleave', range: 4.6 },
+    { id: 'mithril_bow', name: '미스릴 활',     icon: '🏹', atk: 12, cost: { gold: 180, iron: 36 }, tier: 2, style: 'arrow',  range: 18.0 },
+    { id: 'flame_staff', name: '화염 지팡이',   icon: '🔥', atk: 12, cost: { gold: 190, iron: 38 }, tier: 2, style: 'bolt',   range: 15.5, aoe: 3.0 },
+    { id: 'warlord_axe', name: '전장의 도끼',   icon: '🪓', atk: 16, cost: { gold: 280, iron: 55 }, tier: 3, style: 'cleave', range: 4.8 }
 ];
+
+// 무기 없는 유닛(맨손)의 기본 전투 방식 — 짧은 근접
+export const UNARMED_COMBAT = { style: 'fist', range: 2.6 };
+export const WEAPON_STYLE_LABEL = { arrow: '원거리 화살', bolt: '원거리 마법', cleave: '근접 광역 베기', melee: '근접 베기', fist: '맨손' };
+export const WEAPON_STYLE_ICON = { arrow: '🏹', bolt: '🔥', cleave: '⚔️', melee: '🗡️', fist: '✊' };
+
 export const ARMOR_LIST = [
     { id: 'leather',     name: '가죽 갑옷',   icon: '🧥', def: 3,  hp: 12,  cost: { gold: 50,  iron: 8 },  tier: 1 },
     { id: 'iron_plate',  name: '철판 갑옷',   icon: '🛡️', def: 7,  hp: 34,  cost: { gold: 130, iron: 26 }, tier: 2 },
