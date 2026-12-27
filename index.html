@@ -2082,6 +2082,97 @@
         }
       }
     </script>
+<style id="world-v8-style">
+        /* ============================================================
+           v8 — Full-screen living continent (floating HUD)
+           ============================================================ */
+        #world-overlay { position: fixed; inset: 0; padding: 0; display: none; background: #071521; overflow: hidden; touch-action: none; }
+        #world-overlay .world-wrap { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; display: block; }
+        #world-overlay .world-canvas-wrap { position: absolute; inset: 0; width: 100%; height: 100%; background: #071521; overflow: hidden; }
+        #world-overlay #world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+        #world-overlay #world-canvas:active { cursor: grabbing; }
+        .world-top-pill { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%);
+            display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; box-sizing: border-box;
+            background: linear-gradient(180deg, rgba(24, 18, 32, 0.86), rgba(8, 10, 18, 0.86)); border: 1.5px solid rgba(226, 184, 104, 0.62);
+            border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 240, 200, 0.22);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+            font-size: 12px; font-weight: 900; color: #f4ead6; white-space: nowrap; z-index: 6; pointer-events: auto; max-width: calc(100vw - 14px); }
+        .world-top-pill .wt-res b { color: #ffe08a; }
+        .world-top-pill .wt-res.food b { color: #b9f29a; }
+        .world-top-pill .wt-res.iron b { color: #b6dcff; }
+        .world-top-pill .wt-count b { color: #fff; }
+        .world-top-pill .wt-sep { width: 1px; height: 16px; background: rgba(255, 230, 170, 0.3); }
+        .wt-ico-btn { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255, 225, 160, 0.35); background: rgba(255,255,255,0.07); color: #ffe9b0; font-size: 12px; font-weight: 900; padding: 0; cursor: pointer; font-family: inherit; line-height: 1; flex: 0 0 auto; }
+        .wt-ico-btn.off { opacity: 0.5; filter: grayscale(0.7); }
+        #world-diff-crest { margin-left: 0; padding: 1px 7px; font-size: 9.5px; }
+        .world-menu { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 50px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 9; background: rgba(12, 12, 22, 0.95); border: 1px solid rgba(226, 184, 104, 0.5); border-radius: 14px; padding: 6px; box-shadow: 0 8px 22px rgba(0,0,0,0.55); }
+        .world-menu .ghost-btn { margin-top: 0; padding: 7px 10px; font-size: 11px; border-radius: 10px; white-space: nowrap; }
+        .world-minimap-frame { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 52px); right: 10px; width: 78px; height: 102px; padding: 3px; box-sizing: border-box;
+            background: linear-gradient(180deg, rgba(48, 34, 24, 0.94), rgba(18, 13, 10, 0.96)); border: 1.5px solid rgba(226, 184, 104, 0.8); border-radius: 12px;
+            box-shadow: 0 5px 16px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255, 236, 190, 0.28); z-index: 6; pointer-events: auto; }
+        #world-minimap { display: block; width: 100%; height: 100%; border-radius: 8px; touch-action: none; cursor: pointer; }
+        #world-toast { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 160px); left: 50%; transform: translateX(-50%) translateY(6px); bottom: auto; right: auto;
+            max-width: calc(100vw - 28px); width: max-content; background: rgba(10, 12, 20, 0.9); border: 1.5px solid rgba(255, 210, 120, 0.65);
+            color: #fff3d6; font-size: 11.5px; font-weight: 900; border-radius: 999px; padding: 6px 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 8; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; }
+        #world-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #world-toast.tone-rebellion { border-color: #ff8a6a; box-shadow: 0 0 18px rgba(255, 90, 60, 0.55); background: rgba(70, 16, 12, 0.93); }
+        #world-toast.tone-war { border-color: #ffc070; }
+        #world-overlay .world-invasion { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 96px); left: 50%; transform: translateX(-50%); margin: 0; max-width: calc(100vw - 130px); z-index: 7; }
+        #world-overlay .world-autopause { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 96px); left: 12px; z-index: 6; pointer-events: none; }
+        #world-overlay #world-ng-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 196px); left: 50%; transform: translateX(-50%); margin: 0; z-index: 7; }
+        #world-overlay .world-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px calc(env(safe-area-inset-bottom, 0px) + 10px); display: flex; flex-direction: column; gap: 7px; align-items: center; pointer-events: none; z-index: 5; }
+        #world-overlay .world-squad-pills { pointer-events: auto; flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 0; background: transparent; border: none; width: auto; max-width: 100%; align-self: stretch; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        #world-overlay .world-squad-pills::-webkit-scrollbar { display: none; }
+        #world-overlay .sq-pill { flex: 0 0 auto; min-width: 0 !important; display: flex; flex-direction: column; gap: 3px; padding: 5px 9px 5px; border-radius: 12px; font-family: inherit; color: #fff; cursor: pointer; align-items: flex-start; }
+        #world-overlay .sq-pill .sqp-top { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; white-space: nowrap; }
+        #world-overlay .sq-pill .sqp-name, #world-overlay .sq-pill .sqp-comp { display: none; }
+        #world-overlay .sq-pill .sqp-hp { display: block; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+        #world-overlay .sq-pill .sqp-hp i { display: block; height: 100%; background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        #world-overlay .sq-pill .sqp-status { margin-left: 2px; font-size: 8.5px; }
+        #world-overlay .world-hud-btns { pointer-events: auto; display: flex; gap: 8px; align-items: center; justify-content: center; }
+        .wh-pill-btn { position: relative; height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(226, 184, 104, 0.72);
+            background: linear-gradient(180deg, rgba(58, 44, 32, 0.94), rgba(20, 14, 10, 0.96)); color: #fff2d2; font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: 0.01em;
+            cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255, 238, 196, 0.28); -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
+        .wh-pill-btn:active { transform: scale(0.96); }
+        .wh-pill-btn.wt-speed { min-width: 56px; padding: 0 12px; color: #ffe08a; }
+        #world-overlay .world-hud-btns .wh-badge { position: absolute; top: -5px; right: -4px; }
+        #world-overlay .world-speed, #world-overlay .world-legend { display: none !important; }
+        #world-overlay .world-guide-slot { display: none !important; }
+        #world-overlay .town-popup { pointer-events: auto; width: calc(100% - 12px); max-width: 348px; box-sizing: border-box; padding: 9px 11px 9px; border-radius: 16px;
+            background: linear-gradient(180deg, rgba(32, 24, 42, 0.95), rgba(12, 10, 22, 0.96)); border: 1.5px solid rgba(226, 184, 104, 0.62);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255, 238, 196, 0.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; }
+        #world-overlay .town-popup .tp-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+        #world-overlay .town-popup .tp-ico { font-size: 20px; line-height: 1; flex: 0 0 auto; }
+        #world-overlay .town-popup .tp-main { flex: 1 1 auto; min-width: 0; text-align: left; }
+        #world-overlay .town-popup .tp-name { font-size: 14px; font-weight: 900; color: #fff6e0; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #world-overlay .town-popup .tp-fac { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px; border: 1px solid; white-space: nowrap; flex: 0 0 auto; }
+        #world-overlay .town-popup .tp-sub { font-size: 10.5px; font-weight: 800; color: #cfc6b8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+        #world-overlay .town-popup .tp-x { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-weight: 900; font-size: 11px; cursor: pointer; padding: 0; }
+        #world-overlay .town-popup .tp-btns { display: flex; gap: 5px; margin-top: 7px; }
+        #world-overlay .town-popup .tp-btn { flex: 1 1 0; min-width: 0; height: 34px; border-radius: 10px; border: 1.5px solid rgba(255, 220, 150, 0.45); background: linear-gradient(180deg, rgba(66, 52, 98, 0.95), rgba(26, 20, 44, 0.95)); color: #fff; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; }
+        #world-overlay .town-popup .tp-btn.primary { background: linear-gradient(180deg, #ff9d2e, #c24a00); border-color: #ffd08a; box-shadow: 0 3px 12px rgba(255, 140, 30, 0.35); }
+        #world-overlay .town-popup .tp-btn.green { background: linear-gradient(180deg, #2e9a5e, #145434); border-color: #8ff0b4; }
+        #world-overlay .town-popup .tp-btn.blue { background: linear-gradient(180deg, #2f6fc0, #163860); border-color: #8fc4ff; }
+        #world-overlay .town-popup .tp-btn:disabled { opacity: 0.4; filter: grayscale(0.6); }
+        #world-overlay .town-popup .tp-order { display: inline-flex; align-items: center; gap: 3px; }
+        #world-overlay .town-popup .tp-order i { display: inline-block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.15); overflow: hidden; vertical-align: middle; }
+        #world-overlay .town-popup .tp-order i b { display: block; height: 100%; background: linear-gradient(90deg, #ff8a5a, #ffd75e, #8dffbc); }
+        #world-overlay .town-popup .tp-order.low i b { background: linear-gradient(90deg, #ff3b30, #ff7a45); }
+        @media (max-height: 720px) {
+            .world-top-pill { height: 32px; font-size: 11px; gap: 6px; }
+            .world-minimap-frame { width: 68px; height: 88px; top: calc(env(safe-area-inset-top, 0px) + 46px); }
+            .wh-pill-btn { height: 36px; font-size: 12px; padding: 0 13px; }
+            #world-overlay .town-popup { padding: 7px 10px; }
+            #world-overlay .town-popup .tp-btn { height: 31px; }
+        }
+        /* battle HUD: 1-tap camera view toggle */
+        .view-toggle { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(255, 225, 160, 0.55); background: rgba(30, 24, 46, 0.85); color: #ffe9b0; font-family: inherit; font-size: 9.5px; font-weight: 900; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
+        .view-toggle .vt-lbl { color: #cfc6e2; font-weight: 800; }
+        .view-toggle #view-name { color: #8fe0ff; margin-left: 2px; }
+        .view-toggle:active { transform: scale(0.95); }
+        .view-toggle .vt-ico { font-size: 10px; }
+        .view-toggle.on { border-color: #8fe0ff; color: #e6f8ff; box-shadow: 0 0 8px rgba(120, 210, 255, 0.45); }
+    </style>
 </head>
 <body>
     <div id="canvas-container"></div>
@@ -2122,7 +2213,7 @@
         <div class="hud-top">
             <div class="stage-line">
                 <span id="stage-label">🏰 여명의 성채</span>
-                <span class="stage-right"><span id="aura-ind"></span><span id="hud-gold">💰 0</span></span>
+                <span class="stage-right"><span id="aura-ind"></span><span id="hud-gold">💰 0</span><button class="view-toggle" id="btn-view" type="button" title="전투 시야 전환" aria-label="전투 시야 전환"><span class="vt-ico">🔍</span><span class="vt-lbl">시야</span><span id="view-name">표준</span></button></span>
             </div>
             <div class="sq-pills-wrap" id="battle-squad-pills" aria-label="부대 전환"></div>
             <div class="hero-auto-row">
@@ -2225,48 +2316,49 @@
         </div>
     </div>
 
-    <!-- FQ4 Real-Time World Map Overlay -->
+    <!-- FQ4 Real-Time World Map Overlay — v8 full-screen living continent -->
     <div id="world-overlay" class="overlay" style="display:none;">
         <div class="world-wrap" id="world-wrap">
-            <div class="world-head">
-                <div class="wh-left">
-                    <span class="wh-kicker">LEGION 3D · REAL-TIME TACTICS</span>
-                    <span class="wh-title">대륙 전장 지도</span>
-                    <span class="wh-diff-crest" id="world-diff-crest" style="display:none;"></span>
-                </div>
-                <div class="world-res-row">
-                    <span class="wr gold">💰 <b id="w-gold">0</b></span>
-                    <span class="wr food">🌾 <b id="w-food">0</b></span>
-                    <span class="wr iron">⚙ <b id="w-iron">0</b></span>
-                    <button id="w-squads-btn" type="button" class="wh-btn">🛡 편성<span class="wh-badge" id="w-squads-badge" style="display:none;"></span></button>
-                    <button id="w-hq-btn" type="button" class="wh-btn">🏰 본진</button>
-                    <button id="w-audio-btn" type="button" class="wh-btn">🔊</button>
-                </div>
-            </div>
-            <div class="world-topbar" id="world-topbar">
-                <div class="world-legend" id="world-legend">👆 부대 탭 → 지도/거점 탭 = 행군</div>
-                <div class="world-speed" id="world-speed-pill" role="group" aria-label="시간 속도">
-                    <button type="button" data-speed="0" id="spd-0" aria-label="일시정지">⏸</button>
-                    <button type="button" data-speed="1" id="spd-1" class="active" aria-label="1배속">1×</button>
-                    <button type="button" data-speed="2" id="spd-2" aria-label="2배속">2×</button>
-                </div>
-            </div>
-            <div class="world-guide-slot" id="world-guide-slot">
-                <button type="button" class="world-guide" id="world-guide" aria-live="polite"></button>
-                <div class="world-toast" id="world-toast"></div>
-            </div>
-            <div class="world-invasion" id="world-invasion-banner" style="display:none;">⚠ 침공 중!</div>
-            <button type="button" class="world-ng-btn" id="world-ng-btn" style="display:none;"></button>
             <div class="world-canvas-wrap" id="world-canvas-wrap">
                 <canvas id="world-canvas"></canvas>
-                <div class="world-autopause" id="world-autopause-pill" style="display:none;">⏸ 정비 중 자동 정지</div>
             </div>
-            <div class="world-squad-pills" id="world-squad-pills" aria-label="부대 목록"></div>
-            <div class="town-drawer" id="town-drawer"></div>
-            <div class="world-foot">
-                <button class="ghost-btn interactive" id="world-title-btn">← 타이틀</button>
+            <div class="world-top-pill" id="world-top-pill">
+                <span class="wt-res gold">💰 <b id="w-gold">0</b></span>
+                <span class="wt-res food">🌾 <b id="w-food">0</b></span>
+                <span class="wt-res iron">⚙ <b id="w-iron">0</b></span>
+                <span class="wt-sep"></span>
+                <span class="wt-count">🏰 <b id="w-count">3/16</b></span>
+                <span class="wh-diff-crest" id="world-diff-crest" style="display:none;"></span>
+                <button id="w-audio-btn" type="button" class="wt-ico-btn" title="사운드">🔊</button>
+                <button id="w-menu-btn" type="button" class="wt-ico-btn" title="메뉴">⋯</button>
+            </div>
+            <div class="world-menu" id="world-menu" style="display:none;">
                 <button class="ghost-btn interactive" id="world-harvest-btn">🌾 수확</button>
+                <button class="ghost-btn interactive" id="world-title-btn">← 타이틀</button>
                 <button class="ghost-btn interactive" id="world-reset-btn">새로 시작</button>
+            </div>
+            <div class="world-minimap-frame" id="world-minimap-frame">
+                <canvas id="world-minimap" aria-label="대륙 미니맵"></canvas>
+            </div>
+            <div class="world-toast" id="world-toast" role="status" aria-live="polite"></div>
+            <div class="world-invasion" id="world-invasion-banner" style="display:none;">⚠ 침공 중!</div>
+            <div class="world-autopause" id="world-autopause-pill" style="display:none;">⏸ 정비 중 자동 정지</div>
+            <button type="button" class="world-ng-btn" id="world-ng-btn" style="display:none;"></button>
+            <div class="world-guide-slot" id="world-guide-slot" style="display:none;"><button type="button" class="world-guide" id="world-guide" aria-live="polite"></button></div>
+            <div class="world-bottom" id="world-bottom">
+                <div class="town-popup" id="town-drawer" style="display:none;"></div>
+                <div class="world-squad-pills" id="world-squad-pills" aria-label="부대 목록"></div>
+                <div class="world-hud-btns">
+                    <button id="w-squads-btn" type="button" class="wh-pill-btn">🛡 편성<span class="wh-badge" id="w-squads-badge" style="display:none;"></span></button>
+                    <button id="w-hq-btn" type="button" class="wh-pill-btn">🏰 본진</button>
+                    <button id="world-speed-btn" type="button" class="wh-pill-btn wt-speed" title="시간 속도">1×</button>
+                </div>
+                <div class="world-speed" id="world-speed-pill" style="display:none;" role="group" aria-label="시간 속도">
+                    <button type="button" data-speed="0" id="spd-0">⏸</button>
+                    <button type="button" data-speed="1" id="spd-1" class="active">1×</button>
+                    <button type="button" data-speed="2" id="spd-2">2×</button>
+                </div>
+                <div class="world-legend" id="world-legend" style="display:none;"></div>
             </div>
         </div>
     </div>
@@ -2504,7 +2596,9 @@
         // ============================================================
         // v4: 10-node Act 1 realm map lives in data.js (DESIGN.md §2.2)
         const TERRITORIES = WORLD_TOWNS;
-        const LEGACY_CAPTURE_MAP = { plains: 'forest', bridge: 'mine', ruins: 'mine', temple: 'mine', barrow: 'mine', castle: 'abyss' };
+        const LEGACY_CAPTURE_MAP = { plains: 'golden_fields', bridge: 'high_bridge', ruins: 'snow_watch', temple: 'temple', barrow: 'mist_canyon', castle: 'abyss' };
+        // v8: 예전 9거점 세이브 → 새 16거점 대륙 거점 id 로 이전
+        const TOWN_MIGRATE = { bridge: 'high_bridge', mine: 'moss_gate', ruins: 'snow_watch', fortress: 'low_bridge', canyon: 'lava_fort', plains: 'golden_fields', barrow: 'mist_canyon', castle: 'abyss' };
         const TERRITORY_MAP = {};
         TERRITORIES.forEach(function (t) { TERRITORY_MAP[t.id] = t; });
         const ROAD_PATHS = (function () {
@@ -2691,8 +2785,19 @@
         let worldTickAcc = 0;
         let worldToastTimer = 0;
 
-        // Camera
-        const CAM_DIR = new THREE.Vector3(0, 0.86, 0.51).normalize();
+        // Camera — v8: wider default tactical view + 🔍 시야 toggle (표준 → 광각 → 전술)
+        const CAM_VIEWS = [
+            { key: 'standard', name: '표준', halfW: 9.4, maxDist: 56, dir: [0, 0.94, 0.44], pull: 1.0, fogMul: 1.25 },
+            { key: 'wide', name: '광각', halfW: 12.4, maxDist: 72, dir: [0, 1.02, 0.40], pull: 1.25, fogMul: 1.6 },
+            { key: 'tactical', name: '전술', halfW: 15.6, maxDist: 88, dir: [0, 1.10, 0.36], pull: 1.55, fogMul: 2.0 }
+        ];
+        let camViewIdx = (function () {
+            try { const k = sessionStorage.getItem('legion_cam_view'); const i = CAM_VIEWS.findIndex(function (v) { return v.key === k; }); return i >= 0 ? i : 0; } catch (e) { return 0; }
+        })();
+        function camViewDef() { return CAM_VIEWS[camViewIdx]; }
+        const CAM_DIR = new THREE.Vector3(0, 0.94, 0.44).normalize();
+        function refreshCamDir() { const dv = camViewDef().dir; CAM_DIR.set(dv[0], dv[1], dv[2]).normalize(); }
+        refreshCamDir();
         const camLook = new THREE.Vector3(0, 1, 0);
         let clashPull = 0;
         let camKick = 0;
@@ -3001,7 +3106,7 @@
             return {
                 version: ECON.saveVersion,
                 gold: 0, totalGold: 0, totalWins: 0, bestTime: null,
-                captured: ['home'],
+                captured: ['home', 'golden_fields', 'south_port'],
                 totalTime: 0,
                 heroes: [],
                 autoBattle: false,
@@ -3051,13 +3156,20 @@
                 }
                 if (d && typeof d === 'object') {
                         if (Array.isArray(d.captured)) {
-                            // v2/v3/v4 territory save (legacy Act1 node ids mapped onto the 6 FQ4 towns)
+                            // v2/v3/v4 territory save (legacy Act1 node ids mapped onto the new 16-town continent)
                             const seen = { home: true };
+                            const hadWorld = !!(d && d.worldFactions);
                             if (d.captured.indexOf('home') === -1) d.captured.unshift('home');
                             d.captured.forEach(function (rawId) {
-                                const id = TERRITORY_MAP[rawId] ? rawId : (LEGACY_CAPTURE_MAP[rawId] || rawId);
+                                const id = TERRITORY_MAP[rawId] ? rawId : (TOWN_MIGRATE[rawId] || LEGACY_CAPTURE_MAP[rawId] || rawId);
                                 if (TERRITORY_MAP[id] && !seen[id]) { seen[id] = true; s.captured.push(id); }
                             });
+                            // 예전 세이브에는 새 시작 거점(황금 들판 · 남쪽 나루터)을 함께 지급
+                            if (!hadWorld) {
+                                ['golden_fields', 'south_port'].forEach(function (id) {
+                                    if (TERRITORY_MAP[id] && s.captured.indexOf(id) === -1) s.captured.push(id);
+                                });
+                            }
                             if (Array.isArray(d.heroes)) {
                                 d.heroes.forEach(function (id) { if (HERO_MAP[id] && s.heroes.indexOf(id) === -1) s.heroes.push(id); });
                             }
@@ -3127,9 +3239,20 @@
                     if (legacy && isFinite(parseInt(legacy, 10))) s.bestTime = parseInt(legacy, 10);
                 }
             } catch (e) { /* corrupted storage: fall back to fresh save */ }
-            if (s.captured.indexOf('abyss') !== -1) { s.victory = true; s.act2Unlocked = true; }
+            if (s.captured.indexOf('abyss') !== -1) s.act2Unlocked = true;
+            if (s.captured.length >= WORLD_TOWNS.length) s.victory = true;
             // v4: persistent named soldiers + dynamic squads (seeds the starter roster on old v1~v3 saves)
             ROSTER.normalizeRoster(s);
+            // v8: 예전 거점 id 로 파견 중이던 부대 · 옛 좌표(500 높이) 정리
+            (s.squads || []).forEach(function (sq) {
+                if (sq.dispatchTown) {
+                    const mid = TERRITORY_MAP[sq.dispatchTown] ? sq.dispatchTown : (TOWN_MIGRATE[sq.dispatchTown] || null);
+                    sq.dispatchTown = (mid && s.captured.indexOf(mid) !== -1) ? mid : null;
+                }
+                if (sq.pos && isFinite(sq.pos.y)) sq.pos.y = Math.min(WORLD_SIZE.h - 8, Math.max(8, sq.pos.y));
+                if (sq.pos && isFinite(sq.pos.x)) sq.pos.x = Math.min(WORLD_SIZE.w - 8, Math.max(8, sq.pos.x));
+            });
+            // v8: 예전 9거점 세이브에 없던 worldFactions 는 첫 지도 진입 때 normalizeWorld 가 채운다
             // 📜 도감: 기존 세이브도 보유 영웅·장비·점령 거점을 기록하고 출발
             syncCodex(s);
             s.version = FQ4.saveVersion;
@@ -3313,7 +3436,7 @@
                 enemyHpMul: hpMul, enemyDmgMul: dmgMul,
                 difficulty: diff.level, difficultyMul: diff.hpMul, difficultyAtkMul: diff.atkMul, difficultyName: diff.name,
                 // ⚡ 2페이즈 폭주: 주요 거점 보스 (국경 요새 · 불타는 신전 · 핏빛 협곡 · 심연의 마왕성)
-                majorBoss: !!(t.id === 'fortress' || t.id === 'canyon' || t.id === 'temple' || t.id === 'abyss'),
+                majorBoss: !!(t.id === 'low_bridge' || t.id === 'lava_fort' || t.id === 'temple' || t.id === 'blood_gate' || t.id === 'abyss'),
                 bossTitle: b.title,
                 initMelee: melee - reserveMelee, initCaster: casters - reserveCaster,
                 reserves: reserves, totalEnemies: total
@@ -3601,9 +3724,10 @@
                 skyDome.material.needsUpdate = true;
             }
             if (scene.fog) {
+                const fv = camViewDef();
                 scene.fog.color.setHex(biome.fog);
-                scene.fog.near = biome.fogNear || 60;
-                scene.fog.far = biome.fogFar || 185;
+                scene.fog.near = (biome.fogNear || 60) * fv.fogMul;
+                scene.fog.far = (biome.fogFar || 185) * fv.fogMul;
             }
             if (hemiLight) {
                 hemiLight.color.setHex(biome.hemiSky);
@@ -7398,11 +7522,32 @@
         }
 
         function camDistNow() {
+            const v = camViewDef();
             const vFov = THREE.MathUtils.degToRad(camera.fov);
-            const halfW = 7.4 + clashPull * 0.6;
+            const halfW = v.halfW + clashPull * 0.6;
             const distW = halfW / (Math.tan(vFov / 2) * camera.aspect);
-            return THREE.MathUtils.clamp(distW, 25, 44) + clashPull * 1.0;
+            return THREE.MathUtils.clamp(distW, 22, v.maxDist) + clashPull * v.pull;
         }
+        function applyCamViewUI() {
+            const b = document.getElementById('btn-view');
+            const n = document.getElementById('view-name');
+            if (n) n.textContent = camViewDef().name;
+            if (b) b.classList.toggle('on', camViewIdx > 0);
+            try { sessionStorage.setItem('legion_cam_view', camViewDef().key); } catch (e) {}
+            if (scene && scene.fog && currentBiome && BIOMES[currentBiome]) {
+                const bi = BIOMES[currentBiome]; const fv = camViewDef();
+                scene.fog.near = (bi.fogNear || 60) * fv.fogMul;
+                scene.fog.far = (bi.fogFar || 185) * fv.fogMul;
+            }
+        }
+        function setCamView(idx, snap) {
+            camViewIdx = ((idx % CAM_VIEWS.length) + CAM_VIEWS.length) % CAM_VIEWS.length;
+            refreshCamDir();
+            applyCamViewUI();
+            if (snap && phase === 'battle' && leader && !gameOver) snapCameraToLeader();
+            return camViewDef();
+        }
+        function cycleCamView() { return setCamView(camViewIdx + 1, false); }
 
         function snapCameraToLeader() {
             clashPull = 0;
@@ -7947,7 +8092,9 @@
                     });
                 }
             }
-            if (firstCapture && node.final) { saveData.victory = true; saveData.act2Unlocked = true; pendingVictoryShow = true; }
+            if (firstCapture && node.final) { saveData.act2Unlocked = true; }
+            // v8: 대륙 통일 = 16개 거점 전부 아군 소유
+            if (firstCapture && saveData.captured.length >= WORLD_TOWNS.length) { saveData.victory = true; saveData.act2Unlocked = true; pendingVictoryShow = true; }
 
             // ---- convert (포로/전향): adds to 3부대 자유 용병대 ----
             const cSquad = convertTargetSquad();
@@ -8692,19 +8839,17 @@
         // ============================================================
         //  v4 FQ4: Real-time world map UI (pills · town drawer · toasts)
         // ============================================================
-        function worldToast(msg) {
+        function worldToast(msg, tone) {
             const el = document.getElementById('world-toast');
             if (!el) return;
-            const slot = document.getElementById('world-guide-slot');
             el.textContent = msg;
-            if (slot) slot.classList.add('toast-on');
+            el.className = 'world-toast' + (tone ? ' tone-' + tone : '');
             el.classList.add('show');
             if (worldToastTimer) clearTimeout(worldToastTimer);
             worldToastTimer = setTimeout(function () {
                 el.classList.remove('show');
-                if (slot) slot.classList.remove('toast-on');
                 worldToastTimer = 0;
-            }, 2600);
+            }, tone === 'rebellion' ? 3600 : 2800);
         }
 
         // 🛡 편성 버튼 배지 — 대기 영웅이 있으면 빨간 숫자 배지(놓치지 않게), 일반 대기 병력만 있으면 은은한 배지
@@ -8765,12 +8910,15 @@
             set('w-gold', saveData.gold);
             set('w-food', saveData.resources.food);
             set('w-iron', saveData.resources.iron);
+            set('w-count', (saveData.captured ? saveData.captured.length : 0) + '/' + TERRITORIES.length);
             const autoPaused = !!(worldMap.state && worldMap.state.autoPaused);
             const spd = autoPaused ? 0 : worldMap.speed;
             ['spd-0', 'spd-1', 'spd-2'].forEach(function (id, i) {
                 const b = document.getElementById(id);
                 if (b) b.classList.toggle('active', i === spd);
             });
+            const spdBtn = document.getElementById('world-speed-btn');
+            if (spdBtn) { spdBtn.textContent = (spd === 0 ? '⏸' : (spd === 2 ? '2×' : '1×')); spdBtn.classList.toggle('on', spd === 2); }
             updatePauseHints();
             const p = computePending();
             const hb = document.getElementById('world-harvest-btn');
@@ -8797,7 +8945,7 @@
             updateReserveBadge();
             updateAudioUI();
             const wAudio = document.getElementById('w-audio-btn');
-            if (wAudio) wAudio.textContent = AUDIO.isEnabled() ? '🔊' : '🔇';
+            if (wAudio) { wAudio.textContent = AUDIO.isEnabled() ? '🔊' : '🔇'; wAudio.classList.toggle('off', !AUDIO.isEnabled()); }
         }
 
         // ---------- 🛡 부대 상태 한 단어 칩 ----------
@@ -8930,15 +9078,7 @@
 
         function renderWorldGuide() {
             const el = document.getElementById('world-guide');
-            if (!el || phase !== 'map') return;
-            const g = computeWorldGuide();
-            if (!g) { el.style.display = 'none'; el.setAttribute('data-key', ''); return; }
-            el.style.display = 'block';
-            if (el.getAttribute('data-key') !== g.key) {
-                el.setAttribute('data-key', g.key);
-                el.className = 'world-guide tone-' + g.tone;
-                el.textContent = g.text;
-            }
+            if (el) { el.style.display = 'none'; el.setAttribute('data-key', ''); }
         }
 
         // 지도가 보이는 동안 0.5초마다 상태 칩 · 가이드를 가볍게 갱신 (칩 DOM은 그대로)
@@ -8973,96 +9113,61 @@
                 const active = sq.id === worldMap.selectedSquadId;
                 const st = squadStatusInfo(sq);
                 html += '<button type="button" class="sq-pill' + (active ? ' active' : '') + (alive ? '' : ' dead') + '" data-squad="' + sq.id + '">' +
-                    '<span class="sqp-top"><span>' + (active ? '▶' : '') + sq.id + '부대 <span class="sqp-cap">' + alive + '/' + MAX_SQ + '명</span></span>' +
+                    '<span class="sqp-top"><span>' + (active ? '▶' : '') + sq.id + '부대 <span class="sqp-cap">' + alive + '/' + MAX_SQ + '</span></span>' +
                     '<span class="sqp-status st-' + st.cls + '" data-st="' + st.cls + '|' + st.text + '">' + st.text + '</span></span>' +
                     '<span class="sqp-name">' + sq.name + (avg ? ' · Lv.' + avg : '') + '</span>' +
                     '<span class="sqp-comp">' + squadComp(sq.id, true) + '</span>' +
                     '<span class="sqp-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
             });
-            html += '<button type="button" class="sq-pill" data-act="roster" style="border-style:dashed;align-items:center;justify-content:center"><span class="sqp-top">🛡 편성</span><span class="sqp-name">＋ 새 부대</span></button>';
             box.innerHTML = html;
             const sqBtns = box.querySelectorAll('.sq-pill[data-squad]');
             for (let i = 0; i < sqBtns.length; i++) sqBtns[i].addEventListener('click', function (e) {
                 e.currentTarget.blur();
                 worldMap.selectSquad(parseInt(e.currentTarget.getAttribute('data-squad'), 10));
             });
-            const rb = box.querySelector('[data-act="roster"]');
-            if (rb) rb.addEventListener('click', function (e) { e.currentTarget.blur(); openSquads(); });
         }
 
         function renderTownDrawer() {
             const el = document.getElementById('town-drawer');
             if (!el || !worldMap || !saveData) return;
             const t = worldMap.selectedTownId ? worldMap.getTown(worldMap.selectedTownId) : null;
-            if (!t) {
-                el.innerHTML = '<div class="td-desc">👆 <b>부대 칩</b>을 탭해 선택한 뒤, 지도나 거점을 탭하면 그 부대로 실시간 행군합니다.<br>⚔ 적 부대·적 거점 전투는 <b>생존 영웅(★/◆)</b>이 있는 부대만 출전할 수 있습니다.</div>';
-                return;
-            }
-            const cap = isCaptured(t.id);
+            if (!t) { el.style.display = 'none'; el.innerHTML = ''; return; }
+            el.style.display = '';
+            const owner = worldMap.ownerOf(t.id);
+            const f = worldMap.getFaction(owner);
+            const cap = owner === 'player';
+            const order = Math.max(0, Math.min(100, Math.round(worldMap.orderOf(t.id))));
             const selSqId = worldMap.selectedSquadId;
             const selSq = selSqId ? ROSTER.getSquad(saveData, selSqId) : null;
             const selAlive = selSqId ? ROSTER.squadAlive(saveData, selSqId).length : 0;
-            const cue = worldMap.levelCue(t, selSqId);
             const near = worldMap.townSquads(t.id);
+            const nearHero = near.filter(function (q) { return ROSTER.squadHasHero(saveData, q.id); });
             const dispatched = (saveData.squads || []).filter(function (q) { return q.dispatchTown === t.id && ROSTER.squadAlive(saveData, q.id).length > 0; });
             const inv = worldMap.getEnemies().find(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId === t.id; });
-            const out = t.output || {};
-            let html = '';
-            html += '<div class="td-head">' + (t.id === 'abyss' ? ('<img class="td-boss-prt" src="' + DEMON_LORD_PORTRAIT + '" alt="심연의 마왕">') : ('<span class="td-ico">' + t.icon + '</span>')) + '<div style="flex:1;min-width:0"><div class="td-name">' + t.name + ' <span class="td-sub">' + t.difficulty + ' · ' + ((TERRAIN_PALETTES[t.terrain] || {}).name || t.terrain) + '</span></div>' +
-                '<div class="td-sub">' + (cap ? '✔ 아군 점령' : '⚔ 적 점령') + (inv ? ' · ⚠ 침공 중!' : '') + ' · 산출 💰' + out.gold + ' 🌾' + out.food + ' ⚙' + out.iron + '/h' + (townBoosted(t.id) ? ' (+25% 🛡)' : '') + '</div></div>' +
-                '<button class="td-x" id="td-close" type="button">✕</button></div>';
-            if (t.recMin > 0) {
-                html += '<div class="lv-cue ' + cue.cls + '">👹 권장 Lv.' + t.recMin + '~' + t.recMax + ' · 🛡 ' + (selSqId || '-') + '부대 평균 Lv.' + cue.avg + ' → ' + cue.note + '</div>';
-            }
-            html += '<div class="td-desc">' + t.desc + '</div>';
-            if (!cap && t.event && t.event !== 'none' && TOWN_EVENTS[t.event] && !saveData.flags['ev_' + t.event]) {
-                html += '<div class="td-desc">🎁 <b>점령 보상:</b> ' + TOWN_EVENTS[t.event].title + ' — ' + TOWN_EVENTS[t.event].note + '</div>';
-            }
+            const low = order < 35;
+            let sub = '';
+            if (t.recMin > 0 && !cap) sub += '권장 Lv.' + t.recMin + '~' + t.recMax + ' · ';
+            sub += '<span class="tp-order' + (low ? ' low' : '') + '">' + (low ? '🔥 ' : '') + '민심 <i><b style="width:' + order + '%"></b></i> ' + order + '</span>';
+            if (dispatched.length) sub += ' · 🛡 ' + dispatched.length + '부대 주둔';
+            if (inv) sub += ' · ⚠ 침공 중!';
             let btns = '';
             if (cap) {
-                const trainPerH = Math.round(worldMap.trainRateAt(t.id) * 3600);
-                html += '<div class="td-desc">🛡 <b>파견 수련</b>: 병사당 <b>+' + trainPerH + ' EXP/h</b> · 오프라인 최대 ' + FQ4.offlineCapHours + '시간</div>';
-                if (dispatched.length) html += '<div><span class="td-badge siege-ok">🛡 ' + dispatched.map(function (q) { return q.id + '부대 ' + q.name; }).join(', ') + ' 수비/수련 중 · 산출 +25%</span></div>';
-                if (selSq && selSq.dispatchTown === t.id) btns += '<button class="td-btn blue" data-act="recall">↩ 복귀 / 출격 (' + selSq.id + '부대)</button>';
-                else btns += '<button class="td-btn green" data-act="dispatch"' + (selAlive ? '' : ' disabled') + '>🚩 파견 수련·주둔 (' + (selSqId || '-') + '부대)</button>';
-                if (t.hq) {
-                    btns += '<button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="forge">🔨 대장간</button><button class="td-btn" data-act="shrine">✝ 신전</button><button class="td-btn" data-act="conscript">📯 징병</button>';
-                    if (ROSTER.canEmergencyHero(saveData)) {
-                        html += '<div class="td-hero-block"><b>🚨 생존 영웅 0명 · 골드 부족</b><small>주점에서 영웅을 모집할 골드가 없습니다 — 긴급 신병 대장을 무료로 임명해 전투를 이어가세요.</small></div>';
-                        btns += '<button class="td-btn primary" data-act="emergency">🚨 긴급 신병 대장 무료 임명</button>';
-                    }
-                }
-                btns += '<button class="td-btn" data-act="squads">🛡 편성</button>';
+                if (selSq && selSq.dispatchTown === t.id) btns += '<button class="tp-btn blue" data-act="recall">↩ 복귀 (' + selSq.id + '부대)</button>';
+                else btns += '<button class="tp-btn green" data-act="dispatch"' + (selAlive ? '' : ' disabled') + '>🚩 파견 수련' + (selSqId ? ' (' + selSqId + '부대)' : '') + '</button>';
+                btns += '<button class="tp-btn" data-act="hq">🏰 본진</button>';
             } else {
-                if (t.siege) {
-                    const st = worldMap.siegeStatus(t.id);
-                    html += '<div><span class="td-badge ' + (st.ok ? 'siege-ok' : 'siege-no') + '">🚩 집결 부대: ' + st.gathered + ' / ' + st.required + '부대' + (st.ok ? ' (충분!)' : ' (⚠ 다중 부대 집결 권장)') + '</span></div>';
-                    html += '<div class="td-desc">👑 <b>다중 부대 공성 보스</b> — 부대가 부족하면 보스 HP가 급등합니다. <b>🚩 모든 대기 부대 집결</b>로 부대를 모은 뒤 출격하세요!</div>';
-                }
-                if (inv) html += '<div><span class="td-badge siege-no">⚠ ' + inv.name + ' 침공 중! — 파견 부대가 자동 요격합니다</span></div>';
-                const engaged = worldMap.getEnemies().find(function (e) { return !e.respawnAt && e.state !== 'invade' && Math.hypot(e.pos.x - t.x, e.pos.y - t.y) < 44; });
-                const nearHero = near.filter(function (q) { return ROSTER.squadHasHero(saveData, q.id); });
-                const nearNoHero = near.length - nearHero.length;
-                if (selSq && selAlive && !ROSTER.squadHasHero(saveData, selSq.id) && nearNoHero > 0) {
-                    html += '<div class="td-warn-line">⚠ ' + selSq.id + '부대는 영웅이 없어 전투에 출전할 수 없습니다.</div>';
-                }
-                if (nearHero.length) {
-                    btns += '<button class="td-btn primary" data-act="assault">⚔ 전투 진입 — ' + t.name + ' (' + nearHero.length + '부대)</button>';
-                    if (nearNoHero > 0) html += '<div class="td-warn-line">⚠ 영웅 없는 ' + nearNoHero + '부대는 제외 — 영웅이 이끄는 부대만 출전합니다.</div>';
-                } else if (near.length) {
-                    html += '<div class="td-hero-block"><b>⚠ 영웅 없음 · 전투 불가</b><small>주점에서 일반 영웅 모집 또는 다른 부대 영웅 배치 필요 — 이 거점의 ' + near.map(function (q) { return q.id + '부대'; }).join(', ') + ' 모두 영웅이 없습니다</small></div>';
-                    btns += '<button class="td-btn" data-act="tavern">🍺 주점</button><button class="td-btn" data-act="squads">🛡 편성</button>';
-                } else {
-                    btns += '<div class="td-desc">👆 선택한 ' + (selSqId || '-') + '부대를 이 거점으로 행군시키면 도착 시 3D 전투가 시작됩니다.</div>';
-                }
-                if (t.siege) btns += '<button class="td-btn" data-act="gather">🚩 모든 대기 부대 집결</button>';
-                if (engaged) {
-                    const engHero = worldMap.aliveSquads().filter(function (q) { return !q.dispatchTown && Math.hypot(q.pos.x - engaged.pos.x, q.pos.y - engaged.pos.y) <= 46 && ROSTER.squadHasHero(saveData, q.id); });
-                    if (engHero.length) btns += '<button class="td-btn primary" data-act="engage" data-enemy="' + engaged.id + '">⚔ 전투 진입 (야전 · ' + engaged.name + ')</button>';
-                    else html += '<div class="td-warn-line">⚠ 근처 부대에 영웅이 없어 ' + engaged.name + '와 전투할 수 없습니다.</div>';
-                }
+                if (nearHero.length) btns += '<button class="tp-btn primary" data-act="assault">⚔ 공격 (' + nearHero.length + '부대)</button>';
+                else btns += '<button class="tp-btn primary" data-act="march"' + (selAlive ? '' : ' disabled') + '>⚔ 진군' + (selSqId ? ' (' + selSqId + '부대)' : '') + '</button>';
+                if (t.siege) btns += '<button class="tp-btn" data-act="gather">🚩 집결</button>';
+                btns += '<button class="tp-btn" data-act="hq">🏰 본진</button>';
             }
-            html += '<div class="td-btns">' + btns + '</div>';
+            const html = '<div class="tp-row">' +
+                (t.id === 'abyss' ? ('<img class="td-boss-prt" style="width:30px;height:30px;" src="' + DEMON_LORD_PORTRAIT + '" alt="심연의 마왕">') : ('<span class="tp-ico">' + t.icon + '</span>')) +
+                '<div class="tp-main"><div class="tp-name">' + t.name +
+                ' <span class="tp-fac" style="color:' + f.color + ';border-color:' + f.color + ';background:' + f.color + '22;">' + f.emblem + ' ' + f.name + '</span></div>' +
+                '<div class="tp-sub">' + sub + '</div></div>' +
+                '<button class="tp-x" id="td-close" type="button" aria-label="닫기">✕</button></div>' +
+                '<div class="tp-btns">' + btns + '</div>';
             el.innerHTML = html;
             const close = document.getElementById('td-close');
             if (close) close.addEventListener('click', function (e) { e.currentTarget.blur(); worldMap.selectTown(null); });
@@ -9074,13 +9179,11 @@
                 else if (act === 'dispatch') { worldMap.dispatchSquad(worldMap.selectedSquadId, t.id); }
                 else if (act === 'gather') { worldMap.gatherAllForTown(t.id); }
                 else if (act === 'assault') { worldMap.assaultTown(t.id, worldMap.selectedSquadId); }
-                else if (act === 'engage') { worldMap.engageEnemy(e.currentTarget.getAttribute('data-enemy'), worldMap.selectedSquadId); }
-                else if (act === 'forge') openHq('forge');
-                else if (act === 'tavern') openHq('tavern');
-                else if (act === 'shrine') openHq('heroes');
-                else if (act === 'conscript') openHq('conscript');
-                else if (act === 'squads') openSquads();
-                else if (act === 'emergency') doEmergencyHero();
+                else if (act === 'march') {
+                    const sq = selSqId ? ROSTER.getSquad(saveData, selSqId) : null;
+                    if (sq && selAlive) { worldMap.orderMarch(sq.id, t.x + (t.x < 180 ? 4 : -4), t.y + 5, t.id); worldToast('⚔ ' + sq.id + '부대 → ' + t.icon + ' ' + t.name + ' 진군!'); }
+                }
+                else if (act === 'hq') { openHq('hub'); }
             });
         }
 
@@ -9111,6 +9214,8 @@
             applyTerrainPalette('title');
             const wo = document.getElementById('world-overlay');
             if (wo) wo.style.display = 'flex';
+            const wmMenu = document.getElementById('world-menu');
+            if (wmMenu) wmMenu.style.display = 'none';
             if (worldMap) {
                 worldMap.setSave(saveData);
                 worldMap.resize();
@@ -10465,7 +10570,8 @@
             saveData.resources.iron += NGPLUS_BONUS.iron;
             saveData.resources.food += NGPLUS_BONUS.food;
             // 🗺 거점 리셋 — 아군은 본진(여명의 성채)만 보유
-            saveData.captured = ['home'];
+            saveData.captured = ['home', 'golden_fields', 'south_port'];
+            saveData.worldFactions = null;
             saveData.victory = false;
             saveData.act2Unlocked = true;
             saveData.counterattack = defaultCounterattack();
@@ -10577,14 +10683,20 @@
                 const b = document.getElementById(id);
                 if (b) b.addEventListener('click', function (e) { e.currentTarget.blur(); worldMap.setSpeed(i); renderWorldUI(); });
             });
-            const wc = document.getElementById('world-canvas');
-            if (wc) {
-                wc.addEventListener('pointerdown', function (e) {
-                    if (phase !== 'map') return;
-                    e.preventDefault();
-                    if (worldMap) worldMap.pointerDown(e.clientX, e.clientY);
-                });
-            }
+            const wSpd = document.getElementById('world-speed-btn');
+            if (wSpd) wSpd.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                const cur = worldMap ? worldMap.getSpeed() : 1;
+                if (worldMap) worldMap.setSpeed(cur === 1 ? 2 : (cur === 2 ? 0 : 1));
+                renderWorldUI();
+            });
+            const wMenuBtn = document.getElementById('w-menu-btn');
+            const wMenu = document.getElementById('world-menu');
+            if (wMenuBtn && wMenu) wMenuBtn.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                wMenu.style.display = (wMenu.style.display === 'none' || !wMenu.style.display) ? 'flex' : 'none';
+            });
+            // 월드 캔버스 드래그 팬 · 핀치 줌 · 탭 선택/행군은 worldmap.js 가 직접 처리한다
             const rClose = document.getElementById('roster-close-btn');
             if (rClose) rClose.addEventListener('click', function (e) { e.currentTarget.blur(); closeRoster(); });
             const rTabs = document.querySelectorAll('#roster-tabs .rtab');
@@ -10629,6 +10741,8 @@
 
             const audioBtn = document.getElementById('btn-audio');
             if (audioBtn) audioBtn.addEventListener('click', function (e) { e.currentTarget.blur(); toggleAudio(); });
+            const viewBtn = document.getElementById('btn-view');
+            if (viewBtn) viewBtn.addEventListener('click', function (e) { e.currentTarget.blur(); cycleCamView(); });
             if (dialogueEl) dialogueEl.addEventListener('click', function () { finishDialogue(); });
             // global button tap SFX (also first-gesture audio unlock)
             document.addEventListener('pointerdown', function (e) {
@@ -10797,10 +10911,14 @@
             try {
                 worldMap = createWorldMap({
                     canvas: document.getElementById('world-canvas'),
+                    minimap: document.getElementById('world-minimap'),
                     getSave: function () { return saveData; },
                     persist: persistSave,
                     hooks: {
                         onBattle: function (params) { startWorldBattle(params); },
+                        onNews: function (msg, kind) { worldToast(msg, kind === 'rebellion' ? 'rebellion' : (kind === 'war' ? 'war' : '')); },
+                        onRebellion: function () { if (phase === 'map') renderWorldUI(); },
+                        onAIWar: function () { if (phase === 'map') renderWorldUI(); },
                         onChange: function () { if (phase === 'map' && worldMap && worldMap.state.visible) renderWorldUI(); },
                         onSelectSquad: function () { if (phase === 'map') renderWorldUI(); },
                         onSelectTown: function () { if (phase === 'map') renderWorldUI(); },
@@ -10829,6 +10947,7 @@
                 }
             } catch (e) { console.error(e); }
             updateAudioUI();
+            try { applyCamViewUI(); } catch (e) {}
             loadAssets();
         };
 
@@ -10875,7 +10994,7 @@
                     selectedSquad: worldMap ? worldMap.selectedSquadId : null,
                     speed: worldMap ? worldMap.speed : null,
                     nodeCount: TERRITORIES.length,
-                    towns: TERRITORIES.map(function (t) { return { id: t.id, name: t.name, x: t.x, y: t.y, tier: t.tier, links: t.links.slice(), recMin: t.recMin, recMax: t.recMax, siege: t.siege || 0, captured: saveData.captured.indexOf(t.id) !== -1 }; })
+                    towns: TERRITORIES.map(function (t) { return { id: t.id, name: t.name, x: t.x, y: t.y, tier: t.tier, links: t.links.slice(), recMin: t.recMin, recMax: t.recMax, siege: t.siege || 0, captured: saveData.captured.indexOf(t.id) !== -1, owner: worldMap ? worldMap.ownerOf(t.id) : (t.owner || null), order: worldMap ? Math.round(worldMap.orderOf(t.id)) : 100 }; })
                 };
             },
             get world() {
@@ -10895,7 +11014,8 @@
                     enemies: wm.getEnemies().map(function (e) { return { id: e.id, townId: e.townId, name: e.name, x: Number(e.pos.x.toFixed(1)), y: Number(e.pos.y.toFixed(1)), state: e.state, invTownId: e.invTownId, respawnAt: !!e.respawnAt, immune: e.immuneUntil > Date.now() }; }),
                     floats: st.floats.map(function (f) { return f.text; }),
                     invasionTimer: Math.round(st.invasionTimer),
-                    reserve: ROSTER.reserveSoldiers(saveData).map(function (s) { return { id: s.id, name: s.name, alive: s.alive, hp: Math.round(s.hp), maxHp: s.maxHp, isHero: !!(s.isHero || s.isCommander), squadId: s.squadId }; })
+                    reserve: ROSTER.reserveSoldiers(saveData).map(function (s) { return { id: s.id, name: s.name, alive: s.alive, hp: Math.round(s.hp), maxHp: s.maxHp, isHero: !!(s.isHero || s.isCommander), squadId: s.squadId }; }),
+                    living: wm.getSnapshot()
                 };
             },
             get squads() {
@@ -11027,6 +11147,10 @@
                     lookZ: Number(camLook.z.toFixed(2)), ahead: Number(camAhead().toFixed(2)), dist: Number(camDistNow().toFixed(2)),
                     aspect: Number(camera.aspect.toFixed(3)), formationDepth: Number(formationDepth.toFixed(2))
                 };
+            },
+            get camView() {
+                const v = camViewDef();
+                return { index: camViewIdx, key: v.key, name: v.name, halfW: v.halfW, dist: Number(camDistNow().toFixed(2)), y: Number(camera.position.y.toFixed(2)), z: Number(camera.position.z.toFixed(2)), fogFar: scene && scene.fog ? Number(scene.fog.far.toFixed(1)) : null };
             },
             get overlays() {
                 const wo = document.getElementById('world-overlay');
@@ -11171,6 +11295,46 @@
                     return 'leader down';
                 },
                 goStage: function (n) { const t = TERRITORIES.find(function (x) { return x.tier === n && !isCaptured(x.id); }); if (t) { return startTerritory(t.id) ? t.id : 'failed'; } return 'no tier ' + n; },
+                // ---- v8 camera view & living continent debug helpers ----
+                setCamView: function (v) {
+                    const idx = typeof v === 'string' ? CAM_VIEWS.findIndex(function (x) { return x.key === v; }) : Number(v) || 0;
+                    const f = setCamView(idx >= 0 ? idx : 0, true);
+                    return { index: camViewIdx, key: f.key, name: f.name };
+                },
+                cycleCamView: function () {
+                    const f = cycleCamView();
+                    if (phase === 'battle' && leader && !gameOver) snapCameraToLeader();
+                    return { index: camViewIdx, key: f.key, name: f.name };
+                },
+                worldSnapshot: function () { return worldMap ? worldMap.getSnapshot() : null; },
+                worldSetOwner: function (townId, factionId, order) { if (!worldMap) return null; worldMap.setTownOwner(townId, factionId, order != null ? { order: Number(order) } : null); if (phase === 'map') renderWorldUI(); persistSave(); return worldMap.getSnapshot().owners; },
+                worldSetOrder: function (townId, order) { if (!saveData || !saveData.worldFactions) return null; saveData.worldFactions.order[townId] = Math.max(0, Math.min(100, Number(order) || 0)); if (worldMap) worldMap.state.territoryDirty = true; if (phase === 'map') renderWorldUI(); return saveData.worldFactions.order[townId]; },
+                triggerRebellion: function (townId) { if (!worldMap) return null; const f = worldMap.triggerRebellion(townId); if (phase === 'map') renderWorldUI(); persistSave(); return f ? { id: f.id, name: f.name, color: f.color, emblem: f.emblem } : null; },
+                spawnAIMarch: function () { return worldMap ? worldMap.spawnAIMarch() : false; },
+                forceAIMarch: function (from, to) {
+                    if (!worldMap || !from || !to) return null;
+                    const a = worldMap.getTown(from), b = worldMap.getTown(to); if (!a || !b) return null;
+                    const fac = worldMap.ownerOf(from); const f = worldMap.getFaction(fac);
+                    const total = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+                    worldMap.state.aiSeq = (worldMap.state.aiSeq || 0) + 1;
+                    const m = { id: 'ai_' + worldMap.state.aiSeq, fac: fac, color: f.color, emblem: f.emblem, from: from, to: to, pos: { x: a.x, y: a.y }, total: total, facing: 0, startedAt: worldMap.state.mapTime };
+                    worldMap.state.aiMarches.push(m);
+                    if (phase === 'map') renderWorldUI();
+                    return { id: m.id, fac: fac, from: from, to: to };
+                },
+                resolveAIMarch: function (index) {
+                    if (!worldMap) return null;
+                    const arr = worldMap.state.aiMarches; const m = arr.splice(index == null ? (arr.length - 1) : index, 1)[0];
+                    if (!m) return null;
+                    const ev = worldMap.resolveAIMarch(m);
+                    if (phase === 'map') renderWorldUI(); persistSave();
+                    return ev;
+                },
+                worldCenter: function (townId) { if (!worldMap) return null; worldMap.jumpToTown(townId); return worldMap.getSnapshot().cam; },
+                worldPan: function (dx, dy) { if (!worldMap) return null; worldMap.panBy(dx, dy); return worldMap.getSnapshot().cam; },
+                worldZoom: function (f) { if (!worldMap) return null; worldMap.setZoom(Number(f) || 1); return worldMap.getSnapshot().cam; },
+                worldToClient: function (townId) { if (!worldMap) return null; const t = worldMap.getTown(townId); if (!t) return null; const p = worldMap.toScreen(t.x, t.y); const r = document.getElementById('world-canvas').getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; },
+                minimapToClient: function (fx, fy) { const m = document.getElementById('world-minimap'); if (!m) return null; const r = m.getBoundingClientRect(); return { x: r.left + r.width * fx, y: r.top + r.height * fy }; },
                 startTerritory: function (id) { return startTerritory(id) ? 'started ' + id : 'failed: ' + id; },
                 startWorldBattle: function (params) { return startWorldBattle(params); },
                 openMap: function () { showMap(); return 'map'; },
@@ -11178,8 +11342,10 @@
                 capture: function (id, silent) {
                     const node = territoryById(id);
                     if (!node) return 'unknown';
-                    if (saveData.captured.indexOf(id) === -1) saveData.captured.push(id);
-                    if (node.final) saveData.victory = true;
+                    if (worldMap) worldMap.setTownOwner(id, 'player', { order: 68 });
+                    else if (saveData.captured.indexOf(id) === -1) saveData.captured.push(id);
+                    if (node.final) saveData.act2Unlocked = true;
+                    if (saveData.captured.length >= WORLD_TOWNS.length) { saveData.victory = true; saveData.act2Unlocked = true; }
                     if (worldMap) { worldMap.syncEnemies(); if (phase === 'map') renderWorldUI(); }
                     persistSave();
                     if (!silent) { showMap(); }

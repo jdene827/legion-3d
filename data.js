@@ -353,6 +353,26 @@ export const ACT1_DIALOGUES = {
     abyss: [
         { speaker: '심연의 마왕', icon: '👑', side: 'boss', text: '마지막 기사단장이여, 왕국은 이미 끝났다. 네 뼈까지 내 왕좌의 장식이 되리라!' },
         { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '무너진 왕국… 마지막 검을 들어라! 대륙의 새벽을 여기서 맞이한다!' }
+    ],
+    low_bridge: [
+        { speaker: '강철 해골왕', icon: '⚙️', side: 'boss', text: '강철은 부서지지 않는다. 너희 검은 부러질 뿐!' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '이 다리를 넘어야 대륙이 하나가 된다. 밀어붙여라!' }
+    ],
+    lava_fort: [
+        { speaker: '심연의 해골대왕', icon: '👹', side: 'boss', text: '용암이 끓는 이 요새가 너희의 무덤이다!' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '화염 군단의 본진… 여기서 멈추지 않는다.' }
+    ],
+    blood_gate: [
+        { speaker: '핏빛 문지기', icon: '🩸', side: 'boss', text: '마왕성의 문은 오직 핏빛으로만 열린다.' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '배수진을 쳐라! 마지막 관문을 뚫는다!' }
+    ],
+    mist_canyon: [
+        { speaker: '안개의 망령대사제', icon: '🕯️', side: 'boss', text: '안개에 잠든 자들이 깨어난다.' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '사제진을 먼저 무너뜨려라!' }
+    ],
+    golden_fields: [
+        { speaker: '해골 군주', icon: '💀', side: 'boss', text: '여명의 기사단… 이 평야에서 뼈가 되어라!' },
+        { speaker: '기사단장', icon: '⚔️', side: 'leader', text: '왕국의 새벽은 우리가 지킨다. 전열을 갖춰라!' }
     ]
 };
 
@@ -380,7 +400,7 @@ export const FQ4 = {
     heroRevivePerLv: 90,
     marchSpeed: 36,                 // 월드맵 행군 속도 (map units / sec at 1×)
     enemySpeed: 12.5,
-    reinforceRadius: 78,            // 공성 시 이 반경 안의 아군 부대가 합류
+    reinforceRadius: 52,            // 공성 시 이 반경 안의 아군 부대가 합류
     engageAutoRange: 8,             // 적 부대와 이 거리 안이면 즉시 전투
     engageShowRange: 20,            // 이 거리 안이면 ⚔ 전투 진입 버튼 표시
     townRegenPctPerSec: 0.03,       // 아군 거점 휴식: 초당 최대 HP 3% 회복
@@ -406,108 +426,212 @@ export const FQ4 = {
     healAllCost: 60
 };
 
-// ---------- World map: spiderweb of 9 towns / castles (cross-routes · flanking loops) ----------
+// ---------- World map: full painted continent — 16 towns / strongholds (5 rival factions + dynamic rebels) ----------
+export const WORLD_SIZE = { w: 360, h: 480 };
+
+// 5 initial rival factions. Dynamic rebel factions are generated at runtime (rebellions) and stored in the save.
+export const WORLD_FACTIONS = [
+    { id: 'player', name: '여명의 왕국', color: '#3b82f6', emblem: '🛡', desc: '아군 왕국 — 남부의 3개 거점에서 출발' },
+    { id: 'emerald', name: '에메랄드 동맹', color: '#22c55e', emblem: '🌿', desc: '서부 숲과 설산을 지배하는 엘프·드워프 연합' },
+    { id: 'river', name: '청류 상단', color: '#22d3ee', emblem: '⚓', desc: '강의 두 석교를 쥔 상인 무장단' },
+    { id: 'flame', name: '화염 군단', color: '#ef4444', emblem: '🔥', desc: '동부 화산 지대를 점거한 호전적 군단' },
+    { id: 'abyss', name: '심연 제국', color: '#a855f7', emblem: '👑', desc: '북부 안개 협곡과 마왕성을 지배하는 최종 세력' }
+];
+
+// Rebel warlord pool — emergent factions born from rebellions (name, emblem, color)
+export const REBEL_POOL = [
+    { name: '적풍단', emblem: '🌪️', color: '#f97316' },
+    { name: '흑랑회', emblem: '🐺', color: '#ec4899' },
+    { name: '청하 의병', emblem: '⚔️', color: '#14b8a6' },
+    { name: '철갑 반군', emblem: '🛡️', color: '#eab308' },
+    { name: '황야 군웅', emblem: '🏹', color: '#84cc16' },
+    { name: '붉은 송곳니', emblem: '🦷', color: '#f43f5e' },
+    { name: '유랑 기사단', emblem: '🐎', color: '#8b5cf6' },
+    { name: '잿빛 무리', emblem: '🕯️', color: '#06b6d4' },
+    { name: '폭풍 결사', emblem: '🌩️', color: '#a3e635' },
+    { name: '백호대', emblem: '🐯', color: '#fb7185' },
+    { name: '검은 갈대', emblem: '🌾', color: '#facc15' },
+    { name: '광란의 무리', emblem: '🪓', color: '#d946ef' }
+];
+
 export const WORLD_TOWNS = [
     {
         id: 'home', name: '여명의 성채', icon: '🏰', tier: 0, difficulty: '아군 본거지', terrain: 'plain', biome: 'dawn',
-        recMin: 0, recMax: 0, x: 180, y: 440, links: ['forest', 'bridge', 'mine'], start: true, hq: true,
+        owner: 'player', recMin: 0, recMax: 0, x: 165, y: 350, links: ['golden_fields', 'south_port', 'low_bridge'], start: true, hq: true,
         desc: '원정대의 본진 — 🔨 대장간 · ✝ 신전 · 🍺 주점 · 📯 징병이 있는 아군 성채',
-        output: { gold: 36, food: 26, iron: 10 }
+        output: { gold: 40, food: 30, iron: 12 },
+        event: 'none', siege: 0,
+        faction: 'bandit', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.5, mage: 0.4 },
+        enemyHpMul: 1.0, enemyDmgMul: 1.0, enemyTotal: 12, reserveN: 4, bossHp: 600, bossDmg: 18, bossScale: 2.0,
+        boss: { title: '성채 수호자', land: '여명의 성채', tint: 0x9a6bff, emissive: 0x4a148c, accent: '#d98cff', modelKey: 'Skeleton' }
     },
     {
-        id: 'forest', name: '엘프의 숲', icon: '🌲', tier: 1, difficulty: '쉬움', terrain: 'forest', biome: 'forest',
-        recMin: 1, recMax: 2, x: 70, y: 356, links: ['home', 'bridge', 'ruins', 'mine'],
-        desc: '숲 도적단 점거 — 점령 시 엘프 궁수대 합류!',
+        id: 'golden_fields', name: '황금 들판', icon: '🌾', tier: 1, difficulty: '쉬움', terrain: 'plain', biome: 'dawn',
+        owner: 'player', recMin: 1, recMax: 2, x: 108, y: 342, links: ['home', 'south_port', 'low_bridge'], start: true,
+        desc: '남부 곡창 지대 — 식량 산지. 아군 왕국의 첫 관문.',
+        output: { gold: 40, food: 90, iron: 4 },
+        event: 'none', siege: 0,
+        faction: 'bandit', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 1.25, enemyDmgMul: 1.15, enemyTotal: 17, reserveN: 5, bossHp: 879, bossDmg: 26, bossScale: 2.06,
+        boss: { title: '들판 해골 순찰대장', land: '황금 들판', tint: 0x9a6bff, emissive: 0x4a148c, accent: '#d98cff', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'south_port', name: '남쪽 나루터', icon: '⚓', tier: 1, difficulty: '쉬움', terrain: 'bridge', biome: 'bridge',
+        owner: 'player', recMin: 1, recMax: 2, x: 172, y: 392, links: ['home', 'golden_fields', 'low_bridge'], start: true,
+        desc: '남해로 통하는 뱃길 — 골드와 보급이 오가는 포구.',
+        output: { gold: 58, food: 42, iron: 6 },
+        event: 'none', siege: 0,
+        faction: 'bandit', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 1.46, enemyDmgMul: 1.30, enemyTotal: 19, reserveN: 6, bossHp: 1088, bossDmg: 29, bossScale: 2.12,
+        boss: { title: '나루터 해적 두목', land: '남쪽 나루터', tint: 0x8fd07a, emissive: 0x1d4a16, accent: '#aef09a', modelKey: 'SkeletonRogue' }
+    },
+    {
+        id: 'forest', name: '엘프의 숲', icon: '🌲', tier: 1, difficulty: '쉬움~보통', terrain: 'forest', biome: 'forest',
+        owner: 'emerald', recMin: 2, recMax: 3, x: 48, y: 228, links: ['moss_gate', 'west_bridge'],
+        desc: '에메랄드 동맹의 신목 숲 — 점령 시 엘프 궁수대 합류!',
         output: { gold: 26, food: 55, iron: 7 },
         event: 'elf', siege: 0,
-        faction: 'bandit', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.9, mage: 0.1 },
-        enemyHpMul: 1.25, enemyDmgMul: 1.15, enemyTotal: 17, reserveN: 6, bossHp: 813, bossDmg: 21, bossScale: 2.05,
+        faction: 'bandit', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 1.72, enemyDmgMul: 1.46, enemyTotal: 20, reserveN: 6, bossHp: 1348, bossDmg: 32, bossScale: 2.18,
         boss: { title: '그림자 도적왕', land: '엘프의 숲', tint: 0x8fd07a, emissive: 0x1d4a16, accent: '#aef09a', modelKey: 'SkeletonRogue' }
     },
     {
-        id: 'bridge', name: '황혼의 다리', icon: '🌉', tier: 1, difficulty: '쉬움~보통', terrain: 'bridge', biome: 'bridge',
-        recMin: 1, recMax: 3, x: 178, y: 344, links: ['home', 'forest', 'mine', 'ruins', 'fortress'],
-        desc: '강 중앙 교차로 — 붉은 해골 통행세 · 동서남북으로 갈라지는 요충지',
-        output: { gold: 46, food: 13, iron: 10 },
-        event: 'none', siege: 0,
-        faction: 'crimson', enemyMix: { minion: 0.35, warrior: 0.65, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 1.81, enemyDmgMul: 1.38, enemyTotal: 19, reserveN: 7, bossHp: 1125, bossDmg: 26, bossScale: 2.1,
-        boss: { title: '핏빛 기사', land: '황혼의 다리', tint: 0xff5b5b, emissive: 0x6e0d12, accent: '#ff8074', modelKey: 'Skeleton' }
-    },
-    {
-        id: 'mine', name: '드워프 광산', icon: '⛰️', tier: 2, difficulty: '보통', terrain: 'mountain', biome: 'mine',
-        recMin: 3, recMax: 5, x: 298, y: 338, links: ['home', 'bridge', 'forest', 'fortress', 'temple'],
-        desc: '강철 수호병의 광산 — 점령 시 드워프 도끼대 합류 + 철 보너스',
+        id: 'moss_gate', name: '이끼 관문', icon: '⛩️', tier: 2, difficulty: '쉬움~보통', terrain: 'mountain', biome: 'mine',
+        owner: 'emerald', recMin: 3, recMax: 4, x: 88, y: 186, links: ['forest', 'west_bridge', 'snow_watch'],
+        desc: '서부 숲으로 드는 이끼 낀 석문 — 점령 시 드워프 도끼대 합류!',
         output: { gold: 29, food: 10, iron: 78 },
         event: 'dwarf', siege: 0,
-        faction: 'steel', enemyMix: { minion: 0.25, warrior: 0.75, rogue: 0.45, mage: 0.55 },
-        enemyHpMul: 3.58, enemyDmgMul: 2.42, enemyTotal: 25, reserveN: 9, bossHp: 3645, bossDmg: 45, bossScale: 2.2,
-        boss: { title: '강철 해골왕', land: '드워프 광산', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
+        faction: 'steel', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 2.01, enemyDmgMul: 1.65, enemyTotal: 22, reserveN: 7, bossHp: 1671, bossDmg: 36, bossScale: 2.24,
+        boss: { title: '강철 해골왕', land: '이끼 관문', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
     },
     {
-        id: 'ruins', name: '잊힌 폐허', icon: '🏛️', tier: 2, difficulty: '보통', terrain: 'ruin', biome: 'ruins',
-        recMin: 3, recMax: 4, x: 72, y: 232, links: ['forest', 'bridge', 'fortress', 'canyon'],
-        desc: '폐허의 망령 마도사 — 국경 요새를 우회하는 서쪽 측면 루트',
-        output: { gold: 29, food: 7, iron: 46 },
+        id: 'west_bridge', name: '서부 석교', icon: '🌉', tier: 2, difficulty: '보통', terrain: 'bridge', biome: 'bridge',
+        owner: 'emerald', recMin: 3, recMax: 4, x: 150, y: 183, links: ['moss_gate', 'forest', 'snow_watch', 'high_bridge', 'low_bridge'],
+        desc: '서쪽 강줄기를 가로지르는 석교 — 동서를 잇는 요충지.',
+        output: { gold: 46, food: 13, iron: 10 },
         event: 'none', siege: 0,
-        faction: 'wraith', enemyMix: { minion: 0.4, warrior: 0.6, rogue: 0.3, mage: 0.7 },
-        enemyHpMul: 2.84, enemyDmgMul: 2.11, enemyTotal: 23, reserveN: 8, bossHp: 2700, bossDmg: 37, bossScale: 2.25,
-        boss: { title: '폐허의 망령군주', land: '잊힌 폐허', tint: 0x7fe6e0, emissive: 0x0f4540, accent: '#8ff5ee', modelKey: 'SkeletonMage' }
+        faction: 'crimson', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 2.36, enemyDmgMul: 1.86, enemyTotal: 24, reserveN: 8, bossHp: 2070, bossDmg: 41, bossScale: 2.3,
+        boss: { title: '핏빛 기사', land: '서부 석교', tint: 0xff5b5b, emissive: 0x6e0d12, accent: '#ff8074', modelKey: 'Skeleton' }
     },
     {
-        id: 'fortress', name: '국경 요새', icon: '🛡️', tier: 3, difficulty: '어려움', terrain: 'citadel', biome: 'fort',
-        recMin: 5, recMax: 7, x: 180, y: 218, links: ['bridge', 'mine', 'ruins', 'canyon', 'temple', 'abyss'],
-        desc: '왕국 관문 — 점령 시 철벽 가렌 합류! 다중 부대 집결 권장',
-        output: { gold: 39, food: 13, iron: 46 },
+        id: 'high_bridge', name: '상류 석교', icon: '🌉', tier: 2, difficulty: '보통~어려움', terrain: 'bridge', biome: 'bridge',
+        owner: 'river', recMin: 3, recMax: 5, x: 190, y: 246, links: ['west_bridge', 'low_bridge', 'temple'],
+        desc: '강 상류의 여울 다리 — 청류 상단이 통행세를 걷는다.',
+        output: { gold: 52, food: 18, iron: 12 },
+        event: 'none', siege: 0,
+        faction: 'crimson', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 2.76, enemyDmgMul: 2.10, enemyTotal: 26, reserveN: 8, bossHp: 2565, bossDmg: 46, bossScale: 2.36,
+        boss: { title: '뱃사공 해골대장', land: '상류 석교', tint: 0x2ec4d6, emissive: 0xd4a52, accent: '#7fe9f5', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'low_bridge', name: '하류 석교', icon: '🌉', tier: 3, difficulty: '보통~어려움', terrain: 'citadel', biome: 'fort',
+        owner: 'river', recMin: 4, recMax: 6, x: 203, y: 298, links: ['home', 'golden_fields', 'south_port', 'high_bridge', 'east_fields'],
+        desc: '강 하류의 대석교 요새 — 점령 시 철벽 가렌 합류! 다중 부대 집결 권장',
+        output: { gold: 60, food: 20, iron: 44 },
         event: 'garen', siege: 2,
-        faction: 'steel', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.45, mage: 0.55 },
-        enemyHpMul: 5.37, enemyDmgMul: 3.43, enemyTotal: 30, reserveN: 12, bossHp: 6960, bossDmg: 66, bossScale: 2.5,
-        boss: { title: '강철 해골왕', land: '국경 요새', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
+        faction: 'steel', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 3.24, enemyDmgMul: 2.37, enemyTotal: 28, reserveN: 9, bossHp: 3177, bossDmg: 51, bossScale: 2.42,
+        boss: { title: '강철 해골왕', land: '하류 석교', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
     },
     {
-        id: 'temple', name: '불타는 신전', icon: '🔥', tier: 3, difficulty: '어려움', terrain: 'ruin', biome: 'temple',
-        recMin: 5, recMax: 7, x: 300, y: 190, links: ['mine', 'fortress', 'canyon', 'abyss'],
-        desc: '심연의 사제단 — 동쪽 우회 루트 · 골드 산지',
-        output: { gold: 65, food: 13, iron: 26 },
+        id: 'east_fields', name: '동부 밀밭', icon: '🌾', tier: 3, difficulty: '어려움', terrain: 'plain', biome: 'dawn',
+        owner: 'flame', recMin: 5, recMax: 6, x: 330, y: 322, links: ['low_bridge', 'lava_fort'],
+        desc: '화염 군단의 식량 창고 — 황금빛 밀밭이 펼쳐진다.',
+        output: { gold: 66, food: 95, iron: 6 },
         event: 'none', siege: 0,
-        faction: 'priest', enemyMix: { minion: 0.3, warrior: 0.7, rogue: 0.2, mage: 0.8 },
-        enemyHpMul: 5.66, enemyDmgMul: 3.56, enemyTotal: 29, reserveN: 11, bossHp: 7395, bossDmg: 69, bossScale: 2.55,
+        faction: 'crimson', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 3.80, enemyDmgMul: 2.68, enemyTotal: 29, reserveN: 9, bossHp: 3936, bossDmg: 57, bossScale: 2.48,
+        boss: { title: '밀밭 약탈대장', land: '동부 밀밭', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866', modelKey: 'SkeletonRogue' }
+    },
+    {
+        id: 'snow_watch', name: '설산 망루', icon: '🏔️', tier: 3, difficulty: '어려움', terrain: 'mountain', biome: 'mountain',
+        owner: 'emerald', recMin: 5, recMax: 6, x: 55, y: 122, links: ['moss_gate', 'west_bridge', 'mist_canyon'],
+        desc: '서북 설산의 감시탑 — 안개 협곡으로 가는 길목.',
+        output: { gold: 34, food: 8, iron: 58 },
+        event: 'none', siege: 0,
+        faction: 'wraith', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 4.45, enemyDmgMul: 3.02, enemyTotal: 31, reserveN: 10, bossHp: 4877, bossDmg: 64, bossScale: 2.54,
+        boss: { title: '설원 망령군주', land: '설산 망루', tint: 0x7fe6e0, emissive: 0xf4540, accent: '#8ff5ee', modelKey: 'SkeletonMage' }
+    },
+    {
+        id: 'volcano_outpost', name: '화산 전초지', icon: '🌋', tier: 3, difficulty: '어려움', terrain: 'volcano', biome: 'canyon',
+        owner: 'flame', recMin: 5, recMax: 7, x: 262, y: 158, links: ['blood_gate', 'temple', 'lava_fort'],
+        desc: '화염 군단의 전방 초소 — 검은 바위와 불길이 이어진다.',
+        output: { gold: 62, food: 14, iron: 42 },
+        event: 'none', siege: 0,
+        faction: 'crimson', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 5.22, enemyDmgMul: 3.41, enemyTotal: 33, reserveN: 11, bossHp: 6042, bossDmg: 72, bossScale: 2.6,
+        boss: { title: '용암 파수대장', land: '화산 전초지', tint: 0xff5b5b, emissive: 0x6e0d12, accent: '#ff8074', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'mist_canyon', name: '안개 협곡', icon: '🌫️', tier: 4, difficulty: '어려움', terrain: 'ruin', biome: 'ruins',
+        owner: 'abyss', recMin: 6, recMax: 7, x: 148, y: 96, links: ['snow_watch', 'blood_gate', 'abyss'],
+        desc: '짙은 안개가 깔린 북부 협곡 — 심연 제국의 관문.',
+        output: { gold: 48, food: 10, iron: 64 },
+        event: 'none', siege: 2,
+        faction: 'wraith', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 6.11, enemyDmgMul: 3.84, enemyTotal: 35, reserveN: 11, bossHp: 7486, bossDmg: 81, bossScale: 2.66,
+        boss: { title: '안개의 망령대사제', land: '안개 협곡', tint: 0xc77dff, emissive: 0x3d0f66, accent: '#d9a6ff', modelKey: 'SkeletonMage' }
+    },
+    {
+        id: 'temple', name: '불타는 신전', icon: '🔥', tier: 4, difficulty: '매우 어려움', terrain: 'ruin', biome: 'temple',
+        owner: 'flame', recMin: 7, recMax: 8, x: 286, y: 197, links: ['volcano_outpost', 'lava_fort', 'high_bridge'],
+        desc: '심연의 사제단이 타오르는 제단 — 골드 산지.',
+        output: { gold: 78, food: 13, iron: 28 },
+        event: 'none', siege: 2,
+        faction: 'priest', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 7.16, enemyDmgMul: 4.33, enemyTotal: 37, reserveN: 12, bossHp: 9275, bossDmg: 91, bossScale: 2.72,
         boss: { title: '잿빛 학살자', land: '불타는 신전', tint: 0xff9a2e, emissive: 0x6b2e00, accent: '#ffb866', modelKey: 'SkeletonMage' }
     },
     {
-        id: 'canyon', name: '핏빛 협곡', icon: '🩸', tier: 4, difficulty: '매우 어려움', terrain: 'volcano', biome: 'canyon',
-        recMin: 7, recMax: 9, x: 84, y: 118, links: ['ruins', 'fortress', 'temple', 'abyss'],
-        desc: '용암 지대 — 점령 시 광전사 브락 · 폭풍 리나 합류! 다중 부대 집결 권장',
-        output: { gold: 62, food: 13, iron: 59 },
+        id: 'lava_fort', name: '용암 요새', icon: '🛡️', tier: 4, difficulty: '매우 어려움', terrain: 'volcano', biome: 'canyon',
+        owner: 'flame', recMin: 7, recMax: 9, x: 318, y: 228, links: ['temple', 'east_fields', 'volcano_outpost'],
+        desc: '용암이 감도는 화염 군단의 본진 — 점령 시 광전사 브락 · 폭풍 리나 합류!',
+        output: { gold: 84, food: 13, iron: 66 },
         event: 'canyon', siege: 3,
-        faction: 'crimson', enemyMix: { minion: 0.55, warrior: 0.45, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 8.06, enemyDmgMul: 4.69, enemyTotal: 35, reserveN: 14, bossHp: 11780, bossDmg: 99, bossScale: 2.7,
-        boss: { title: '심연의 해골대왕', land: '핏빛 협곡', tint: 0xff3355, emissive: 0x5a0a1e, accent: '#ff6b84', modelKey: 'Skeleton' }
+        faction: 'crimson', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 8.40, enemyDmgMul: 4.89, enemyTotal: 38, reserveN: 12, bossHp: 11491, bossDmg: 102, bossScale: 2.78,
+        boss: { title: '심연의 해골대왕', land: '용암 요새', tint: 0xff3355, emissive: 0x5a0a1e, accent: '#ff6b84', modelKey: 'Skeleton' }
+    },
+    {
+        id: 'blood_gate', name: '핏빛 관문', icon: '🩸', tier: 5, difficulty: '매우 어려움', terrain: 'citadel', biome: 'fort',
+        owner: 'abyss', recMin: 8, recMax: 9, x: 232, y: 86, links: ['mist_canyon', 'abyss', 'volcano_outpost'],
+        desc: '심연 제국의 핏빛 관문 — 마왕성으로 오르는 마지막 길.',
+        output: { gold: 96, food: 18, iron: 78 },
+        event: 'none', siege: 3,
+        faction: 'steel', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 9.84, enemyDmgMul: 5.52, enemyTotal: 40, reserveN: 13, bossHp: 14237, bossDmg: 114, bossScale: 2.84,
+        boss: { title: '핏빛 문지기', land: '핏빛 관문', tint: 0xa9d0ff, emissive: 0x1d3f6e, accent: '#a8d4ff', modelKey: 'Skeleton' }
     },
     {
         id: 'abyss', name: '심연의 마왕성', icon: '👑', tier: 5, difficulty: '최종 결전', terrain: 'citadel', biome: 'abyss',
-        recMin: 9, recMax: 10, x: 262, y: 56, links: ['fortress', 'temple', 'canyon'], final: true,
+        owner: 'abyss', recMin: 9, recMax: 10, x: 188, y: 38, links: ['mist_canyon', 'blood_gate'], final: true,
         desc: '대륙 통일의 최후 결전 — 4개 부대 이상 집결 필수!',
         output: { gold: 180, food: 40, iron: 95 },
         event: 'none', siege: 4,
-        faction: 'abyss', enemyMix: { minion: 0.45, warrior: 0.55, rogue: 0.5, mage: 0.5 },
-        enemyHpMul: 11.88, enemyDmgMul: 6.38, enemyTotal: 41, reserveN: 17, bossHp: 18150, bossDmg: 140, bossScale: 2.95,
+        faction: 'abyss', enemyMix: { minion: 0.5, warrior: 0.5, rogue: 0.6, mage: 0.4 },
+        enemyHpMul: 12.40, enemyDmgMul: 6.58, enemyTotal: 42, reserveN: 13, bossHp: 19455, bossDmg: 135, bossScale: 2.9,
         boss: { title: '심연의 마왕', land: '심연의 마왕성', tint: 0xff3b8e, emissive: 0x520a4a, accent: '#ff7dc4', modelKey: 'Skeleton' }
     }
 ];
 
-export const WORLD_SIZE = { w: 360, h: 500 };
-
-// Enemy roaming squads per hostile town
+// Enemy roaming squads per hostile town (icon/color follow the town's current owning faction)
 export const ENEMY_SQUAD_DEFS = {
-    forest:   { name: '숲 도적 순찰대', icon: '🏹', race: 'bandit' },
-    bridge:   { name: '붉은 해골 통행세조', icon: '🌉', race: 'crimson' },
-    mine:     { name: '강철 해골 채굴대', icon: '⚙️', race: 'steel' },
-    ruins:    { name: '폐허의 망령 순찰대', icon: '🪄', race: 'wraith' },
-    fortress: { name: '요새 강철 수비대', icon: '🛡️', race: 'steel' },
-    temple:   { name: '심연의 사제단', icon: '🔥', race: 'priest' },
-    canyon:   { name: '붉은 해골 약탈대', icon: '👹', race: 'crimson' },
-    abyss:    { name: '심연 친왕 친위대', icon: '💀', race: 'abyss' }
+    forest: { name: '엘프의 숲 수비대', icon: '🏹', race: 'undead' },
+    moss_gate: { name: '이끼 관문 수비대', icon: '⛏️', race: 'undead' },
+    west_bridge: { name: '서부 석교 수비대', icon: '🌉', race: 'undead' },
+    high_bridge: { name: '상류 석교 수비대', icon: '⚓', race: 'undead' },
+    low_bridge: { name: '하류 석교 수비대', icon: '🌉', race: 'undead' },
+    east_fields: { name: '동부 밀밭 수비대', icon: '🔥', race: 'undead' },
+    snow_watch: { name: '설산 망루 수비대', icon: '🏔️', race: 'undead' },
+    volcano_outpost: { name: '화산 전초지 수비대', icon: '🌋', race: 'undead' },
+    mist_canyon: { name: '안개 협곡 수비대', icon: '🪄', race: 'undead' },
+    temple: { name: '불타는 신전 수비대', icon: '🔥', race: 'undead' },
+    lava_fort: { name: '용암 요새 수비대', icon: '👹', race: 'undead' },
+    blood_gate: { name: '핏빛 관문 수비대', icon: '🩸', race: 'undead' },
+    abyss: { name: '심연의 마왕성 수비대', icon: '💀', race: 'undead' }
 };
 
 // ---------- Races (race tinting + stat mods) ----------
@@ -642,14 +766,18 @@ export const CONVERT_POOLS = {
 // ---------- Conscription (📯 징병) pools per town ----------
 export const CONSCRIPT_POOLS = {
     home:     [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'shield' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'mage' }],
-    bridge:   [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'shield' }],
-    ruins:    [{ race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }, { race: '인간', cls: 'sword' }],
     temple:   [{ race: '인간', cls: 'mage' }, { race: '인간', cls: 'shield' }, { race: '드워프', cls: 'shield' }],
     forest:   [{ race: '엘프', cls: 'archer' }, { race: '엘프', cls: 'archer' }, { race: '엘프', cls: 'sword' }],
-    mine:     [{ race: '드워프', cls: 'barbarian' }, { race: '드워프', cls: 'shield' }, { race: '드워프', cls: 'barbarian' }],
-    fortress: [{ race: '인간', cls: 'shield' }, { race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }],
-    canyon:   [{ race: '인간', cls: 'barbarian' }, { race: '오크', cls: 'barbarian' }, { race: '인간', cls: 'mage' }],
-    abyss:    [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }]
+    abyss:    [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }],
+    golden_fields: [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'shield' }],
+    south_port: [{ race: '인간', cls: 'archer' }, { race: '인간', cls: 'sword' }, { race: '인간', cls: 'mage' }],
+    high_bridge: [{ race: '인간', cls: 'sword' }, { race: '인간', cls: 'shield' }, { race: '인간', cls: 'archer' }],
+    low_bridge: [{ race: '인간', cls: 'shield' }, { race: '인간', cls: 'sword' }, { race: '인간', cls: 'archer' }],
+    east_fields: [{ race: '인간', cls: 'sword' }, { race: '오크', cls: 'barbarian' }, { race: '인간', cls: 'archer' }],
+    lava_fort: [{ race: '인간', cls: 'barbarian' }, { race: '오크', cls: 'barbarian' }, { race: '인간', cls: 'mage' }],
+    snow_watch: [{ race: '드워프', cls: 'shield' }, { race: '인간', cls: 'archer' }, { race: '인간', cls: 'sword' }],
+    blood_gate: [{ race: '인간', cls: 'shield' }, { race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }],
+    mist_canyon: [{ race: '인간', cls: 'mage' }, { race: '엘프', cls: 'archer' }, { race: '인간', cls: 'sword' }]
 };
 
 export const SQUAD_DEFAULT_NAMES = { 1: '여명 기사단', 2: '숲의 순찰대', 3: '자유 용병대', 4: '수비대', 5: '선발대', 6: '정찰대', 7: '강습대', 8: '후위대' };

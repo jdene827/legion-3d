@@ -1,17 +1,18 @@
 // ============================================================
-//  LEGION 3D — v4 FQ4 Real-Time World Map engine
-//  Living canvas map: 6 castles/towns, free marching squads
-//  (up to 8), roaming enemy squads + live invasions, collision
-//  triggered 3D battles, castle dispatch training (+EXP/offline),
+//  LEGION 3D — v8 Full-screen Living Continent engine
+//  Painted continent map (assets/art/worldmap-bg.webp), 16 strongholds,
+//  5 rival factions + emergent rebel factions (반란), dynamic Voronoi
+//  territory fills & glowing frontier borders, drag/pinch camera +
+//  minimap, town 민심(order) & rebellions, AI-vs-AI wars, roaming
+//  enemy squads + invasions, dispatch training (+EXP/offline),
 //  speed pill (⏸ / 1× / 2×) and boss-siege readiness.
 // ============================================================
-import { FQ4, WORLD_TOWNS, WORLD_SIZE, ENEMY_SQUAD_DEFS, FACTIONS } from './data.js';
+import { FQ4, WORLD_TOWNS, WORLD_SIZE, ENEMY_SQUAD_DEFS, WORLD_FACTIONS, REBEL_POOL } from './data.js';
 import * as ROSTER from './soldiers.js';
 
 const TOWN_MAP = {};
 WORLD_TOWNS.forEach(function (t) { TOWN_MAP[t.id] = t; });
-const TOWN_MIN_Y = Math.min.apply(null, WORLD_TOWNS.map(function (t) { return t.y; }));
-const TOWN_MAX_Y = Math.max.apply(null, WORLD_TOWNS.map(function (t) { return t.y; }));
+const BG_URL = 'assets/art/worldmap-bg.webp';
 
 const ROAD_LIST = (function () {
     const out = [];
@@ -29,9 +30,6 @@ const ROAD_LIST = (function () {
 
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-// 지도가 작게 그려질 때(거점 드로어 열림 · 짧은 인앱 브라우저) 거점 그림도 같은 비율로 살짝 줄여
-// 이산 거점 이름·배지가 서로 겹치지 않게 한다. (0.7배 아래로는 줄이지 않아 가독성 유지)
-function glyphK(sc) { return clamp((isFinite(sc) ? sc : 1) / 0.62, 0.7, 1); }
 
 // spiderweb route graph: adjacency list + Dijkstra shortest town path
 const ADJ = {};
@@ -64,17 +62,73 @@ function townHops(fromId, toId) {
     return p ? p.length - 1 : 99;
 }
 
+// ---------------- colour helpers ----------------
+function hexToRgbArr(hex) {
+    let h = String(hex || '#888888').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16) || 0;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function hexRgb(hex) { const c = hexToRgbArr(hex); return c[0] + ',' + c[1] + ',' + c[2]; }
+function shadeHex(hex, mul) {
+    const c = hexToRgbArr(hex);
+    return 'rgb(' + clamp(Math.round(c[0] * mul), 0, 255) + ',' + clamp(Math.round(c[1] * mul), 0, 255) + ',' + clamp(Math.round(c[2] * mul), 0, 255) + ')';
+}
+function mixHex(hex, to, t) {
+    const c = hexToRgbArr(hex);
+    const k = clamp(t, 0, 1);
+    return 'rgb(' + Math.round(c[0] + (to - c[0]) * k) + ',' + Math.round(c[1] + (to - c[1]) * k) + ',' + Math.round(c[2] + (to - c[2]) * k) + ')';
+}
+function shiftHue(hex, deg) {
+    const c = hexToRgbArr(hex).map(function (v) { return v / 255; });
+    const max = Math.max(c[0], c[1], c[2]), min = Math.min(c[0], c[1], c[2]);
+    let h = 0, s = 0; const l = (max + min) / 2;
+    if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === c[0]) h = (c[1] - c[2]) / d + (c[1] < c[2] ? 6 : 0);
+        else if (max === c[1]) h = (c[2] - c[0]) / d + 2;
+        else h = (c[0] - c[1]) / d + 4;
+        h /= 6;
+    }
+    h = ((h + deg / 360) % 1 + 1) % 1;
+    function hue2rgb(p, q, t) {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+    }
+    let r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        r = hue2rgb(p, q, h + 1 / 3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1 / 3);
+    }
+    const toHex = function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); };
+    return '#' + toHex(r) + toHex(g) + toHex(b);
+}
+
+const DEFAULT_PATROL_RADIUS = 15;
+const TER_W = 360, TER_H = 480;      // Voronoi ownership grid (1 world unit / cell)
+const TER_REVEAL = 88, TER_FADE = 42; // territory glow fades out beyond this distance from its town
+
 export function createWorldMap(opts) {
     const canvas = opts.canvas;
     const ctx = canvas.getContext('2d');
+    const minimapCanvas = opts.minimap || null;
     let hooks = opts.hooks || {};
     let save = opts.getSave ? opts.getSave() : null;
 
     const W = WORLD_SIZE.w, H = WORLD_SIZE.h;
+    const HOME = TOWN_MAP.home || WORLD_TOWNS[0];
+
     const state = {
         visible: false,
-        scale: 1, offX: 0, offY: 0, dpr: 1,
+        dpr: 1,
         speed: 1,
+        cam: { cx: HOME.x, cy: H / 2, s: 1, minS: 1, maxS: 4, coverS: 1, init: false },
         selectedSquadId: null,
         selectedTownId: null,
         enemies: [],
@@ -92,519 +146,289 @@ export function createWorldMap(opts) {
         floatAcc: {},
         offlineReport: null,
         offlineDone: false,
-        now: 0
+        now: 0,
+        // ---- living continent systems ----
+        territoryDirty: true,
+        territoryVersion: 0,
+        minimapDirty: true,
+        minimapAcc: 0,
+        aiWarTimer: 16,
+        aiMarches: [],
+        aiLock: {},
+        aiSeq: 0,
+        aiWarCount: 0,
+        aiBattleCount: 0,
+        aiCaptureCount: 0,
+        rebellionCount: 0,
+        lastRebellion: null,
+        lastAIEvent: null,
+        orderTick: 0
     };
-    const terrain = document.createElement('canvas');
+
+    // background art (optimized painted continent)
+    const bgImg = new Image();
+    let bgReady = false;
+    bgImg.onload = function () { bgReady = true; state.minimapDirty = true; };
+    bgImg.onerror = function () { bgReady = false; };
+    bgImg.src = BG_URL;
+
+    // territory overlay canvases
+    const terFillCanvas = document.createElement('canvas'); terFillCanvas.width = TER_W; terFillCanvas.height = TER_H;
+    const terFillCtx = terFillCanvas.getContext('2d');
+    const terBorderCanvas = document.createElement('canvas'); terBorderCanvas.width = TER_W; terBorderCanvas.height = TER_H;
+    const terBorderCtx = terBorderCanvas.getContext('2d');
+    const terOverlay = document.createElement('canvas'); terOverlay.width = TER_W * 4; terOverlay.height = TER_H * 4;
+    const terOverlayCtx = terOverlay.getContext('2d');
 
     function nowMs() { return Date.now(); }
     function simNow() { return performance.now(); }
+    function cssW() { return Math.max(160, canvas.width / state.dpr); }
+    function cssH() { return Math.max(160, canvas.height / state.dpr); }
+
+    // ---------------- camera ----------------
+    function clampCamera() {
+        const cw = cssW(), ch = cssH(), s = state.cam.s;
+        const viewW = cw / s, viewH = ch / s;
+        if (viewW >= W) state.cam.cx = W / 2;
+        else state.cam.cx = clamp(state.cam.cx, viewW / 2, W - viewW / 2);
+        if (viewH >= H) state.cam.cy = H / 2;
+        else state.cam.cy = clamp(state.cam.cy, viewH / 2, H - viewH / 2);
+    }
+    function resetCamera() {
+        const cw = cssW(), ch = cssH();
+        state.cam.s = state.cam.coverS || 1;
+        state.cam.cx = HOME.x;
+        state.cam.cy = HOME.y - 40;
+        clampCamera();
+        state.cam.init = true;
+    }
+    function centerOn(wx, wy) {
+        state.cam.cx = wx; state.cam.cy = wy;
+        clampCamera();
+        state.minimapDirty = true;
+    }
+    function zoomAtClient(clientX, clientY, factor) {
+        const rect = canvas.getBoundingClientRect();
+        const sx = clientX - rect.left - cssW() / 2;
+        const sy = clientY - rect.top - cssH() / 2;
+        const s0 = state.cam.s;
+        const ns = clamp(s0 * factor, state.cam.minS, state.cam.maxS);
+        if (ns === s0) return;
+        const wx = state.cam.cx + sx / s0;
+        const wy = state.cam.cy + sy / s0;
+        state.cam.s = ns;
+        state.cam.cx = wx - sx / ns;
+        state.cam.cy = wy - sy / ns;
+        clampCamera();
+        state.minimapDirty = true;
+    }
+    function toScreen(x, y) {
+        const s = state.cam.s;
+        return { x: (x - state.cam.cx) * s + cssW() / 2, y: (y - state.cam.cy) * s + cssH() / 2 };
+    }
+    function clientToMap(cx, cy) {
+        const rect = canvas.getBoundingClientRect();
+        const lx = cx - rect.left, ly = cy - rect.top;
+        const s = state.cam.s;
+        return { x: (lx - cssW() / 2) / s + state.cam.cx, y: (ly - cssH() / 2) / s + state.cam.cy };
+    }
 
     function resize() {
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
         const cw = Math.max(160, Math.round(rect.width) || 390);
-        const ch = Math.max(160, Math.round(rect.height) || 640);
+        const ch = Math.max(160, Math.round(rect.height) || 844);
         state.dpr = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.round(cw * state.dpr);
         canvas.height = Math.round(ch * state.dpr);
-        // 지도 여백: 거점 그림(반지름 21px 원 · 위쪽 상태 배지 · 아래쪽 이름)은 CSS px 고정 크기라
-        // 캔버스가 낮아져도(거점 드로어 열림 · 짧은 인앱 브라우저) 맨 위 심연의 마왕성 배지와
-        // 맨 아래 여명의 성채 이름이 잘리지 않도록 그만큼 패딩을 확보한 뒤 남은 영역에 지도를 맞춘다.
-        const padX = 8;
-        let padTop = 6, padBottom = 6, sc = 1;
-        for (let i = 0; i < 5; i++) {
-            const availW = Math.max(80, cw - padX * 2);
-            const availH = Math.max(80, ch - padTop - padBottom);
-            sc = Math.min(availW / W, availH / H);
-            const gk = glyphK(sc);
-            const nextTop = Math.max(6, Math.ceil(42 * gk + 4 - TOWN_MIN_Y * sc));
-            const nextBottom = Math.max(6, Math.ceil(45 * gk + 4 - (H - TOWN_MAX_Y) * sc));
-            if (nextTop === padTop && nextBottom === padBottom) break;
-            padTop = nextTop; padBottom = nextBottom;
+        const coverS = Math.max(cw / W, ch / H);
+        const containS = Math.min(cw / W, ch / H);
+        state.cam.coverS = coverS;
+        state.cam.minS = Math.min(containS, coverS);
+        state.cam.maxS = coverS * 2.6;
+        if (!state.cam.init) {
+            resetCamera();
+        } else {
+            state.cam.s = clamp(state.cam.s, state.cam.minS, state.cam.maxS);
+            clampCamera();
         }
-        state.scale = sc;
-        state.offX = padX + Math.max(0, (cw - padX * 2) - W * sc) / 2;
-        state.offY = padTop + Math.max(0, (ch - padTop - padBottom) - H * sc) / 2;
-        buildTerrain(cw, ch);
-    }
-
-    function toScreen(x, y) {
-        return { x: state.offX + x * state.scale, y: state.offY + y * state.scale };
-    }
-    function clientToMap(cx, cy) {
-        const rect = canvas.getBoundingClientRect();
-        const lx = cx - rect.left, ly = cy - rect.top;
-        return { x: (lx - state.offX) / state.scale, y: (ly - state.offY) / state.scale };
-    }
-
-    // ---------------- cached painted fantasy war map ----------------
-    // Offscreen 구운 지도(대륙 실루엣·바다 물결·지형·산맥·숲·강·나침반)를 1회에 그려 두고
-    // 매 프레임 drawImage 로 복사한다 (60fps 유지, 모바일 부담 최소).
-    const MAP_RES = 2.4;                          // offscreen px per map unit
-    const MAP_IMG_W = Math.round(W * MAP_RES);
-    const MAP_IMG_H = Math.round(H * MAP_RES);
-    let paintedMap = null;
-
-    // 대륙 해안선 실루엣 (모든 거점을 여유 있게 감싸는 하나의 섬/대륙)
-    const COAST = [
-        [202, 16], [256, 22], [306, 44], [340, 90], [352, 148], [350, 204],
-        [344, 252], [354, 302], [345, 354], [322, 400], [280, 442], [228, 470],
-        [178, 490], [128, 477], [82, 450], [44, 406], [20, 352], [16, 296],
-        [30, 246], [13, 190], [24, 132], [54, 86], [104, 48], [152, 24]
-    ];
-    // 산맥 [cx, cy, count, spread, size, style]  style: 'snow' | 'rock' | 'volcano'
-    const RANGES = [
-        [128, 152, 10, 34, 1.00, 'snow'],
-        [222, 146, 9, 30, 1.04, 'snow'],
-        [36, 168, 5, 18, 0.84, 'snow'],
-        [152, 86, 6, 22, 0.88, 'snow'],
-        [112, 76, 7, 22, 1.00, 'volcano'],
-        [304, 100, 6, 20, 0.96, 'volcano'],
-        [326, 146, 4, 16, 0.86, 'volcano'],
-        [334, 250, 5, 18, 0.82, 'rock'],
-        [244, 252, 5, 16, 0.80, 'rock'],
-        [118, 294, 4, 14, 0.72, 'rock'],
-        [250, 34, 4, 16, 0.80, 'volcano']
-    ];
-    // 숲 군락 [cx, cy, count, spread]
-    const FORESTS = [
-        [68, 356, 30, 36], [118, 404, 15, 22], [44, 290, 10, 18],
-        [232, 286, 9, 18], [300, 420, 12, 20], [338, 388, 6, 13],
-        [120, 358, 7, 14], [206, 190, 5, 12], [150, 460, 8, 14]
-    ];
-
-    function traceSmoothClosed(g, pts) {
-        const n = pts.length;
-        const mx = (pts[n - 1][0] + pts[0][0]) / 2, my = (pts[n - 1][1] + pts[0][1]) / 2;
-        g.beginPath();
-        g.moveTo(mx, my);
-        for (let i = 0; i < n; i++) {
-            const p = pts[i], q = pts[(i + 1) % n];
-            g.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        if (minimapCanvas) {
+            minimapCanvas.width = 152; minimapCanvas.height = 200;
+            state.minimapDirty = true;
         }
-        g.closePath();
     }
 
-    function hashNoise(seed) {
-        let a = seed | 0;
-        return function () {
-            a = (a + 0x6D2B79F5) | 0;
-            let t = Math.imul(a ^ (a >>> 15), 1 | a);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    // 나침반 장미 — 남서쪽 바다 빈 코너에 단정하게
-    function paintCompassRose(g, cx, cy, r) {
-        g.save();
-        g.translate(cx, cy);
-        g.fillStyle = 'rgba(10, 24, 34, 0.55)';
-        g.beginPath(); g.arc(0, 0, r + 5, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#d9b45c'; g.lineWidth = 1.6;
-        g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-        g.strokeStyle = 'rgba(240, 214, 150, 0.55)'; g.lineWidth = 0.8;
-        g.beginPath(); g.arc(0, 0, r - 3.2, 0, Math.PI * 2); g.stroke();
-        // 8-point star
-        for (let k = 0; k < 8; k++) {
-            const long = k % 2 === 0;
-            const len = long ? r - 1.5 : (r - 2) * 0.58;
-            const wdt = long ? r * 0.20 : r * 0.15;
-            const ang = k * Math.PI / 4 - Math.PI / 2;
-            g.save();
-            g.rotate(ang);
-            g.beginPath(); g.moveTo(0, -len); g.lineTo(wdt, 0); g.lineTo(0, 0); g.closePath();
-            g.fillStyle = long ? '#f4de9a' : '#b58f45'; g.fill();
-            g.beginPath(); g.moveTo(0, -len); g.lineTo(-wdt, 0); g.lineTo(0, 0); g.closePath();
-            g.fillStyle = long ? '#9c7a36' : '#71551f'; g.fill();
-            g.restore();
-        }
-        g.fillStyle = '#ffe9ad';
-        g.beginPath(); g.arc(0, 0, 1.8, 0, Math.PI * 2); g.fill();
-        g.font = '900 ' + Math.round(r * 0.5) + 'px Georgia, "Noto Sans KR", serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = '#ffe9ad';
-        g.fillText('N', 0, -r - r * 0.34);
-        g.restore();
-    }
-
-    function buildPaintedMap() {
-        if (paintedMap) return paintedMap;
-        const c = document.createElement('canvas');
-        c.width = MAP_IMG_W; c.height = MAP_IMG_H;
-        const g = c.getContext('2d');
-        g.scale(MAP_RES, MAP_RES);
-        const rng = hashNoise(20261227);
-
-        // ---------- 1) deep coastal sea ----------
-        const sea = g.createLinearGradient(0, 0, 0, H);
-        sea.addColorStop(0, '#0a1e30');
-        sea.addColorStop(0.45, '#103446');
-        sea.addColorStop(1, '#0b2233');
-        g.fillStyle = sea;
-        g.fillRect(0, 0, W, H);
-        // soft lighter water mottling
-        for (let i = 0; i < 60; i++) {
-            const x = rng() * W, y = rng() * H, r = 16 + rng() * 42;
-            g.globalAlpha = 0.05 + rng() * 0.07;
-            g.fillStyle = rng() < 0.5 ? '#2a6a84' : '#0a1a28';
-            g.beginPath(); g.ellipse(x, y, r, r * 0.6, rng() * 3, 0, Math.PI * 2); g.fill();
-        }
-        g.globalAlpha = 1;
-        // bright wave dashes across the water
-        for (let i = 0; i < 190; i++) {
-            const x = rng() * W, y = rng() * H;
-            const w = 2.5 + rng() * 5.5;
-            g.strokeStyle = 'rgba(176, 228, 244, ' + (0.08 + rng() * 0.12) + ')';
-            g.lineWidth = 0.7;
-            g.beginPath(); g.moveTo(x, y);
-            g.quadraticCurveTo(x + w / 2, y - 1.5 - rng(), x + w, y);
-            g.stroke();
-        }
-
-        // ---------- 2) coastal shelf contour rings (layered shallow water) ----------
-        const shelf = [[22, 'rgba(70, 160, 186, 0.14)'], [14, 'rgba(96, 186, 208, 0.20)'], [7.5, 'rgba(132, 214, 228, 0.26)'], [3, 'rgba(180, 232, 236, 0.34)']];
-        shelf.forEach(function (sh) {
-            traceSmoothClosed(g, COAST);
-            g.strokeStyle = sh[1];
-            g.lineWidth = sh[0];
-            g.lineJoin = 'round';
-            g.stroke();
+    // ---------------- factions / ownership / order ----------------
+    function normalizeWorld() {
+        if (!save) return null;
+        if (!save.worldFactions || typeof save.worldFactions !== 'object') save.worldFactions = {};
+        const sf = save.worldFactions;
+        if (!sf.owner || typeof sf.owner !== 'object') sf.owner = {};
+        if (!sf.order || typeof sf.order !== 'object') sf.order = {};
+        if (!Array.isArray(sf.dynamic)) sf.dynamic = [];
+        if (typeof sf.seq !== 'number') sf.seq = 0;
+        if (!Array.isArray(save.captured)) save.captured = ['home'];
+        WORLD_TOWNS.forEach(function (t) {
+            const isPlayer = save.captured.indexOf(t.id) !== -1;
+            if (isPlayer) sf.owner[t.id] = 'player';
+            else if (!sf.owner[t.id] || sf.owner[t.id] === 'player') sf.owner[t.id] = t.owner || 'emerald';
+            if (typeof sf.order[t.id] !== 'number' || !isFinite(sf.order[t.id])) sf.order[t.id] = 100;
+            if (t.id === 'home') { sf.owner[t.id] = 'player'; sf.order[t.id] = 100; }
         });
-
-        // ---------- 3) continent landmass ----------
-        traceSmoothClosed(g, COAST);
-        g.save();
-        g.clip();
-
-        const land = g.createLinearGradient(0, 0, 0, H);
-        land.addColorStop(0, '#5e6450');
-        land.addColorStop(0.3, '#7c7d58');
-        land.addColorStop(0.58, '#87845c');
-        land.addColorStop(0.78, '#7e8154');
-        land.addColorStop(1, '#6e7a4c');
-        g.fillStyle = land;
-        g.fillRect(0, 0, W, H);
-
-        // parchment grain + aged blotches
-        for (let i = 0; i < 70; i++) {
-            const x = rng() * W, y = rng() * H, r = 14 + rng() * 46;
-            g.globalAlpha = 0.06 + rng() * 0.09;
-            g.fillStyle = rng() < 0.5 ? '#d6c890' : '#3e3a2a';
-            g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rng() * 0.5), rng() * 3, 0, Math.PI * 2); g.fill();
+        return sf;
+    }
+    function getFaction(id) {
+        if (!id) return WORLD_FACTIONS[0];
+        for (let i = 0; i < WORLD_FACTIONS.length; i++) if (WORLD_FACTIONS[i].id === id) return WORLD_FACTIONS[i];
+        const dyn = (save && save.worldFactions && save.worldFactions.dynamic) || [];
+        for (let i = 0; i < dyn.length; i++) if (dyn[i].id === id) return dyn[i];
+        return WORLD_FACTIONS[0];
+    }
+    function ownerOf(townId) {
+        if (!save) return 'emerald';
+        if (townId === 'home') return 'player';
+        if (save.captured.indexOf(townId) !== -1) return 'player';
+        const sf = save.worldFactions;
+        if (sf && sf.owner && sf.owner[townId]) return sf.owner[townId];
+        const t = TOWN_MAP[townId];
+        return t ? (t.owner || 'emerald') : 'emerald';
+    }
+    function orderOf(townId) {
+        const sf = save && save.worldFactions;
+        const v = sf && sf.order ? sf.order[townId] : undefined;
+        return typeof v === 'number' && isFinite(v) ? v : 100;
+    }
+    function setTownOwner(townId, factionId, o) {
+        if (!save || !TOWN_MAP[townId]) return false;
+        const sf = normalizeWorld();
+        if (factionId === 'player') {
+            if (save.captured.indexOf(townId) === -1) save.captured.push(townId);
+        } else {
+            const idx = save.captured.indexOf(townId);
+            if (idx !== -1 && townId !== 'home') save.captured.splice(idx, 1);
         }
-        g.globalAlpha = 1;
-        for (let i = 0; i < 1500; i++) {
-            const x = rng() * W, y = rng() * H;
-            g.fillStyle = rng() < 0.5 ? 'rgba(52, 46, 30, 0.18)' : 'rgba(238, 226, 178, 0.14)';
-            g.beginPath(); g.arc(x, y, 0.25 + rng() * 0.7, 0, Math.PI * 2); g.fill();
-        }
+        sf.owner[townId] = factionId;
+        if (o && typeof o.order === 'number') sf.order[townId] = clamp(o.order, 0, 100);
+        state.territoryDirty = true;
+        state.minimapDirty = true;
+        syncEnemies();
+        return true;
+    }
+    function factionTownCounts() {
+        const counts = {};
+        WORLD_TOWNS.forEach(function (t) {
+            const o = ownerOf(t.id);
+            counts[o] = (counts[o] || 0) + 1;
+        });
+        return counts;
+    }
 
-        // regional land tints (clipped to continent)
-        function tint(cx, cy, r, inner, outer) {
-            const rg = g.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
-            rg.addColorStop(0, inner);
-            rg.addColorStop(1, outer);
-            g.fillStyle = rg;
-            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-        }
-        // grassy lowlands
-        tint(180, 436, 96, 'rgba(118, 152, 74, 0.62)', 'rgba(118, 152, 74, 0)');
-        tint(70, 356, 94, 'rgba(88, 138, 72, 0.68)', 'rgba(88, 138, 72, 0)');
-        tint(176, 344, 70, 'rgba(122, 150, 80, 0.42)', 'rgba(122, 150, 80, 0)');
-        tint(132, 402, 62, 'rgba(132, 156, 82, 0.5)', 'rgba(132, 156, 82, 0)');
-        // rocky highlands (slate)
-        tint(300, 336, 80, 'rgba(132, 124, 108, 0.66)', 'rgba(132, 124, 108, 0)');
-        tint(180, 218, 82, 'rgba(128, 122, 112, 0.6)', 'rgba(128, 122, 112, 0)');
-        tint(72, 232, 78, 'rgba(112, 116, 122, 0.58)', 'rgba(112, 116, 122, 0)');
-        // volcanic ash zone — 불타는 신전 · 핏빛 협곡 · 심연의 마왕성
-        tint(300, 190, 92, 'rgba(92, 56, 46, 0.8)', 'rgba(92, 56, 46, 0)');
-        tint(84, 116, 96, 'rgba(84, 44, 40, 0.84)', 'rgba(84, 44, 40, 0)');
-        tint(262, 56, 128, 'rgba(46, 28, 58, 0.9)', 'rgba(46, 28, 58, 0)');
-        tint(262, 56, 64, 'rgba(132, 36, 92, 0.5)', 'rgba(132, 36, 92, 0)');
-        tint(84, 116, 42, 'rgba(196, 82, 38, 0.34)', 'rgba(196, 82, 38, 0)');
-        tint(300, 190, 40, 'rgba(208, 92, 44, 0.3)', 'rgba(208, 92, 44, 0)');
-
-        // rolling contour lines (hand-drawn ink feel)
-        for (let i = 0; i < 22; i++) {
-            const cx = 30 + rng() * (W - 60), cy = 40 + rng() * (H - 80);
-            const rx = 14 + rng() * 34, ry = 8 + rng() * 20;
-            g.strokeStyle = 'rgba(46, 36, 20, ' + (0.10 + rng() * 0.1) + ')';
-            g.lineWidth = 0.7;
-            g.beginPath();
-            for (let k = 0; k <= 26; k++) {
-                const a = (k / 26) * Math.PI * 2;
-                const wob = 1 + 0.16 * Math.sin(a * 3 + i) + 0.08 * Math.sin(a * 5 + i * 2.1);
-                const x = cx + Math.cos(a) * rx * wob, y = cy + Math.sin(a) * ry * wob;
-                if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    // ---------------- Voronoi territory overlay ----------------
+    function rebuildTerritory() {
+        state.territoryDirty = false;
+        state.territoryVersion++;
+        const n = WORLD_TOWNS.length;
+        const cellOwner = new Array(TER_W * TER_H);
+        const cellAlpha = new Float32Array(TER_W * TER_H);
+        const fRgb = {};
+        function rgbOf(id) { if (!fRgb[id]) fRgb[id] = hexToRgbArr(getFaction(id).color); return fRgb[id]; }
+        for (let gy = 0; gy < TER_H; gy++) {
+            const wy = (gy + 0.5) * H / TER_H;
+            for (let gx = 0; gx < TER_W; gx++) {
+                const wx = (gx + 0.5) * W / TER_W;
+                let bi = -1, bd = 1e9;
+                for (let i = 0; i < n; i++) {
+                    const t = WORLD_TOWNS[i];
+                    const dx = wx - t.x, dy = wy - t.y;
+                    const d = Math.sqrt(dx * dx + dy * dy);
+                    if (d < bd) { bd = d; bi = i; }
+                }
+                if (bi < 0) continue;
+                const a = clamp((TER_REVEAL - bd) / TER_FADE, 0, 1);
+                if (a <= 0.02) continue;
+                const idx = gy * TER_W + gx;
+                cellOwner[idx] = ownerOf(WORLD_TOWNS[bi].id);
+                cellAlpha[idx] = a;
             }
-            g.closePath(); g.stroke();
         }
-
-        // ---------- 4) mountain ranges (layered hand-painted peaks) ----------
-        function paintPeak(x, y, s, style) {
-            // shadow base
-            g.fillStyle = 'rgba(20, 16, 22, 0.3)';
-            g.beginPath(); g.ellipse(x + s * 0.18, y + s * 0.62, s * 1.05, s * 0.32, 0, 0, Math.PI * 2); g.fill();
-            if (style === 'volcano') {
-                // dark basalt cone with glowing crater
-                g.fillStyle = '#3a2a30';
-                g.beginPath(); g.moveTo(x - s * 1.0, y + s * 0.66); g.lineTo(x - s * 0.22, y - s * 0.95); g.lineTo(x + s * 0.22, y - s * 0.95); g.lineTo(x + s * 1.0, y + s * 0.66); g.closePath(); g.fill();
-                g.fillStyle = '#523a40';
-                g.beginPath(); g.moveTo(x - s * 1.0, y + s * 0.66); g.lineTo(x - s * 0.22, y - s * 0.95); g.lineTo(x - s * 0.02, y - s * 0.95); g.lineTo(x - s * 0.34, y + s * 0.66); g.closePath(); g.fill();
-                const gl = g.createRadialGradient(x, y - s * 0.92, 0.5, x, y - s * 0.92, s * 0.9);
-                gl.addColorStop(0, 'rgba(255, 190, 96, 0.95)');
-                gl.addColorStop(0.35, 'rgba(255, 96, 40, 0.65)');
-                gl.addColorStop(1, 'rgba(255, 70, 20, 0)');
-                g.fillStyle = gl;
-                g.beginPath(); g.arc(x, y - s * 0.92, s * 0.9, 0, Math.PI * 2); g.fill();
-                g.strokeStyle = 'rgba(255, 132, 60, 0.85)'; g.lineWidth = 0.8;
-                g.beginPath(); g.moveTo(x - s * 0.1, y - s * 0.86); g.lineTo(x - s * 0.22, y - s * 0.3); g.lineTo(x - s * 0.08, y + s * 0.1); g.stroke();
-            } else {
-                const rock = style === 'snow' ? '#6e6a72' : '#7a7268';
-                const lit = style === 'snow' ? '#a9a6ae' : '#a89e8c';
-                const dark = style === 'snow' ? '#4a4752' : '#514a44';
-                // right (shadow) face
-                g.fillStyle = dark;
-                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s, y + s * 0.66); g.closePath(); g.fill();
-                // left (lit) face
-                g.fillStyle = rock;
-                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x - s * 0.12, y + s * 0.66); g.closePath(); g.fill();
-                // ridge highlight
-                g.fillStyle = lit;
-                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x - s * 0.34, y + s * 0.66); g.closePath(); g.fill();
-                g.strokeStyle = 'rgba(32, 28, 24, 0.55)'; g.lineWidth = 0.8;
-                g.beginPath(); g.moveTo(x - s, y + s * 0.66); g.lineTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s, y + s * 0.66); g.stroke();
-                if (style === 'snow') {
-                    g.fillStyle = '#f1eee6';
-                    g.beginPath(); g.moveTo(x + s * 0.06, y - s * 1.02); g.lineTo(x + s * 0.34, y - s * 0.36); g.lineTo(x + s * 0.14, y - s * 0.48); g.lineTo(x + s * 0.02, y - s * 0.3); g.lineTo(x - s * 0.1, y - s * 0.5); g.lineTo(x - s * 0.24, y - s * 0.38); g.closePath(); g.fill();
+        const fImg = terFillCtx.createImageData(TER_W, TER_H);
+        const fd = fImg.data;
+        const bImg = terBorderCtx.createImageData(TER_W, TER_H);
+        const bd = bImg.data;
+        for (let gy = 0; gy < TER_H; gy++) {
+            for (let gx = 0; gx < TER_W; gx++) {
+                const idx = gy * TER_W + gx;
+                const ow = cellOwner[idx];
+                if (!ow) continue;
+                const rgb = rgbOf(ow);
+                const p = idx * 4;
+                fd[p] = rgb[0]; fd[p + 1] = rgb[1]; fd[p + 2] = rgb[2];
+                fd[p + 3] = Math.round(cellAlpha[idx] * 92);
+                if (cellAlpha[idx] > 0.30) {
+                    let border = false;
+                    if (gx + 1 < TER_W) { const j = idx + 1; if (cellOwner[j] && cellOwner[j] !== ow && cellAlpha[j] > 0.30) border = true; }
+                    if (!border && gy + 1 < TER_H) { const j = idx + TER_W; if (cellOwner[j] && cellOwner[j] !== ow && cellAlpha[j] > 0.30) border = true; }
+                    if (border) {
+                        bd[p] = Math.min(255, Math.round(rgb[0] * 0.9 + 24));
+                        bd[p + 1] = Math.min(255, Math.round(rgb[1] * 0.9 + 24));
+                        bd[p + 2] = Math.min(255, Math.round(rgb[2] * 0.9 + 24));
+                        bd[p + 3] = 255;
+                    }
                 }
             }
         }
-        RANGES.forEach(function (rg) {
-            const cx = rg[0], cy = rg[1], n = rg[2], spread = rg[3], size = rg[4], style = rg[5];
-            const list = [];
-            for (let i = 0; i < n; i++) {
-                const a = (i * 2.399) % (Math.PI * 2);
-                const r = spread * Math.sqrt((i + 0.4) / n);
-                list.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.62, s: (6.4 + (i % 3) * 2.4 + rng() * 2) * size });
-            }
-            list.sort(function (p, q) { return p.y - q.y; });
-            list.forEach(function (pk) { paintPeak(pk.x, pk.y, pk.s, style); });
-        });
-
-        // ---------- 5) forest canopy clusters ----------
-        function paintForest(cx, cy, n, spread) {
-            const list = [];
-            for (let i = 0; i < n; i++) {
-                const a = (i * 2.17) % (Math.PI * 2);
-                const r = spread * Math.sqrt((i + 0.5) / n);
-                list.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.72, r: 3.2 + rng() * 1.9 });
-            }
-            list.sort(function (a, b) { return a.y - b.y; });
-            list.forEach(function (tr) {
-                g.fillStyle = 'rgba(16, 28, 18, 0.34)';
-                g.beginPath(); g.ellipse(tr.x + 0.9, tr.y + 1.5, tr.r * 1.05, tr.r * 0.8, 0, 0, Math.PI * 2); g.fill();
-                g.fillStyle = '#2c5a38';
-                g.beginPath(); g.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); g.fill();
-                g.fillStyle = '#3b7446';
-                g.beginPath(); g.arc(tr.x - 0.5, tr.y - 0.6, tr.r * 0.72, 0, Math.PI * 2); g.fill();
-                g.fillStyle = '#63a163';
-                g.beginPath(); g.arc(tr.x - tr.r * 0.3, tr.y - tr.r * 0.36, tr.r * 0.34, 0, Math.PI * 2); g.fill();
-            });
-        }
-        FORESTS.forEach(function (f) { paintForest(f[0], f[1], f[2], f[3]); });
-
-        // ---------- 6) winding shimmering river + stone bridge at 황혼의 다리 ----------
-        function riverPath() {
-            g.beginPath();
-            g.moveTo(112, 20);
-            g.bezierCurveTo(138, 96, 156, 178, 160, 248);
-            g.bezierCurveTo(163, 294, 168, 320, 178, 344);
-            g.bezierCurveTo(190, 378, 196, 420, 224, 494);
-        }
-        g.lineCap = 'round'; g.lineJoin = 'round';
-        riverPath(); g.strokeStyle = 'rgba(18, 36, 44, 0.85)'; g.lineWidth = 15; g.stroke();
-        riverPath(); g.strokeStyle = '#2f7ea6'; g.lineWidth = 10.5; g.stroke();
-        riverPath(); g.strokeStyle = '#4b9fc4'; g.lineWidth = 6; g.stroke();
-        g.save();
-        g.setLineDash([7, 8]);
-        riverPath(); g.strokeStyle = 'rgba(206, 242, 255, 0.65)'; g.lineWidth = 1.6; g.stroke();
-        g.restore();
-
-        // stone bridge across the river at 황혼의 다리 (178, 344) — deck spans wider than the medallion so both ends show
-        (function paintStoneBridge() {
-            const bx = 178, by = 344;
-            g.save();
-            // arch shadow on the water
-            g.strokeStyle = 'rgba(12, 22, 30, 0.7)'; g.lineWidth = 4;
-            g.beginPath(); g.moveTo(bx - 21, by + 2); g.lineTo(bx + 21, by + 2); g.stroke();
-            // deck slab
-            g.fillStyle = '#c9b088';
-            g.fillRect(bx - 24, by - 5.5, 48, 9);
-            g.fillStyle = '#8f7448';
-            g.fillRect(bx - 24, by + 1.6, 48, 2.4);
-            g.fillStyle = '#eddab4';
-            g.fillRect(bx - 24, by - 5.5, 48, 1.4);
-            // arch openings peeking out on either side of medallion
-            g.fillStyle = 'rgba(20, 34, 44, 0.9)';
-            [-1, 1].forEach(function (sx) {
-                g.beginPath();
-                g.moveTo(bx + sx * 23, by + 3.5);
-                g.quadraticCurveTo(bx + sx * 18.5, by - 2.5, bx + sx * 14, by + 3.5);
-                g.closePath(); g.fill();
-            });
-            // parapet posts
-            g.fillStyle = '#e6d2a8';
-            [-1, 1].forEach(function (sx) {
-                g.fillRect(bx + sx * 23.6 - 1.6, by - 9.5, 3.2, 6.5);
-                g.fillRect(bx + sx * 19.4 - 1.4, by - 9.0, 2.8, 5.5);
-                g.fillRect(bx + sx * 15.4 - 1.2, by - 8.2, 2.4, 4.2);
-            });
-            g.strokeStyle = 'rgba(70, 50, 26, 0.8)'; g.lineWidth = 0.7;
-            g.strokeRect(bx - 24, by - 5.5, 48, 9);
-            g.restore();
-        })();
-
-        // inner coast shadow + sand rim (drawn inside the clip so only land side shows)
-        traceSmoothClosed(g, COAST);
-        g.strokeStyle = 'rgba(20, 16, 12, 0.4)'; g.lineWidth = 12; g.stroke();
-        traceSmoothClosed(g, COAST);
-        g.strokeStyle = 'rgba(226, 206, 150, 0.5)'; g.lineWidth = 2.2; g.stroke();
-
-        // ---------- 7) roads (dotted trade routes) ----------
-        ROAD_LIST.forEach(function (r) {
-            const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
-            const dx = b.x - a.x, dy = b.y - a.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const bend = len * 0.08;
-            const mx = (a.x + b.x) / 2 + (-dy / len) * bend, my = (a.y + b.y) / 2 + (dx / len) * bend;
-            g.save();
-            g.lineCap = 'round';
-            g.strokeStyle = 'rgba(40, 30, 16, 0.42)'; g.lineWidth = 4.2;
-            g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
-            g.strokeStyle = 'rgba(248, 226, 170, 0.82)'; g.lineWidth = 1.7;
-            g.setLineDash([5, 5]);
-            g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
-            g.restore();
-        });
-        g.setLineDash([]);
-
-        // subtle parchment edge burn inside land
-        const burn = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 320);
-        burn.addColorStop(0, 'rgba(0,0,0,0)');
-        burn.addColorStop(1, 'rgba(24, 16, 8, 0.42)');
-        g.fillStyle = burn;
-        g.fillRect(0, 0, W, H);
-        g.restore();   // end land clip
-
-        // ---------- 8) cartouche & compass rose in unused sea corners ----------
-        paintCompassRose(g, 30, 462, 15);
-        // small decorative scroll in bottom-right sea corner
-        g.save();
-        g.translate(330, 468);
-        g.strokeStyle = 'rgba(226, 190, 120, 0.55)'; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(-15, -5); g.lineTo(15, -5); g.lineTo(15, 5); g.lineTo(-15, 5); g.closePath(); g.stroke();
-        g.fillStyle = 'rgba(226, 190, 120, 0.7)';
-        g.font = '700 5.6px "Noto Sans KR", Georgia, serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('여명의 왕국', 0, 0.6);
-        g.restore();
-
-        paintedMap = c;
-        return c;
-    }
-
-    // brass corner ornament
-    function drawCornerOrnament(g, x, y, dx, dy, s) {
-        g.save();
-        g.translate(x, y);
-        g.scale(dx, dy);
-        g.strokeStyle = 'rgba(246, 222, 160, 0.9)'; g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(0, s); g.lineTo(s, s); g.lineTo(s, 0); g.stroke();
-        g.fillStyle = 'rgba(246, 222, 160, 0.95)';
-        g.beginPath(); g.moveTo(s * 0.42, s * 0.42 - 3); g.lineTo(s * 0.42 + 3, s * 0.42); g.lineTo(s * 0.42, s * 0.42 + 3); g.lineTo(s * 0.42 - 3, s * 0.42); g.closePath(); g.fill();
-        g.restore();
-    }
-    function roundedClip(g, x, y, w, h, r) {
-        g.beginPath();
-        g.moveTo(x + r, y);
-        g.arcTo(x + w, y, x + w, y + h, r);
-        g.arcTo(x + w, y + h, x, y + h, r);
-        g.arcTo(x, y + h, x, y, r);
-        g.arcTo(x, y, x + w, y, r);
-        g.closePath();
-    }
-
-    function buildTerrain(cw, ch) {
-        terrain.width = Math.round(cw * state.dpr);
-        terrain.height = Math.round(ch * state.dpr);
-        const g = terrain.getContext('2d');
-        g.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-        g.clearRect(0, 0, cw, ch);
-        // deep-sea backdrop behind the map sheet
-        const bg = g.createLinearGradient(0, 0, 0, ch);
-        bg.addColorStop(0, '#081a28');
-        bg.addColorStop(0.5, '#0d2a3a');
-        bg.addColorStop(1, '#071420');
-        g.fillStyle = bg;
-        g.fillRect(0, 0, cw, ch);
-
-        const mapW = W * state.scale, mapH = H * state.scale;
-        const img = buildPaintedMap();
-        g.save();
-        roundedClip(g, state.offX, state.offY, mapW, mapH, 8);
-        g.clip();
-        g.drawImage(img, state.offX, state.offY, mapW, mapH);
-        g.restore();
-
-        // decorative brass / gold border frame inside the canvas
-        const inset = 3.5;
-        const frameGrad = g.createLinearGradient(0, 0, cw, ch);
-        frameGrad.addColorStop(0, '#f6dc96');
-        frameGrad.addColorStop(0.28, '#b88a3a');
-        frameGrad.addColorStop(0.55, '#f0d28a');
-        frameGrad.addColorStop(0.8, '#8a6428');
-        frameGrad.addColorStop(1, '#e8c67c');
-        g.save();
-        roundedClip(g, inset, inset, cw - inset * 2, ch - inset * 2, 9);
-        g.strokeStyle = frameGrad; g.lineWidth = 2.2; g.stroke();
-        roundedClip(g, inset + 3.2, inset + 3.2, cw - (inset + 3.2) * 2, ch - (inset + 3.2) * 2, 7);
-        g.strokeStyle = 'rgba(255, 236, 180, 0.28)'; g.lineWidth = 0.9; g.stroke();
-        g.restore();
-        drawCornerOrnament(g, inset + 1.5, inset + 1.5, 1, 1, 9);
-        drawCornerOrnament(g, cw - inset - 1.5, inset + 1.5, -1, 1, 9);
-        drawCornerOrnament(g, inset + 1.5, ch - inset - 1.5, 1, -1, 9);
-        drawCornerOrnament(g, cw - inset - 1.5, ch - inset - 1.5, -1, -1, 9);
-
-        // soft vignette over the canvas edges
-        const vg = g.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.42, cw / 2, ch / 2, Math.max(cw, ch) * 0.78);
-        vg.addColorStop(0, 'rgba(0,0,0,0)');
-        vg.addColorStop(1, 'rgba(0,0,0,0.42)');
-        g.fillStyle = vg;
-        g.fillRect(0, 0, cw, ch);
+        terFillCtx.putImageData(fImg, 0, 0);
+        terBorderCtx.putImageData(bImg, 0, 0);
+        const ow2 = TER_W * 4, oh2 = TER_H * 4;
+        terOverlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+        terOverlayCtx.clearRect(0, 0, ow2, oh2);
+        terOverlayCtx.imageSmoothingEnabled = true;
+        terOverlayCtx.drawImage(terFillCanvas, 0, 0, ow2, oh2);
+        terOverlayCtx.save();
+        try { terOverlayCtx.filter = 'blur(4px)'; } catch (e) {}
+        terOverlayCtx.globalAlpha = 0.6;
+        terOverlayCtx.drawImage(terBorderCanvas, 0, 0, ow2, oh2);
+        try { terOverlayCtx.filter = 'none'; } catch (e) {}
+        terOverlayCtx.globalAlpha = 0.92;
+        terOverlayCtx.drawImage(terBorderCanvas, 0, 0, ow2, oh2);
+        terOverlayCtx.restore();
+        state.minimapDirty = true;
     }
 
     // ---------------- save sync ----------------
-    function setSave(s) { save = s; }
+    function setSave(s) { save = s; normalizeWorld(); state.territoryDirty = true; state.minimapDirty = true; }
 
     function syncEnemies() {
         if (!save) return;
+        normalizeWorld();
         if (!state.enemies) state.enemies = [];
-        state.enemies = state.enemies.filter(function (e) { return save.captured.indexOf(e.townId) === -1; });
+        state.enemies = state.enemies.filter(function (e) { return ownerOf(e.townId) !== 'player'; });
         WORLD_TOWNS.forEach(function (t) {
-            if (t.start || save.captured.indexOf(t.id) !== -1) return;
-            if (state.enemies.some(function (e) { return e.townId === t.id; })) return;
-            const def = ENEMY_SQUAD_DEFS[t.id] || { name: t.name + ' 수비대', icon: '💀' };
-            state.enemies.push({
-                id: 'e_' + t.id, townId: t.id, name: def.name, icon: def.icon || '💀',
-                tier: t.tier, homeX: t.x, homeY: t.y,
-                pos: { x: t.x + (t.x < 180 ? 16 : -16), y: t.y + 14 },
-                state: 'patrol', patrol: null, nextPatrolAt: 0,
-                invTownId: null, invStartAt: 0, immuneUntil: 0, respawnAt: 0,
-                path: null, pathIdx: 0,
-                facing: 0
-            });
+            if (ownerOf(t.id) === 'player') return;
+            const owner = ownerOf(t.id);
+            const f = getFaction(owner);
+            const def = ENEMY_SQUAD_DEFS[t.id] || { name: t.name + ' 수비대', icon: f.emblem || '💀', race: 'undead' };
+            let e = state.enemies.find(function (x) { return x.townId === t.id; });
+            const nm = f.name + ' ' + t.name + ' 수비대';
+            const hx = t.x + (t.x < 180 ? 24 : -24), hy = t.y - 14;
+            if (!e) {
+                e = {
+                    id: 'e_' + t.id, townId: t.id, factionId: owner, name: nm, icon: f.emblem || def.icon || '💀', race: def.race || 'undead',
+                    tier: t.tier, homeX: hx, homeY: hy,
+                    pos: { x: hx, y: hy },
+                    state: 'patrol', patrol: null, nextPatrolAt: 0,
+                    invTownId: null, invStartAt: 0, immuneUntil: 0, respawnAt: 0,
+                    path: null, pathIdx: 0,
+                    facing: 0
+                };
+                state.enemies.push(e);
+            } else {
+                e.factionId = owner;
+                e.icon = f.emblem || e.icon;
+                e.name = nm;
+                e.tier = t.tier;
+                if (e.state !== 'invade' && !e.respawnAt) { e.homeX = hx; e.homeY = hy; }
+            }
         });
     }
 
@@ -652,7 +476,6 @@ export function createWorldMap(opts) {
         if (hooks.onToast) hooks.onToast((sq ? '⚠ ' + sq.id + '부대는 ' : '⚠ ') + '영웅이 없어 전투 불가! 본진으로 이동해 영웅을 배치하세요');
         if (hooks.onBlocked) hooks.onBlocked({ reason: 'no_hero', squadId: sq ? sq.id : null });
     }
-    // 영웅 없는 부대가 적 부대와 충돌했을 때: 전투 없이 뒤로 튕겨 세우고 안내 (매 프레임 반복 방지)
     function bounceFromEnemy(sq, e) {
         const t = nowMs();
         const dx = sq.pos.x - e.pos.x, dy = sq.pos.y - e.pos.y;
@@ -668,9 +491,8 @@ export function createWorldMap(opts) {
             toastsHeroBlocked(sq);
         }
     }
-    // 영웅 없는 부대가 적 거점에 도착했을 때: 전투 없이 거점 밖으로 물러나게 한다
     function bounceFromEnemyTown(sq, town) {
-        const home = TOWN_MAP.home || town;
+        const home = HOME;
         let dx = home.x - town.x, dy = home.y - town.y;
         let d = Math.hypot(dx, dy);
         if (d < 0.001) { dx = 0; dy = 1; d = 1; }
@@ -711,11 +533,11 @@ export function createWorldMap(opts) {
     }
 
     function rallyPoint(town, idx) {
-        const home = TOWN_MAP.home;
+        const home = HOME;
         const baseAng = Math.atan2(home.y - town.y, home.x - town.x);
-        const ang = baseAng + (idx - 2) * 0.42;
-        const r = 34 + (idx % 2) * 6;
-        return { x: clamp(town.x + Math.cos(ang) * r, 16, W - 16), y: clamp(town.y + Math.sin(ang) * r, 16, H - 16) };
+        const ang = baseAng + (idx - 2) * 0.52;
+        const r = 22 + (idx % 2) * 5;
+        return { x: clamp(town.x + Math.cos(ang) * r, 14, W - 14), y: clamp(town.y + Math.sin(ang) * r, 14, H - 14) };
     }
 
     function orderMarch(squadId, x, y, townId, rallyTownId) {
@@ -724,7 +546,7 @@ export function createWorldMap(opts) {
         if (!ROSTER.squadAlive(save, squadId).length) return false;
         sq.dispatchTown = null;
         sq.dispatchSince = 0;
-        sq.target = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };
+        sq.target = { x: clamp(x, 10, W - 10), y: clamp(y, 10, H - 10) };
         sq.destTown = townId || null;
         sq.rallyTown = townId ? null : (rallyTownId || null);
         sq.state = 'march';
@@ -734,7 +556,7 @@ export function createWorldMap(opts) {
     }
 
     function dispatchSquad(squadId, townId) {
-        if (save.captured.indexOf(townId) === -1) return false;
+        if (ownerOf(townId) !== 'player') return false;
         const sq = ROSTER.getSquad(save, squadId);
         const t = TOWN_MAP[townId];
         if (!sq || !t) return false;
@@ -754,7 +576,7 @@ export function createWorldMap(opts) {
         sq.pos.x = rp.x; sq.pos.y = rp.y;
         sq.trail = [];
         if (hooks.onChange) hooks.onChange();
-        if (hooks.onToast) hooks.onToast('🛡 ' + squadId + '부대 · ' + sq.name + ' → ' + t.icon + ' ' + t.name + ' 파견 수련 (병사당 +' + Math.round(trainRate(t) * 3600) + ' EXP/h · 산출 +25%)');
+        if (hooks.onToast) hooks.onToast('🛡 ' + squadId + '부대 · ' + sq.name + ' → ' + t.icon + ' ' + t.name + ' 파견 수련 (병사당 +' + Math.round(trainRate(t) * 3600) + ' EXP/h · 민심 회복)');
         return true;
     }
 
@@ -785,7 +607,7 @@ export function createWorldMap(opts) {
 
     function assaultTown(townId, preferSquadId) {
         const t = TOWN_MAP[townId];
-        if (!t || save.captured.indexOf(townId) !== -1) return false;
+        if (!t || ownerOf(townId) === 'player') return false;
         let sqs = townSquads(townId);
         if (preferSquadId && sqs.some(function (q) { return q.id === preferSquadId; })) {
             sqs = [sqs.find(function (q) { return q.id === preferSquadId; })].concat(sqs.filter(function (q) { return q.id !== preferSquadId; }));
@@ -810,7 +632,7 @@ export function createWorldMap(opts) {
         const e = state.enemies.find(function (x) { return x.id === enemySquadId; });
         if (!e || e.respawnAt) return false;
         const near = aliveSquads().filter(function (q) {
-            return !q.dispatchTown && dist(q.pos.x, q.pos.y, e.pos.x, e.pos.y) <= 46;
+            return !q.dispatchTown && dist(q.pos.x, q.pos.y, e.pos.x, e.pos.y) <= 40;
         });
         const pref = preferSquadId || state.selectedSquadId;
         near.sort(function (a, b) {
@@ -850,7 +672,6 @@ export function createWorldMap(opts) {
     function enemyById(id) { return state.enemies.find(function (e) { return e.id === id; }); }
 
     function onBattleStart(params) {
-        // called by index when a battle actually starts (before world.hide())
         if (params && params.enemySquadId) {
             const e = enemyById(params.enemySquadId);
             if (e) e.inBattle = true;
@@ -864,7 +685,7 @@ export function createWorldMap(opts) {
         const now = nowMs();
         if (res.mode === 'assault' && res.victory && res.townId) {
             const t = TOWN_MAP[res.townId];
-            syncEnemies();
+            setTownOwner(res.townId, 'player', { order: 68 });
             (res.squads || []).forEach(function (sid, i) {
                 const sq = ROSTER.getSquad(save, sid);
                 if (!sq) return;
@@ -872,6 +693,7 @@ export function createWorldMap(opts) {
                 sq.pos.x = rp.x; sq.pos.y = rp.y;
                 sq.target = null; sq.destTown = null; sq.state = 'idle'; sq.trail = [];
             });
+            rebuildTerritory();
         } else if (res.victory && res.enemySquadId) {
             const e = enemyById(res.enemySquadId);
             if (e) {
@@ -880,27 +702,149 @@ export function createWorldMap(opts) {
                 e.pos.x = e.homeX; e.pos.y = e.homeY;
             }
         } else if (!res.victory) {
-            // defeat: participating squads retreat to home; enemy pushes back
-            const home = TOWN_MAP.home;
             (res.squads || []).forEach(function (sid, i) {
                 const sq = ROSTER.getSquad(save, sid);
                 if (!sq) return;
                 if (sq.dispatchTown) { sq.state = 'garrison'; return; }
-                sq.pos.x = clamp(home.x + (i - 1) * 22, 16, W - 16); sq.pos.y = home.y + 26;
+                sq.pos.x = clamp(HOME.x + (i - 1) * 20, 14, W - 14); sq.pos.y = HOME.y + 20;
                 sq.target = null; sq.destTown = null; sq.state = 'idle'; sq.trail = [];
             });
             if (res.enemySquadId) {
                 const e = enemyById(res.enemySquadId);
-                if (e) { e.state = 'return'; e.invTownId = null; e.patrol = null; e.path = null; e.inBattle = false; e.immuneUntil = now + 14000; if (e.respawnAt) { /* stays */ } }
+                if (e) { e.state = 'return'; e.invTownId = null; e.patrol = null; e.path = null; e.inBattle = false; e.immuneUntil = now + 14000; }
             }
         }
         syncEnemies();
         if (hooks.onChange) hooks.onChange();
     }
 
+    // ---------------- rebellion & AI wars ----------------
+    function triggerRebellion(townId) {
+        const t = TOWN_MAP[townId];
+        if (!t || townId === 'home') return null;
+        const sf = normalizeWorld();
+        const usedNames = {}, usedColors = {};
+        WORLD_FACTIONS.forEach(function (f) { usedNames[f.name] = 1; usedColors[f.color] = 1; });
+        sf.dynamic.forEach(function (f) { usedNames[f.name] = 1; usedColors[f.color] = 1; });
+        let pick = null;
+        for (let i = 0; i < REBEL_POOL.length; i++) {
+            const c = REBEL_POOL[i];
+            if (!usedNames[c.name]) { pick = c; break; }
+        }
+        if (!pick) pick = { name: '반란군 ' + (sf.seq + 1), emblem: '🏴', color: REBEL_POOL[sf.dynamic.length % REBEL_POOL.length].color };
+        let color = pick.color;
+        let guard = 0;
+        while (usedColors[color] && guard < 12) { color = shiftHue(color, 29 + guard * 13); guard++; }
+        sf.seq = (sf.seq || 0) + 1;
+        const fid = 'rebel_' + sf.seq;
+        const faction = { id: fid, name: pick.name, color: color, emblem: pick.emblem || '🏴', rebel: true, ai: true, birthTown: townId, bornAt: Date.now() };
+        sf.dynamic.push(faction);
+        setTownOwner(townId, fid, { order: 100 });
+        state.rebellionCount = (state.rebellionCount || 0) + 1;
+        state.lastRebellion = { townId: townId, townName: t.name, factionId: fid, name: faction.name, color: color, emblem: faction.emblem, at: state.mapTime };
+        rebuildTerritory();
+        const msg = "🔥 [" + t.name + "]에서 반란! '" + faction.name + "' 독립!";
+        if (hooks.onNews) hooks.onNews(msg, 'rebellion');
+        else if (hooks.onToast) hooks.onToast(msg);
+        if (hooks.onRebellion) hooks.onRebellion({ townId: townId, faction: faction });
+        if (hooks.onChange) hooks.onChange();
+        return faction;
+    }
+
+    function spawnAIMarch() {
+        if (state.aiMarches.length >= 2) return false;
+        const cands = [];
+        ROAD_LIST.forEach(function (r) {
+            [[r.a, r.b], [r.b, r.a]].forEach(function (pair) {
+                const from = TOWN_MAP[pair[0]], to = TOWN_MAP[pair[1]];
+                if (!from || !to) return;
+                if (to.final || to.id === 'home' || from.final) return;
+                const fa = ownerOf(from.id), fb = ownerOf(to.id);
+                if (fa === fb || fa === 'player' || fb === 'player') return;
+                if ((state.aiLock[to.id] || 0) > state.mapTime) return;
+                if (state.aiMarches.some(function (m) { return m.to === to.id; })) return;
+                cands.push({ from: from, to: to, fac: fa });
+            });
+        });
+        if (!cands.length) return false;
+        const pick = cands[Math.floor(Math.random() * cands.length)];
+        const f = getFaction(pick.fac);
+        state.aiSeq = (state.aiSeq || 0) + 1;
+        const total = dist(pick.from.x, pick.from.y, pick.to.x, pick.to.y) || 1;
+        state.aiMarches.push({
+            id: 'ai_' + state.aiSeq, fac: pick.fac, color: f.color, emblem: f.emblem,
+            from: pick.from.id, to: pick.to.id,
+            pos: { x: pick.from.x, y: pick.from.y }, total: total, facing: 0,
+            startedAt: state.mapTime
+        });
+        state.aiWarCount = (state.aiWarCount || 0) + 1;
+        return true;
+    }
+
+    function resolveAIMarch(m) {
+        const tgt = TOWN_MAP[m.to];
+        if (!tgt) return null;
+        const defOwner = ownerOf(tgt.id);
+        if (defOwner === m.fac) return null;
+        const counts = factionTownCounts();
+        const atkN = counts[m.fac] || 1, defN = counts[defOwner] || 1;
+        let p = 0.48 + 0.11 * (atkN - defN);
+        if (orderOf(tgt.id) > 70) p -= 0.06;
+        p = clamp(p, 0.22, 0.84);
+        const win = Math.random() < p;
+        const fa = getFaction(m.fac), fd = getFaction(defOwner);
+        state.aiBattleCount = (state.aiBattleCount || 0) + 1;
+        const ev = { from: m.from, to: m.to, attacker: m.fac, defender: defOwner, captured: win, at: state.mapTime, chance: Math.round(p * 100) };
+        state.lastAIEvent = ev;
+        if (win) {
+            setTownOwner(tgt.id, m.fac, { order: 52 });
+            state.aiLock[tgt.id] = state.mapTime + 22;
+            state.aiCaptureCount = (state.aiCaptureCount || 0) + 1;
+            rebuildTerritory();
+            const msg = '⚔ ' + fa.emblem + ' ' + fa.name + '이(가) ' + tgt.icon + ' ' + tgt.name + ' 점령!';
+            if (hooks.onNews) hooks.onNews(msg, 'war');
+            else if (hooks.onToast) hooks.onToast(msg);
+        } else {
+            const sf = normalizeWorld();
+            sf.order[tgt.id] = Math.min(100, (sf.order[tgt.id] || 0) + 6);
+            if (hooks.onNews && Math.random() < 0.5) hooks.onNews('🛡 ' + fd.name + '이(가) ' + fa.name + '의 공격을 막아냈다', 'war');
+        }
+        if (hooks.onAIWar) hooks.onAIWar(ev);
+        if (hooks.onChange) hooks.onChange();
+        return ev;
+    }
+
+    function tickAISystems(dtSim) {
+        // 1) advance AI armies
+        for (let i = state.aiMarches.length - 1; i >= 0; i--) {
+            const m = state.aiMarches[i];
+            const tgt = TOWN_MAP[m.to];
+            if (!tgt) { state.aiMarches.splice(i, 1); continue; }
+            const dx = tgt.x - m.pos.x, dy = tgt.y - m.pos.y;
+            const d = Math.hypot(dx, dy);
+            const step = 24 * dtSim;
+            if (d <= step + 0.5) {
+                m.pos.x = tgt.x; m.pos.y = tgt.y;
+                state.aiMarches.splice(i, 1);
+                resolveAIMarch(m);
+            } else {
+                m.pos.x += (dx / d) * step; m.pos.y += (dy / d) * step;
+                m.facing = Math.atan2(dy, dx);
+            }
+        }
+        // 2) periodic AI-vs-AI war launches
+        state.aiWarTimer -= dtSim;
+        if (state.aiWarTimer <= 0) {
+            state.aiWarTimer = 13 + Math.random() * 11;
+            if (state.mapTime < 25) return;
+            if (state.aiMarches.length >= 2) return;
+            if (!spawnAIMarch()) state.aiWarTimer = 5;
+        }
+    }
+
     // ---------------- time ----------------
     function trainRate(town) {
-        return FQ4.dispatchExpBase + FQ4.dispatchExpPerTier * (town ? town.tier : 1);
+        return FQ4.dispatchExpBase + FQ4.dispatchExpPerTier * (town ? town.tier : 0);
     }
 
     function applyTraining(sq, expEach, showFloats) {
@@ -931,7 +875,7 @@ export function createWorldMap(opts) {
         const report = { seconds: Math.round(sec), squads: [], totalExp: 0 };
         (save.squads || []).forEach(function (sq) {
             if (!sq.dispatchTown) return;
-            if (save.captured.indexOf(sq.dispatchTown) === -1) { sq.dispatchTown = null; return; }
+            if (ownerOf(sq.dispatchTown) !== 'player') { sq.dispatchTown = null; return; }
             const town = TOWN_MAP[sq.dispatchTown];
             const expEach = Math.round(trainRate(town) * sec);
             if (expEach <= 0) return;
@@ -950,18 +894,37 @@ export function createWorldMap(opts) {
         state.floats.push({ x: x, y: y, text: text, color: color || '#fff', size: size || 12, life: 0, dur: 1.35 });
     }
 
+    function regenSquad(sq, simDt) {
+        const list = ROSTER.squadAlive(save, sq.id);
+        let healed = 0;
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s.hp >= s.maxHp) continue;
+            const amt = s.maxHp * FQ4.townRegenPctPerSec * simDt;
+            const before = s.hp;
+            s.hp = Math.min(s.maxHp, s.hp + amt);
+            healed += s.hp - before;
+        }
+        if (healed >= 1) {
+            state.floatAcc['r' + sq.id] = (state.floatAcc['r' + sq.id] || 0) + simDt;
+            if (state.floatAcc['r' + sq.id] > 1.1) {
+                state.floatAcc['r' + sq.id] = 0;
+                addFloat(sq.pos.x, sq.pos.y - 18, '+HP', '#8dffb0', 11);
+            }
+        }
+    }
+
     // ---------------- update ----------------
     function update(dtRaw) {
         if (!state.visible || !save) return;
         const dt = Math.min(0.05, dtRaw || 0.016);
-        // floats always animate
         for (let i = state.floats.length - 1; i >= 0; i--) {
             const f = state.floats[i];
             f.life += dt;
             if (f.life >= f.dur) state.floats.splice(i, 1);
         }
         if (state.paused || state.speed === 0 || state.autoPaused) { state.now = simNow(); return; }
-        state.mapTime += dt;            // 실제 지도 시간(초) — 속도·일시정지와 무관하게 흐르는 벽시계
+        state.mapTime += dt;
         const simDt = dt * state.speed;
         const now = simNow();
         const tMs = nowMs();
@@ -975,9 +938,8 @@ export function createWorldMap(opts) {
         for (let i = 0; i < alive.length; i++) {
             const sq = alive[i];
             if (sq.dispatchTown) {
-                // garrison training + rest regen
                 const town = TOWN_MAP[sq.dispatchTown];
-                if (save.captured.indexOf(sq.dispatchTown) === -1) { sq.dispatchTown = null; sq.state = 'idle'; }
+                if (ownerOf(sq.dispatchTown) !== 'player') { sq.dispatchTown = null; sq.state = 'idle'; }
                 else {
                     state.trainingAcc[sq.id] = (state.trainingAcc[sq.id] || 0) + trainRate(town) * simDt;
                     const whole = Math.floor(state.trainingAcc[sq.id]);
@@ -986,7 +948,6 @@ export function createWorldMap(opts) {
                         if (applyTraining(sq, whole, true)) dirty = true;
                         state.floatAcc['e' + sq.id + '_exp'] = (state.floatAcc['e' + sq.id + '_exp'] || 0) + whole;
                     }
-                    // v7: 1.6초마다 그 사이 실제로 지급된 누적 EXP를 그대로 표시 (표시 = 지급)
                     state.floatAcc['e' + sq.id] = (state.floatAcc['e' + sq.id] || 0) + simDt;
                     if (state.floatAcc['e' + sq.id] > 1.6) {
                         state.floatAcc['e' + sq.id] = 0;
@@ -996,7 +957,6 @@ export function createWorldMap(opts) {
                     }
                     regenSquad(sq, simDt);
                 }
-                sq.pos.x = sq.pos.x; // static guard position
                 continue;
             }
             // marching
@@ -1015,13 +975,11 @@ export function createWorldMap(opts) {
                     dirty = true;
                     if (arrivedTown && TOWN_MAP[arrivedTown]) {
                         const t = TOWN_MAP[arrivedTown];
-                        if (save.captured.indexOf(arrivedTown) === -1) {
-                            // 엔티티-점령 타운 진입 → 3D 전투 즉시 발동 (단, 영웅이 이끄는 부대만!)
+                        if (ownerOf(arrivedTown) !== 'player') {
                             const sqs = townSquads(arrivedTown);
                             const ordered = [sq].concat(sqs.filter(function (q) { return q.id !== sq.id; }));
                             const launched = launchBattle({ mode: 'assault', townId: arrivedTown, squads: ordered.map(function (q) { return q.id; }), enemySquadId: null });
                             if (launched) return;
-                            // 영웅 없는 부대가 적 거점에 도착 → 전투 없이 물러나고 안내 (반복 없음)
                             if (!ROSTER.squadHasHero(save, sq.id)) bounceFromEnemyTown(sq, t);
                             dirty = true;
                             return;
@@ -1032,22 +990,21 @@ export function createWorldMap(opts) {
                 } else {
                     sq.pos.x += (dx / d) * step;
                     sq.pos.y += (dy / d) * step;
-                    sq.pos.x = clamp(sq.pos.x, 10, W - 10);
-                    sq.pos.y = clamp(sq.pos.y, 10, H - 10);
+                    sq.pos.x = clamp(sq.pos.x, 8, W - 8);
+                    sq.pos.y = clamp(sq.pos.y, 8, H - 8);
                     sq.facing = Math.atan2(dy, dx);
                     const lastP = sq.trail[sq.trail.length - 1];
-                    if (!lastP || dist(lastP.x, lastP.y, sq.pos.x, sq.pos.y) > 7) {
+                    if (!lastP || dist(lastP.x, lastP.y, sq.pos.x, sq.pos.y) > 6) {
                         sq.trail.push({ x: sq.pos.x, y: sq.pos.y, t: now });
-                        if (sq.trail.length > (sq.trailMax || 24)) sq.trail.shift();
+                        if (sq.trail.length > (sq.trailMax || 22)) sq.trail.shift();
                     }
                 }
             } else {
-                // resting in an allied town → regen HP over time
                 let inAllyTown = null;
                 for (let k = 0; k < WORLD_TOWNS.length; k++) {
                     const t = WORLD_TOWNS[k];
-                    if (save.captured.indexOf(t.id) === -1) continue;
-                    if (dist(sq.pos.x, sq.pos.y, t.x, t.y) <= 30) { inAllyTown = t; break; }
+                    if (ownerOf(t.id) !== 'player') continue;
+                    if (dist(sq.pos.x, sq.pos.y, t.x, t.y) <= 24) { inAllyTown = t; break; }
                 }
                 if (inAllyTown) regenSquad(sq, simDt);
             }
@@ -1074,8 +1031,7 @@ export function createWorldMap(opts) {
             }
             if (e.state === 'invade') {
                 const t = TOWN_MAP[e.invTownId];
-                if (!t || save.captured.indexOf(e.invTownId) === -1) { e.state = 'return'; e.invTownId = null; e.path = null; continue; }
-                // follow the spiderweb road path (flanking route) waypoint by waypoint
+                if (!t || ownerOf(e.invTownId) !== 'player') { e.state = 'return'; e.invTownId = null; e.path = null; continue; }
                 if (!e.path || !e.path.length) {
                     const ids = townPath(e.townId, e.invTownId) || [e.townId, e.invTownId];
                     e.path = ids.map(function (id) { return { x: TOWN_MAP[id].x, y: TOWN_MAP[id].y }; });
@@ -1103,12 +1059,11 @@ export function createWorldMap(opts) {
                 if (d <= step || d < 1) { e.pos.x = e.homeX; e.pos.y = e.homeY; e.state = 'patrol'; e.patrol = null; e.path = null; e.invTownId = null; }
                 else { e.pos.x += (dx / d) * step; e.pos.y += (dy / d) * step; e.facing = Math.atan2(dy, dx); }
             } else {
-                // patrol around home castle
                 if (!e.patrol || dist(e.pos.x, e.pos.y, e.patrol.x, e.patrol.y) < 2) {
                     if (!e.patrol || now > e.nextPatrolAt) {
                         const a = Math.random() * Math.PI * 2;
-                        const r = 12 + Math.random() * FQ4.patrolRadius;
-                        e.patrol = { x: clamp(e.homeX + Math.cos(a) * r, 14, W - 14), y: clamp(e.homeY + Math.sin(a) * r, 14, H - 14) };
+                        const r = 3 + Math.random() * 10;
+                        e.patrol = { x: clamp(e.homeX + Math.cos(a) * r, 12, W - 12), y: clamp(e.homeY + Math.sin(a) * r, 12, H - 12) };
                         e.nextPatrolAt = now + 4200 + Math.random() * 3200;
                     }
                 }
@@ -1124,9 +1079,7 @@ export function createWorldMap(opts) {
             }
         }
 
-        // ---- enemy invasion timer ----
-        // 초반 유예: (점령 2곳 이상 + 지도 90초) 또는 지도 150초가 지나야 침공이 시작된다.
-        // 동시 침공은 최대 1부대, 침공 간 쿨다운은 75~95초 — 숨 돌릴 여유를 준다.
+        // ---- enemy invasion timer (player towns) ----
         state.invasionTimer -= simDt * 1000;
         if (state.invasionTimer <= 0) {
             if (!invasionsAllowed()) {
@@ -1138,6 +1091,38 @@ export function createWorldMap(opts) {
                 const cdMax = FQ4.invasionCooldownMaxMs || 95000;
                 state.invasionTimer = Math.round(cdMin + Math.random() * Math.max(0, cdMax - cdMin));
                 launchInvasion();
+            }
+        }
+
+        // ---- AI-vs-AI wars (living factions) ----
+        tickAISystems(simDt);
+
+        // ---- 민심(order) decay · garrison recovery · rebellions ----
+        state.orderTick += simDt;
+        if (state.orderTick >= 0.25) {
+            const step = state.orderTick;
+            state.orderTick = 0;
+            const sf = normalizeWorld();
+            for (let i = 0; i < WORLD_TOWNS.length; i++) {
+                const t = WORLD_TOWNS[i];
+                if (t.id === 'home') continue;
+                const ow = ownerOf(t.id);
+                let o = sf.order[t.id];
+                if (ow === 'player') {
+                    const garr = aliveSquads().filter(function (q) { return q.dispatchTown === t.id; }).length;
+                    if (garr > 0) o = Math.min(100, o + 2.4 * step);
+                    else if (state.mapTime > 30) o = Math.max(0, o - 0.16 * step);
+                } else {
+                    o = Math.max(0, o - 0.085 * step);
+                }
+                if (Math.abs(o - sf.order[t.id]) > 0.001) {
+                    sf.order[t.id] = o;
+                    if (o < 35 && o > 0) dirty = true;
+                }
+                if (o <= 0 && t.id !== 'home') {
+                    triggerRebellion(t.id);
+                    dirty = true;
+                }
             }
         }
 
@@ -1156,32 +1141,11 @@ export function createWorldMap(opts) {
                         if (engageEnemy(e.id, sq.id)) return;
                     } else if (!blocker) blocker = sq;
                 }
-                // 영웅 없는 부대만 닿았으면 전투 불가 — 뒤로 튕기고 안내
                 if (blocker) bounceFromEnemy(blocker, e);
             }
         }
 
         if (dirty && hooks.onChange) hooks.onChange();
-    }
-
-    function regenSquad(sq, simDt) {
-        const list = ROSTER.squadAlive(save, sq.id);
-        let healed = 0;
-        for (let i = 0; i < list.length; i++) {
-            const s = list[i];
-            if (s.hp >= s.maxHp) continue;
-            const amt = s.maxHp * FQ4.townRegenPctPerSec * simDt;
-            const before = s.hp;
-            s.hp = Math.min(s.maxHp, s.hp + amt);
-            healed += s.hp - before;
-        }
-        if (healed >= 1) {
-            state.floatAcc['r' + sq.id] = (state.floatAcc['r' + sq.id] || 0) + simDt;
-            if (state.floatAcc['r' + sq.id] > 1.1) {
-                state.floatAcc['r' + sq.id] = 0;
-                addFloat(sq.pos.x, sq.pos.y - 18, '+HP', '#8dffb0', 11);
-            }
-        }
     }
 
     // 초반 침공 유예 판정 — (점령 2곳 이상 && 지도 90초) || 지도 150초
@@ -1195,22 +1159,20 @@ export function createWorldMap(opts) {
 
     function launchInvasion() {
         if (!save) return false;
-        if (!invasionsAllowed()) return false;   // 초반 유예 중에는 침공 없음
-        const captured = WORLD_TOWNS.filter(function (t) { return save.captured.indexOf(t.id) !== -1; });
+        if (!invasionsAllowed()) return false;
+        const captured = WORLD_TOWNS.filter(function (t) { return ownerOf(t.id) === 'player'; });
         if (!captured.length) return false;
         const active = state.enemies.filter(function (e) { return e.state === 'invade' && !e.respawnAt; });
-        if (active.length >= (FQ4.invasionMaxActive || 1)) return false;   // 동시 침공 최대 1부대
+        if (active.length >= (FQ4.invasionMaxActive || 1)) return false;
         const cands = state.enemies.filter(function (e) { return !e.respawnAt && e.state === 'patrol' && nowMs() >= e.immuneUntil; });
         if (!cands.length) return false;
-        // pick a random probing squad (different homes probe different flanks)
         const e = cands[Math.floor(Math.random() * cands.length)];
-        // candidate targets: captured towns reachable on the spiderweb — prefer towns not yet under invasion
         let best = null, bestScore = -1e9;
         const underInv = {};
         active.forEach(function (a) { underInv[a.invTownId] = (underInv[a.invTownId] || 0) + 1; });
         captured.forEach(function (t) {
             const hops = townHops(e.townId, t.id);
-            if (hops > 5) return;
+            if (hops > 6) return;
             let score = -hops * 2.2 + Math.random() * 4.5;
             if (underInv[t.id]) score -= 6;
             if (t.id === 'home') score -= 1.5;
@@ -1225,7 +1187,7 @@ export function createWorldMap(opts) {
         e.path = ids.map(function (id) { return { x: TOWN_MAP[id].x, y: TOWN_MAP[id].y }; });
         e.pathIdx = 0;
         state.invasionCount = (state.invasionCount || 0) + 1;
-        if (hooks.onToast) hooks.onToast('⚠ 침공 중! ' + e.icon + ' ' + e.name + ' → ' + best.icon + ' ' + best.name + ' (우회 루트로 접근!)');
+        if (hooks.onToast) hooks.onToast('⚠ 침공 중! ' + e.icon + ' ' + e.name + ' → ' + best.icon + ' ' + best.name);
         if (hooks.onInvasion) hooks.onInvasion(e.id, best.id);
         if (hooks.onChange) hooks.onChange();
         return true;
@@ -1233,9 +1195,8 @@ export function createWorldMap(opts) {
 
     function handleInvasionArrival(e, town) {
         const present = aliveSquads().filter(function (q) {
-            return q.dispatchTown === town.id || dist(q.pos.x, q.pos.y, town.x, town.y) <= 16;
+            return q.dispatchTown === town.id || dist(q.pos.x, q.pos.y, town.x, town.y) <= 14;
         });
-        // ⚔ 영웅 필수 전투 규칙: 영웅이 이끄는 수비 부대만 자동 요격한다
         const defenders = heroLed(present);
         if (defenders.length) {
             defenders.sort(function (a, b) {
@@ -1248,30 +1209,33 @@ export function createWorldMap(opts) {
             launchBattle({ mode: 'defense', townId: town.id, squads: defenders.map(function (q) { return q.id; }), enemySquadId: e.id });
             return;
         }
-        // no (hero-led) defenders → raid
         const pct = FQ4.raidLossPct;
         const lg = Math.floor((save.gold || 0) * pct);
         const lf = Math.floor((save.resources.food || 0) * pct);
         const li = Math.floor((save.resources.iron || 0) * pct);
         save.gold -= lg; save.resources.food -= lf; save.resources.iron -= li;
         e.state = 'return'; e.invTownId = null; e.patrol = null; e.path = null; e.immuneUntil = nowMs() + 8000;
+        // neglected town loses some order
+        const sf = normalizeWorld();
+        sf.order[town.id] = Math.max(0, (sf.order[town.id] || 100) - 8);
         if (hooks.onToast) hooks.onToast((present.length ? '⚠ 영웅 없는 부대는 요격 불가! ' : '') + '💥 ' + town.icon + ' ' + town.name + ' 약탈! 💰-' + lg + ' 🌾-' + lf + ' ⚙-' + li);
         if (hooks.onRaid) hooks.onRaid(town.id, { gold: lg, food: lf, iron: li });
         if (hooks.onChange) hooks.onChange();
     }
 
-    // ---------------- draw ----------------
+    // ============================================================
+    //  DRAW
+    // ============================================================
     const SQUAD_PALETTE = ['#3a86e8', '#2aa898', '#b26ad8', '#d08a2a', '#3f9e4c', '#c0507a', '#4a90c2', '#8a6ad8'];
-    function hexRgb(hex) {
-        const n = parseInt(String(hex).replace('#', ''), 16);
-        return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
-    }
-    function shadeHex(hex, mul) {
-        const n = parseInt(String(hex).replace('#', ''), 16);
-        const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * mul)));
-        const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * mul)));
-        const b = Math.max(0, Math.min(255, Math.round((n & 255) * mul)));
-        return 'rgb(' + r + ',' + g + ',' + b + ')';
+
+    function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
     }
 
     function drawCrown(g, x, y, s, fill, stroke) {
@@ -1288,300 +1252,334 @@ export function createWorldMap(opts) {
         g.closePath();
         g.fillStyle = fill; g.fill();
         g.lineWidth = 1.1; g.strokeStyle = stroke; g.stroke();
-        g.fillStyle = '#fff6d0';
-        [[-1.05, -0.35], [0, -0.78], [1.05, -0.35]].forEach(function (pt) {
-            g.beginPath(); g.arc(pt[0] * s, pt[1] * s, s * 0.15, 0, Math.PI * 2); g.fill();
-        });
         g.restore();
     }
 
-    // Custom hand-drawn landmark silhouettes inside each town medallion (unit box ≈ [-1..1])
-    function drawLandmark(g, id, cx, cy, s, ink, hole, glow) {
+    // Compact medieval fortress glyph (unit box roughly [-1..1])
+    function drawCastleGlyph(g, cx, cy, u, light, dark) {
         g.save();
-        g.translate(cx, cy + s * 0.1);
-        if (glow) { g.shadowColor = glow; g.shadowBlur = 7; }
-        g.fillStyle = ink; g.strokeStyle = ink;
-        g.lineJoin = 'round'; g.lineCap = 'round';
-        const R = function (x0, y0, x1, y1) { g.fillRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s); };
-        const P = function (pts) {
-            g.beginPath();
-            g.moveTo(pts[0][0] * s, pts[0][1] * s);
-            for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * s, pts[i][1] * s);
-            g.closePath(); g.fill();
-        };
-        const C = function (x, y, r) { g.beginPath(); g.arc(x * s, y * s, r * s, 0, Math.PI * 2); g.fill(); };
-        const HOL = function (fn) { g.save(); g.shadowBlur = 0; g.fillStyle = hole; g.strokeStyle = hole; fn(); g.restore(); };
-        const LINE = function (pts, w) {
-            g.save(); g.lineWidth = (w || 0.09) * s;
-            g.beginPath(); g.moveTo(pts[0][0] * s, pts[0][1] * s);
-            for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * s, pts[i][1] * s);
-            g.stroke(); g.restore();
-        };
-
-        if (id === 'home') {
-            // 여명의 성채 — 성벽과 세 탑, 깃발
-            R(-0.86, -0.26, -0.48, 0.72);
-            R(0.48, -0.26, 0.86, 0.72);
-            R(-0.52, 0.12, 0.52, 0.72);
-            R(-0.26, -0.76, 0.26, 0.72);
-            HOL(function () {
-                R(-0.86, -0.44, -0.72, -0.26); R(-0.62, -0.44, -0.48, -0.26);
-                R(0.48, -0.44, 0.62, -0.26); R(0.72, -0.44, 0.86, -0.26);
-                R(-0.26, -0.92, -0.08, -0.76); R(0.08, -0.92, 0.26, -0.76);
-                g.beginPath(); g.moveTo(-0.17 * s, 0.72 * s); g.lineTo(-0.17 * s, 0.44 * s);
-                g.arc(0, 0.44 * s, 0.17 * s, Math.PI, 0, false); g.lineTo(0.17 * s, 0.72 * s); g.closePath(); g.fill();
-                R(-0.72, 0.2, -0.62, 0.5); R(0.62, 0.2, 0.72, 0.5);
-            });
-            LINE([[0, -0.92], [0, -1.28]], 0.07);
-            P([[0, -1.28], [0.4, -1.14], [0, -0.98]]);
-        } else if (id === 'forest') {
-            // 엘프의 숲 — 신목(神木) 수관
-            R(-0.13, 0.1, 0.13, 0.82);
-            C(0, -0.26, 0.5); C(-0.4, 0.04, 0.34); C(0.4, 0.04, 0.34); C(0, -0.6, 0.3);
-            HOL(function () { C(-0.2, -0.28, 0.08); C(0.16, -0.08, 0.07); C(0.06, -0.58, 0.07); C(-0.38, 0.08, 0.06); C(0.42, 0.1, 0.06); });
-        } else if (id === 'bridge') {
-            // 황혼의 다리 — 아치 석교
-            R(-0.95, -0.22, 0.95, 0.02);
-            R(-0.98, -0.52, -0.78, 0.02);
-            R(0.78, -0.52, 0.98, 0.02);
-            R(-0.78, -0.36, 0.78, -0.28);
-            g.save(); g.lineWidth = 0.17 * s;
-            g.beginPath(); g.arc(0, 0.6 * s, 0.5 * s, Math.PI, 0, false); g.stroke();
-            g.restore();
-            HOL(function () { R(-0.9, -0.3, -0.86, -0.22); R(0.86, -0.3, 0.9, -0.22); });
-        } else if (id === 'mine') {
-            // 드워프 광산 — 바위 산속 갱도 입구
-            P([[-0.98, 0.72], [-0.72, 0.06], [-0.42, -0.5], [0.42, -0.5], [0.72, 0.06], [0.98, 0.72]]);
-            HOL(function () {
-                g.beginPath(); g.moveTo(-0.34 * s, 0.72 * s); g.lineTo(-0.34 * s, 0.14 * s);
-                g.arc(0, 0.14 * s, 0.34 * s, Math.PI, 0, false); g.lineTo(0.34 * s, 0.72 * s); g.closePath(); g.fill();
-            });
-            LINE([[-0.42, 0.72], [-0.42, 0.14]], 0.09);
-            LINE([[0.42, 0.72], [0.42, 0.14]], 0.09);
-            LINE([[-0.42, 0.14], [-0.3, -0.02], [0, -0.08], [0.3, -0.02], [0.42, 0.14]], 0.09);
-            LINE([[-0.36, -0.5], [0.34, -0.88]], 0.09);
-            LINE([[0.36, -0.5], [-0.34, -0.88]], 0.09);
-            HOL(function () { C(-0.36, -0.5, 0.07); C(0.36, -0.5, 0.07); });
-        } else if (id === 'ruins') {
-            // 잊힌 폐허 — 부서진 신전 기둥
-            R(-0.92, 0.56, 0.92, 0.8);
-            R(-0.78, 0.46, 0.78, 0.58);
-            R(-0.74, 0.44, -0.5, -0.28);
-            R(0.36, 0.44, 0.6, -0.16);
-            R(-0.2, 0.44, 0.04, 0.02);
-            R(-0.84, -0.38, -0.4, -0.26);
-            R(0.26, -0.26, 0.7, -0.14);
-            P([[-0.86, -0.38], [-0.36, -0.74], [0.12, -0.38]]);
-            HOL(function () { R(-0.68, 0.02, -0.56, 0.36); R(0.42, 0.06, 0.54, 0.36); });
-        } else if (id === 'fortress') {
-            // 국경 요새 — 문루(門樓) 두 탑과 성문
-            R(-0.94, -0.5, -0.5, 0.76);
-            R(0.5, -0.5, 0.94, 0.76);
-            R(-0.54, -0.06, 0.54, 0.76);
-            R(-0.22, -0.5, 0.22, -0.06);
-            HOL(function () {
-                R(-0.94, -0.68, -0.8, -0.5); R(-0.64, -0.68, -0.5, -0.5);
-                R(0.5, -0.68, 0.64, -0.5); R(0.8, -0.68, 0.94, -0.5);
-                R(-0.22, -0.66, -0.08, -0.5); R(0.08, -0.66, 0.22, -0.5);
-                g.beginPath(); g.moveTo(-0.24 * s, 0.76 * s); g.lineTo(-0.24 * s, 0.4 * s);
-                g.arc(0, 0.4 * s, 0.24 * s, Math.PI, 0, false); g.lineTo(0.24 * s, 0.76 * s); g.closePath(); g.fill();
-                R(-0.78, -0.2, -0.68, 0.14); R(0.68, -0.2, 0.78, 0.14);
-            });
-            LINE([[0, -0.66], [0, -1.16]], 0.07);
-            P([[0, -1.16], [0.38, -1.02], [0, -0.88]]);
-        } else if (id === 'temple') {
-            // 불타는 신전 — 횃불 화로
-            R(-0.86, 0.58, 0.86, 0.8);
-            R(-0.66, 0.44, 0.66, 0.6);
-            P([[-0.58, 0.08], [0.58, 0.08], [0.38, 0.44], [-0.38, 0.44]]);
-            R(-0.66, 0.0, 0.66, 0.12);
-            g.beginPath(); g.moveTo(0, 0.02 * s);
-            g.bezierCurveTo(-0.52 * s, -0.12 * s, -0.3 * s, -0.62 * s, 0.02 * s, -1.0 * s);
-            g.bezierCurveTo(0.32 * s, -0.6 * s, 0.52 * s, -0.14 * s, 0, 0.02 * s);
-            g.closePath(); g.fill();
-            g.save(); g.shadowBlur = 0; g.fillStyle = '#ffab3e';
-            g.beginPath(); g.moveTo(0, -0.1 * s);
-            g.bezierCurveTo(-0.2 * s, -0.2 * s, -0.12 * s, -0.48 * s, 0, -0.68 * s);
-            g.bezierCurveTo(0.12 * s, -0.46 * s, 0.2 * s, -0.18 * s, 0, -0.1 * s);
-            g.closePath(); g.fill();
-            g.restore();
-        } else if (id === 'canyon') {
-            // 핏빛 협곡 — 뾰족한 화산 암봉
-            P([[-0.98, 0.76], [-0.74, 0.08], [-0.5, 0.36], [-0.24, -0.66], [0.0, 0.08], [0.28, -0.46], [0.52, 0.16], [0.74, -0.14], [0.98, 0.76]]);
-            g.save(); g.shadowBlur = 0; g.strokeStyle = '#ff5a3c'; g.lineWidth = 0.1 * s;
-            g.beginPath(); g.moveTo(-0.1 * s, -0.44 * s); g.lineTo(0.04 * s, -0.16 * s); g.lineTo(-0.06 * s, 0.12 * s); g.lineTo(0.1 * s, 0.5 * s); g.stroke();
-            g.restore();
-        } else {
-            // 심연의 마왕성 — 뿔 달린 흑요석 성채
-            P([[-0.22, 0.78], [-0.16, -0.2], [0, -0.84], [0.16, -0.2], [0.22, 0.78]]);
-            P([[-0.68, 0.78], [-0.62, -0.02], [-0.48, -0.46], [-0.36, -0.02], [-0.32, 0.78]]);
-            P([[0.32, 0.78], [0.36, -0.02], [0.48, -0.46], [0.62, -0.02], [0.68, 0.78]]);
-            // curved horns
-            g.beginPath(); g.moveTo(-0.2 * s, -0.36 * s);
-            g.quadraticCurveTo(-0.64 * s, -0.44 * s, -0.92 * s, -0.94 * s);
-            g.quadraticCurveTo(-0.54 * s, -0.58 * s, -0.2 * s, -0.16 * s);
-            g.closePath(); g.fill();
-            g.beginPath(); g.moveTo(0.2 * s, -0.36 * s);
-            g.quadraticCurveTo(0.64 * s, -0.44 * s, 0.92 * s, -0.94 * s);
-            g.quadraticCurveTo(0.54 * s, -0.58 * s, 0.2 * s, -0.16 * s);
-            g.closePath(); g.fill();
-            R(-0.82, 0.52, 0.82, 0.78);
-            HOL(function () {
-                g.beginPath(); g.moveTo(-0.2 * s, 0.78 * s); g.lineTo(-0.2 * s, 0.64 * s);
-                g.arc(0, 0.64 * s, 0.2 * s, Math.PI, 0, false); g.lineTo(0.2 * s, 0.78 * s); g.closePath(); g.fill();
-            });
-            g.save(); g.shadowBlur = 0; g.fillStyle = '#ff5ab0';
-            R(-0.12, -0.1, -0.05, 0.02); R(0.05, -0.1, 0.12, 0.02); R(-0.035, -0.44, 0.035, -0.3);
-            g.restore();
-        }
+        g.translate(cx, cy);
+        const R = function (x0, y0, x1, y1) { g.fillRect(x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u); };
+        // main wall
+        g.fillStyle = light;
+        R(-0.86, -0.05, 0.86, 0.86);
+        // central keep
+        R(-0.32, -0.78, 0.32, 0.86);
+        // side towers
+        R(-1.0, -0.42, -0.58, 0.86);
+        R(0.58, -0.42, 1.0, 0.86);
+        // battlements (dark notches)
+        g.fillStyle = dark;
+        const notch = function (x0, x1, y0, y1) { R(x0, y0, x1, y1); };
+        // keep top crenels
+        notch(-0.20, -0.06, -0.78, -0.56); notch(0.06, 0.20, -0.78, -0.56);
+        notch(-0.32, -0.20, -0.58, -0.42); notch(0.20, 0.32, -0.58, -0.42);
+        // wall crenels
+        notch(-0.50, -0.38, -0.05, 0.12); notch(-0.16, -0.04, -0.05, 0.12); notch(0.18, 0.30, -0.05, 0.12); notch(0.52, 0.64, -0.05, 0.12);
+        // tower top crenels
+        notch(-0.90, -0.80, -0.42, -0.26); notch(-0.68, -0.58, -0.42, -0.26);
+        notch(0.80, 0.90, -0.42, -0.26); notch(0.58, 0.68, -0.42, -0.26);
+        // gate arch
+        g.beginPath();
+        g.moveTo(-0.22 * u, 0.86 * u);
+        g.lineTo(-0.22 * u, 0.36 * u);
+        g.arc(0, 0.36 * u, 0.22 * u, Math.PI, 0, false);
+        g.lineTo(0.22 * u, 0.86 * u);
+        g.closePath();
+        g.fill();
+        // flag
+        g.fillStyle = light;
+        R(-0.03, -1.22, 0.03, -0.78);
+        g.beginPath();
+        g.moveTo(0.03 * u, -1.22 * u);
+        g.lineTo(0.46 * u, -1.05 * u);
+        g.lineTo(0.03 * u, -0.86 * u);
+        g.closePath(); g.fill();
         g.restore();
     }
 
-    function drawTownMedallion(g, p, rad, t, cap) {
+    function drawTownToken(g, t, now, tokK) {
+        const p = toScreen(t.x, t.y);
+        const cw = cssW(), ch = cssH();
+        if (p.x < -70 || p.x > cw + 70 || p.y < -70 || p.y > ch + 70) return;
+        const ow = ownerOf(t.id);
+        const f = getFaction(ow);
+        const col = f.color;
+        const isPlayer = ow === 'player';
         const isFinal = !!t.final;
-        const isAlly = !!t.start || cap;
-        // crisp ground shadow
-        g.fillStyle = 'rgba(0,0,0,0.44)';
-        g.beginPath(); g.ellipse(p.x + 1, p.y + rad * 0.66, rad * 0.96, rad * 0.4, 0, 0, Math.PI * 2); g.fill();
-        // beveled faction rim
+        const selected = state.selectedTownId === t.id;
+        const rad = (isFinal ? 17 : (t.id === 'home' ? 16 : 13.5)) * tokK;
+        const inv = state.enemies.find(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId === t.id; });
+        const targeted = state.aiMarches.some(function (m) { return m.to === t.id; });
+        const fromMarch = state.aiMarches.some(function (m) { return m.from === t.id; });
+        const order = orderOf(t.id);
+        const garr = isPlayer ? aliveSquads().filter(function (q) { return q.dispatchTown === t.id; }).length : 0;
+
+        // selection beacon
+        if (selected) {
+            const pu = 0.5 + 0.5 * Math.sin(now * 0.005);
+            g.fillStyle = 'rgba(255, 226, 140, ' + (0.13 + 0.10 * pu).toFixed(3) + ')';
+            g.beginPath(); g.arc(p.x, p.y, rad + 15 + pu * 4, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = 'rgba(255, 238, 176, ' + (0.72 + 0.25 * pu).toFixed(3) + ')';
+            g.lineWidth = 2.2;
+            g.setLineDash([5, 4]);
+            g.beginPath(); g.arc(p.x, p.y, rad + 6 + pu * 2, 0, Math.PI * 2); g.stroke();
+            g.setLineDash([]);
+        }
+        // faction ground glow
+        const glow = g.createRadialGradient(p.x, p.y, rad * 0.4, p.x, p.y, rad * 2.7);
+        glow.addColorStop(0, 'rgba(' + hexRgb(col) + ',' + (isFinal ? 0.42 : 0.30) + ')');
+        glow.addColorStop(1, 'rgba(' + hexRgb(col) + ',0)');
+        g.fillStyle = glow;
+        g.beginPath(); g.arc(p.x, p.y, rad * 2.7, 0, Math.PI * 2); g.fill();
+        // shadow
+        g.fillStyle = 'rgba(0,0,0,0.5)';
+        g.beginPath(); g.ellipse(p.x + 1, p.y + rad * 0.82, rad * 0.95, rad * 0.4, 0, 0, Math.PI * 2); g.fill();
+        // rim
         const rim = g.createLinearGradient(p.x - rad, p.y - rad, p.x + rad, p.y + rad);
-        if (isFinal) { rim.addColorStop(0, '#ffe4f6'); rim.addColorStop(0.3, '#ff5aa8'); rim.addColorStop(0.62, '#7a2bb8'); rim.addColorStop(0.86, '#ff8a5a'); rim.addColorStop(1, '#ffd4ec'); }
-        else if (isAlly) { rim.addColorStop(0, '#fff4cc'); rim.addColorStop(0.35, '#e2b24e'); rim.addColorStop(0.7, '#7c541a'); rim.addColorStop(1, '#f6d486'); }
-        else { rim.addColorStop(0, '#f6d0bc'); rim.addColorStop(0.35, '#b05c44'); rim.addColorStop(0.7, '#46261f'); rim.addColorStop(1, '#cf9276'); }
+        rim.addColorStop(0, mixHex(col, 255, 0.62));
+        rim.addColorStop(0.45, col);
+        rim.addColorStop(1, shadeHex(col, 0.5));
         g.fillStyle = rim;
         g.beginPath(); g.arc(p.x, p.y, rad, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(10, 8, 16, 0.5)';
-        g.beginPath(); g.arc(p.x, p.y, rad * 0.9, 0, Math.PI * 2); g.fill();
-        // inner faction disc
-        const ir = rad * 0.84;
-        const disc = g.createRadialGradient(p.x - ir * 0.35, p.y - ir * 0.42, ir * 0.12, p.x, p.y, ir);
-        if (isFinal) { disc.addColorStop(0, '#c44a9e'); disc.addColorStop(0.5, '#5e1e72'); disc.addColorStop(1, '#241038'); }
-        else if (t.start) { disc.addColorStop(0, '#4f8ee0'); disc.addColorStop(0.55, '#224d94'); disc.addColorStop(1, '#0f254c'); }
-        else if (cap) { disc.addColorStop(0, '#46a690'); disc.addColorStop(0.55, '#1c5e58'); disc.addColorStop(1, '#0d3234'); }
-        else { disc.addColorStop(0, '#b04c40'); disc.addColorStop(0.55, '#6b2822'); disc.addColorStop(1, '#2e1010'); }
+        // dark disc
+        const disc = g.createRadialGradient(p.x - rad * 0.3, p.y - rad * 0.36, rad * 0.1, p.x, p.y, rad * 0.94);
+        disc.addColorStop(0, shadeHex(col, 0.62));
+        disc.addColorStop(0.55, '#131c2c');
+        disc.addColorStop(1, '#070c15');
         g.fillStyle = disc;
-        g.beginPath(); g.arc(p.x, p.y, ir, 0, Math.PI * 2); g.fill();
-        // glass sheen
-        g.fillStyle = 'rgba(255,255,255,0.16)';
-        g.beginPath(); g.ellipse(p.x - ir * 0.26, p.y - ir * 0.44, ir * 0.56, ir * 0.28, -0.5, 0, Math.PI * 2); g.fill();
-        // landmark silhouette
-        const ink = isFinal ? '#fff2fc' : (isAlly ? '#fff3d2' : '#ffe7db');
-        const hole = isFinal ? '#3d1560' : (t.start ? '#1c3f7c' : (cap ? '#174a48' : '#4c1c18'));
-        drawLandmark(g, t.id, p.x, p.y, rad * 0.56, ink, hole, isFinal ? '#ff4f9c' : null);
-        g.strokeStyle = isFinal ? 'rgba(255, 190, 235, 0.85)' : (isAlly ? 'rgba(255, 240, 200, 0.72)' : 'rgba(255, 200, 180, 0.55)');
-        g.lineWidth = 1;
-        g.beginPath(); g.arc(p.x, p.y, ir, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(p.x, p.y, rad * 0.88, 0, Math.PI * 2); g.fill();
+        // castle glyph
+        drawCastleGlyph(g, p.x, p.y + rad * 0.04, rad * 0.62, mixHex(col, 255, 0.68), 'rgba(6,10,18,0.92)');
+        // inner ring highlight
+        g.strokeStyle = 'rgba(255, 244, 214, 0.34)'; g.lineWidth = 1;
+        g.beginPath(); g.arc(p.x, p.y, rad * 0.88, 0, Math.PI * 2); g.stroke();
+
+        if (inv) {
+            const pu = 0.5 + 0.5 * Math.sin(now * 0.014);
+            g.strokeStyle = 'rgba(255, 74, 62, ' + (0.5 + 0.5 * pu).toFixed(3) + ')';
+            g.lineWidth = 2.6;
+            g.beginPath(); g.arc(p.x, p.y, rad + 6 + pu * 4, 0, Math.PI * 2); g.stroke();
+        }
+        if (isFinal && !selected) {
+            const pu = 0.5 + 0.5 * Math.sin(now * 0.003);
+            g.strokeStyle = 'rgba(255, 110, 210, ' + (0.35 + 0.4 * pu).toFixed(3) + ')';
+            g.lineWidth = 2;
+            g.beginPath(); g.arc(p.x, p.y, rad + 4 + pu * 3, 0, Math.PI * 2); g.stroke();
+        }
+        // HQ crown
+        if (t.hq) drawCrown(g, p.x, p.y - rad - 4, rad * 0.42, '#ffd65a', '#5a3a08');
+
+        // name pill
+        const nameFs = state.cam.s < 1.35 ? 9 : 10.5;
+        g.font = '800 ' + nameFs + 'px "Noto Sans KR", sans-serif';
+        const tw = g.measureText(t.name).width;
+        const pw = tw + 12, ph = nameFs + 6;
+        const py = p.y + rad + 4;
+        g.fillStyle = 'rgba(6, 10, 18, 0.80)';
+        roundRect(g, p.x - pw / 2, py, pw, ph, ph / 2); g.fill();
+        g.strokeStyle = 'rgba(' + hexRgb(col) + ',0.85)';
+        g.lineWidth = 1.1;
+        roundRect(g, p.x - pw / 2, py, pw, ph, ph / 2); g.stroke();
+        g.fillStyle = selected ? '#ffe9a8' : (isPlayer ? '#eaf3ff' : '#fff3e6');
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(t.name, p.x, py + ph / 2 + 0.5);
+
+        // status badge (one compact row above the token)
+        let badge = null, fg = '#ffe9b8', bg = 'rgba(10, 14, 24, 0.86)';
+        if (inv) { badge = '⚔ 침입!'; fg = '#fff'; bg = 'rgba(198, 34, 30, 0.95)'; }
+        else if (targeted) { badge = '⚔ 교전'; fg = '#fff'; bg = 'rgba(196, 92, 16, 0.95)'; }
+        else if (order < 35) { badge = '🔥 민심 불안'; fg = '#ffd6a8'; bg = 'rgba(112, 30, 14, 0.94)'; }
+        else if (garr > 0) { badge = '🛡 ' + garr; fg = '#c9f6d8'; bg = 'rgba(16, 62, 44, 0.92)'; }
+        else if (!isPlayer && t.recMin > 0) { badge = (fromMarch ? '⚔ ' : '') + 'Lv.' + t.recMin + '~' + t.recMax; fg = '#ffd2c4'; bg = 'rgba(34, 16, 16, 0.86)'; }
+        else if (t.hq) { badge = '🏰 본진'; fg = '#ffe9b0'; bg = 'rgba(20, 44, 88, 0.92)'; }
+        if (badge) drawBadge(g, badge, p.x, p.y - rad - (t.hq ? 17 : 10), fg, bg, tokK);
     }
 
-    function drawToken(x, y, colorHex, numberLabel, sub, selected, extra, opts) {
+    function drawBadge(g, text, cx, cy, fg, bg, k) {
+        k = k || 1;
+        g.font = '800 ' + (8.8 * k).toFixed(1) + 'px "Noto Sans KR", sans-serif';
+        const w = g.measureText(text).width + 11 * k;
+        const h = 14.5 * k;
+        const x = cx - w / 2;
+        g.fillStyle = 'rgba(0,0,0,0.42)';
+        roundRect(g, x, cy - h / 2 + 1.2, w, h, h / 2); g.fill();
+        g.fillStyle = bg;
+        roundRect(g, x, cy - h / 2, w, h, h / 2); g.fill();
+        g.strokeStyle = 'rgba(255, 232, 180, 0.5)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = fg;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(text, cx, cy + 0.5);
+    }
+
+    function drawToken(x, y, colorHex, numberLabel, sub, selected, extra, o2) {
+        const g = ctx;
         const p = toScreen(x, y);
-        const o = opts || {};
-        const r = 12.5 * Math.min(1.15, Math.max(0.85, state.scale * 1.0));
+        const o = o2 || {};
+        const tokK = clamp(state.cam.s / 1.75, 0.85, 1.25);
+        const r = (o.r || 11) * tokK;
         const rgb = o.rgb || hexRgb(colorHex);
         const now = state.now || performance.now();
         if (selected) {
             const pu = 0.5 + 0.5 * Math.sin(now * 0.008);
-            const halo = ctx.createRadialGradient(p.x, p.y, r * 0.4, p.x, p.y, r + 13 + pu * 3);
+            const halo = g.createRadialGradient(p.x, p.y, r * 0.4, p.x, p.y, r + 13 + pu * 3);
             halo.addColorStop(0, 'rgba(' + rgb + ',0.42)');
             halo.addColorStop(1, 'rgba(' + rgb + ',0)');
-            ctx.fillStyle = halo;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 13 + pu * 3, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 232, 150, ' + (0.6 + 0.35 * pu).toFixed(3) + ')';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 6.5 + pu * 2, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 246, 210, 0.45)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.2, 0, Math.PI * 2); ctx.stroke();
+            g.fillStyle = halo;
+            g.beginPath(); g.arc(p.x, p.y, r + 13 + pu * 3, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = 'rgba(255, 232, 150, ' + (0.6 + 0.35 * pu).toFixed(3) + ')';
+            g.lineWidth = 2.6;
+            g.beginPath(); g.arc(p.x, p.y, r + 6.5 + pu * 2, 0, Math.PI * 2); g.stroke();
         }
-        // ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.beginPath(); ctx.ellipse(p.x + 0.8, p.y + r * 0.74, r * 0.95, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-        // beveled bronze ring
-        const ring = ctx.createLinearGradient(p.x - r, p.y - r, p.x + r, p.y + r);
+        g.fillStyle = 'rgba(0,0,0,0.5)';
+        g.beginPath(); g.ellipse(p.x + 0.8, p.y + r * 0.74, r * 0.95, r * 0.42, 0, 0, Math.PI * 2); g.fill();
+        const ring = g.createLinearGradient(p.x - r, p.y - r, p.x + r, p.y + r);
         ring.addColorStop(0, '#fff0c4'); ring.addColorStop(0.35, '#d9a84e'); ring.addColorStop(0.7, '#6e4c1c'); ring.addColorStop(1, '#f3cf86');
-        ctx.fillStyle = ring;
-        ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.8, 0, Math.PI * 2); ctx.fill();
-        // crest disc
-        const crest = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r);
+        g.fillStyle = ring;
+        g.beginPath(); g.arc(p.x, p.y, r + 1.8, 0, Math.PI * 2); g.fill();
+        const crest = g.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.1, p.x, p.y, r);
         crest.addColorStop(0, shadeHex(colorHex, 1.45));
         crest.addColorStop(0.55, colorHex);
         crest.addColorStop(1, shadeHex(colorHex, 0.52));
-        ctx.fillStyle = crest;
-        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-        // top sheen
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
-        ctx.beginPath(); ctx.ellipse(p.x - r * 0.22, p.y - r * 0.42, r * 0.52, r * 0.26, -0.5, 0, Math.PI * 2); ctx.fill();
-        // number
-        ctx.fillStyle = '#fff';
-        ctx.font = '900 ' + Math.round(r * 1.02) + 'px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(10, 8, 16, 0.68)';
-        ctx.strokeText(numberLabel, p.x, p.y + 0.5);
-        ctx.fillText(numberLabel, p.x, p.y + 0.5);
-        // leader crown badge
-        if (o.crown) drawCrown(ctx, p.x, p.y - r - 5, r * 0.54, '#ffd65a', '#5a3a08');
+        g.fillStyle = crest;
+        g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.22)';
+        g.beginPath(); g.ellipse(p.x - r * 0.22, p.y - r * 0.42, r * 0.52, r * 0.26, -0.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff';
+        g.font = '900 ' + Math.round(r * 1.02) + 'px "Noto Sans KR", sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 2.4; g.strokeStyle = 'rgba(10, 8, 16, 0.68)';
+        g.strokeText(numberLabel, p.x, p.y + 0.5);
+        g.fillText(numberLabel, p.x, p.y + 0.5);
+        if (o.crown) drawCrown(g, p.x, p.y - r - 5, r * 0.54, '#ffd65a', '#5a3a08');
         if (sub) {
-            ctx.font = '800 9px "Noto Sans KR", sans-serif';
-            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(8, 8, 14, 0.9)';
-            ctx.strokeText(sub, p.x, p.y + r + 10);
-            ctx.fillStyle = '#fff';
-            ctx.fillText(sub, p.x, p.y + r + 10);
+            g.font = '800 9px "Noto Sans KR", sans-serif';
+            g.lineWidth = 2.6; g.strokeStyle = 'rgba(8, 8, 14, 0.9)';
+            g.strokeText(sub, p.x, p.y + r + 10);
+            g.fillStyle = '#fff';
+            g.fillText(sub, p.x, p.y + r + 10);
         }
         if (extra) extra(p, r);
     }
 
-    // Animated drifting cloud wisps + rising embers around the northern Demon Castle (lightweight)
-    function drawNorthernAtmosphere(now, gk) {
-        const c = toScreen(262, 56);
-        const r = 20 * gk;
-        const pu = 0.5 + 0.5 * Math.sin(now * 0.0022);
-        const aura = ctx.createRadialGradient(c.x, c.y, r * 0.4, c.x, c.y, r * 3.5);
-        aura.addColorStop(0, 'rgba(255, 70, 150, ' + (0.15 + 0.08 * pu).toFixed(3) + ')');
-        aura.addColorStop(0.5, 'rgba(150, 40, 190, ' + (0.08 + 0.05 * pu).toFixed(3) + ')');
-        aura.addColorStop(1, 'rgba(120, 30, 160, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath(); ctx.arc(c.x, c.y, r * 3.5, 0, Math.PI * 2); ctx.fill();
-        // drifting cloud wisps
-        const span = 150;
-        for (let i = 0; i < 4; i++) {
-            const phase = (now * 0.0045 * (0.6 + i * 0.15) + i * 47) % span;
-            const wx = c.x - span / 2 + phase;
-            const wy = c.y - 15 + i * 9 + Math.sin(now * 0.0011 + i * 1.7) * 4;
-            const wr = 26 + i * 7;
-            const cg = ctx.createRadialGradient(wx, wy, 2, wx, wy, wr);
-            cg.addColorStop(0, 'rgba(196, 176, 228, ' + (0.09 + 0.03 * i).toFixed(3) + ')');
-            cg.addColorStop(1, 'rgba(196, 176, 228, 0)');
-            ctx.fillStyle = cg;
-            ctx.beginPath(); ctx.ellipse(wx, wy, wr, wr * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    function drawRoads(g, now) {
+        const s = state.cam.s;
+        g.save();
+        g.lineCap = 'round';
+        ROAD_LIST.forEach(function (r) {
+            const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
+            if (!a || !b) return;
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const bend = len * 0.07;
+            const mx = (a.x + b.x) / 2 + (-dy / len) * bend, my = (a.y + b.y) / 2 + (dx / len) * bend;
+            g.strokeStyle = 'rgba(255, 234, 178, 0.30)';
+            g.lineWidth = 1.25;
+            g.setLineDash([2.2, 4.2]);
+            g.lineDashOffset = -(now * 0.004) % 6.4;
+            g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
+        });
+        g.setLineDash([]);
+        g.restore();
+    }
+
+    function drawMinimap(now) {
+        if (!minimapCanvas) return;
+        const mg = minimapCanvas.getContext('2d');
+        const mw = minimapCanvas.width, mh = minimapCanvas.height;
+        mg.setTransform(1, 0, 0, 1, 0, 0);
+        mg.clearRect(0, 0, mw, mh);
+        mg.fillStyle = '#0a1622';
+        mg.fillRect(0, 0, mw, mh);
+        if (bgReady && bgImg && bgImg.complete && bgImg.naturalWidth) {
+            mg.drawImage(bgImg, 0, 0, mw, mh);
         }
-        // rising embers
-        for (let i = 0; i < 10; i++) {
-            const t = ((now * 0.00016 + i * 0.137) % 1 + 1) % 1;
-            const ex = c.x + Math.sin(i * 2.4 + now * 0.0009) * (12 + (i % 4) * 6);
-            const ey = c.y + 12 - t * 42;
-            const al = Math.sin(t * Math.PI) * 0.9;
-            ctx.fillStyle = 'rgba(255, ' + (120 + (i % 3) * 40) + ', 110, ' + al.toFixed(3) + ')';
-            ctx.beginPath(); ctx.arc(ex, ey, 1.2 + (i % 2) * 0.6, 0, Math.PI * 2); ctx.fill();
+        if (terOverlay) {
+            mg.globalAlpha = 0.92;
+            mg.drawImage(terOverlay, 0, 0, mw, mh);
+            mg.globalAlpha = 1;
         }
+        // active clashes / AI armies (orange pulses)
+        state.aiMarches.forEach(function (m) {
+            const x = (m.pos.x / W) * mw, y = (m.pos.y / H) * mh;
+            mg.fillStyle = 'rgba(255, 170, 60, 0.95)';
+            mg.beginPath(); mg.arc(x, y, 2.2, 0, Math.PI * 2); mg.fill();
+        });
+        state.enemies.forEach(function (e) {
+            if (e.respawnAt || e.state !== 'invade') return;
+            const x = (e.pos.x / W) * mw, y = (e.pos.y / H) * mh;
+            mg.fillStyle = '#ff5a4a';
+            mg.beginPath(); mg.arc(x, y, 2.2, 0, Math.PI * 2); mg.fill();
+        });
+        // player squads
+        aliveSquads().forEach(function (sq) {
+            const x = (sq.pos.x / W) * mw, y = (sq.pos.y / H) * mh;
+            mg.fillStyle = '#9fe8ff';
+            mg.strokeStyle = 'rgba(0,0,0,0.8)'; mg.lineWidth = 1;
+            mg.beginPath(); mg.arc(x, y, 2.4, 0, Math.PI * 2); mg.fill(); mg.stroke();
+        });
+        // viewport rectangle
+        const cw = cssW(), ch = cssH(), s = state.cam.s;
+        const vw = cw / s, vh = ch / s;
+        const vx = ((state.cam.cx - vw / 2) / W) * mw;
+        const vy = ((state.cam.cy - vh / 2) / H) * mh;
+        const rw = (vw / W) * mw, rh = (vh / H) * mh;
+        mg.strokeStyle = 'rgba(255, 240, 190, 0.95)';
+        mg.lineWidth = 2.2;
+        mg.strokeRect(clamp(vx, 1, mw - 3), clamp(vy, 1, mh - 3), clamp(rw, 6, mw - 2), clamp(rh, 6, mh - 2));
+        mg.strokeStyle = 'rgba(0,0,0,0.55)';
+        mg.lineWidth = 0.8;
+        mg.strokeRect(clamp(vx, 1, mw - 3), clamp(vy, 1, mh - 3), clamp(rw, 6, mw - 2), clamp(rh, 6, mh - 2));
     }
 
     function draw() {
         if (!ctx) return;
-        const cw = canvas.width / state.dpr, ch = canvas.height / state.dpr;
+        const cw = cssW(), ch = cssH();
         ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-        ctx.clearRect(0, 0, cw, ch);
-        ctx.drawImage(terrain, 0, 0, cw, ch);
+        const back = ctx.createLinearGradient(0, 0, 0, ch);
+        back.addColorStop(0, '#071521');
+        back.addColorStop(0.5, '#0b2233');
+        back.addColorStop(1, '#061019');
+        ctx.fillStyle = back;
+        ctx.fillRect(0, 0, cw, ch);
         if (!save) return;
+        if (state.territoryDirty) rebuildTerritory();
         const now = state.now || performance.now();
-        const gk = glyphK(state.scale);
+        const cam = state.cam, s = cam.s;
+        const tokK = clamp(s / 1.75, 0.85, 1.25);
 
-        // --- animated atmosphere near the Demon Castle ---
-        drawNorthernAtmosphere(now, gk);
+        // ---------- world-space layer: painted map + territory overlay + roads ----------
+        ctx.save();
+        ctx.translate(cw / 2, ch / 2);
+        ctx.scale(s, s);
+        ctx.translate(-cam.cx, -cam.cy);
+        if (bgReady && bgImg && bgImg.complete && bgImg.naturalWidth) {
+            ctx.drawImage(bgImg, 0, 0, W, H);
+        } else {
+            const lg = ctx.createLinearGradient(0, 0, 0, H);
+            lg.addColorStop(0, '#243a52'); lg.addColorStop(0.4, '#3b5a48'); lg.addColorStop(0.75, '#6b7a44'); lg.addColorStop(1, '#24475a');
+            ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+        }
+        ctx.drawImage(terOverlay, 0, 0, W, H);
+        drawRoads(ctx, now);
+        ctx.restore();
 
-        // --- marching squad glow trails + target lines ---
+        // ---------- AI march paths ----------
+        state.aiMarches.forEach(function (m) {
+            const a = toScreen(TOWN_MAP[m.from].x, TOWN_MAP[m.from].y);
+            const b = toScreen(TOWN_MAP[m.to].x, TOWN_MAP[m.to].y);
+            ctx.save();
+            ctx.strokeStyle = 'rgba(' + hexRgb(m.color) + ',0.55)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 6]);
+            ctx.lineDashOffset = -(now * 0.03) % 11;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.restore();
+        });
+
+        // ---------- friendly march trails + target lines ----------
         aliveSquads().forEach(function (sq) {
             if (sq.dispatchTown) return;
-            // soft directional glow trail
             if (sq.trail && sq.trail.length) {
                 const col = SQUAD_PALETTE[(sq.id - 1) % SQUAD_PALETTE.length];
                 const rgb = hexRgb(col);
@@ -1589,27 +1587,18 @@ export function createWorldMap(opts) {
                 for (let i = 0; i < n; i++) {
                     const tp = toScreen(sq.trail[i].x, sq.trail[i].y);
                     const k = (i + 1) / n;
-                    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.03 + 0.10 * k).toFixed(3) + ')';
-                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 3 + 5.5 * k, 0, Math.PI * 2); ctx.fill();
-                    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.12 + 0.55 * k).toFixed(3) + ')';
-                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.4 + 0.9 * k, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.05 + 0.14 * k).toFixed(3) + ')';
+                    ctx.beginPath(); ctx.arc(tp.x, tp.y, 2.5 + 4.5 * k, 0, Math.PI * 2); ctx.fill();
                 }
             }
             if (sq.target && sq.state === 'march') {
                 const a = toScreen(sq.pos.x, sq.pos.y), b = toScreen(sq.target.x, sq.target.y);
                 const isSel = state.selectedSquadId === sq.id;
                 ctx.save();
-                if (isSel) {
-                    ctx.strokeStyle = 'rgba(255, 226, 122, 0.96)';
-                    ctx.lineWidth = 2.6;
-                    ctx.setLineDash([2, 6]);
-                    ctx.lineDashOffset = -(now * 0.03) % 8;
-                } else {
-                    ctx.strokeStyle = 'rgba(140, 220, 255, 0.75)';
-                    ctx.lineWidth = 2;
-                    ctx.setLineDash([3, 7]);
-                    ctx.lineDashOffset = -(now * 0.02) % 10;
-                }
+                ctx.strokeStyle = isSel ? 'rgba(255, 226, 122, 0.96)' : 'rgba(140, 220, 255, 0.72)';
+                ctx.lineWidth = isSel ? 2.6 : 1.9;
+                ctx.setLineDash(isSel ? [2, 6] : [3, 7]);
+                ctx.lineDashOffset = -(now * 0.03) % 8;
                 ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
                 ctx.restore();
                 if (isSel) {
@@ -1618,20 +1607,16 @@ export function createWorldMap(opts) {
                     ctx.translate(b.x, b.y);
                     ctx.rotate(ang);
                     ctx.fillStyle = 'rgba(255, 226, 122, 0.98)';
-                    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-6, -5.6); ctx.lineTo(-6, 5.6); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-6, -5.6); ctx.lineTo(-6, 5.6); ctx.closePath(); ctx.fill();
                     ctx.restore();
-                    ctx.strokeStyle = 'rgba(255, 226, 122, 0.9)';
+                    ctx.strokeStyle = 'rgba(255, 226, 122, 0.85)';
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.stroke();
-                } else {
-                    ctx.strokeStyle = 'rgba(140, 220, 255, 0.85)';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.stroke();
                 }
             }
         });
 
-        // --- enemy invasion lines ---
+        // ---------- enemy invasion paths ----------
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
             if (e.state === 'invade' && e.invTownId) {
@@ -1640,8 +1625,8 @@ export function createWorldMap(opts) {
                 if (e.path) for (let pi = e.pathIdx || 0; pi < e.path.length; pi++) pts.push(e.path[pi]);
                 pts.push({ x: t.x, y: t.y });
                 ctx.save();
-                ctx.strokeStyle = 'rgba(255, 90, 80, ' + (0.55 + 0.35 * Math.sin(now * 0.012)).toFixed(3) + ')';
-                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = 'rgba(255, 90, 80, ' + (0.5 + 0.35 * Math.sin(now * 0.012)).toFixed(3) + ')';
+                ctx.lineWidth = 2.4;
                 ctx.setLineDash([6, 6]);
                 ctx.lineDashOffset = (now * 0.03) % 12;
                 ctx.beginPath();
@@ -1651,103 +1636,68 @@ export function createWorldMap(opts) {
             }
         });
 
-        // --- towns (custom beveled medallions + landmark silhouettes) ---
-        const townRad = 21 * gk;
+        // ---------- towns ----------
         const badgeQueue = [];
-        WORLD_TOWNS.forEach(function (t) {
-            const p = toScreen(t.x, t.y);
-            const cap = save.captured.indexOf(t.id) !== -1;
-            const inv = state.enemies.find(function (e) { return !e.respawnAt && e.state === 'invade' && e.invTownId === t.id; });
-            const selected = state.selectedTownId === t.id;
-            const rad = townRad;
-            // faction ground beacon glow
-            if (selected) {
-                const pu = 0.5 + 0.5 * Math.sin(now * 0.005);
-                ctx.fillStyle = 'rgba(255, 214, 110, ' + (0.10 + 0.10 * pu).toFixed(3) + ')';
-                ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, rad + 13 + pu * 5, (rad + 13 + pu * 5) * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = 'rgba(255, 236, 170, ' + (0.62 + 0.3 * pu).toFixed(3) + ')';
-                ctx.lineWidth = 2.2;
-                ctx.setLineDash([5, 4]);
-                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 5 + pu * 2, 0, Math.PI * 2); ctx.stroke();
-                ctx.setLineDash([]);
-            } else if (t.final) {
-                const pu = 0.5 + 0.5 * Math.sin(now * 0.003);
-                ctx.strokeStyle = 'rgba(255, 90, 180, ' + (0.4 + 0.45 * pu).toFixed(3) + ')';
-                ctx.lineWidth = 2.2;
-                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4 + pu * 3, 0, Math.PI * 2); ctx.stroke();
-            } else {
-                ctx.fillStyle = cap ? 'rgba(80, 220, 170, 0.10)' : 'rgba(255, 90, 70, 0.08)';
-                ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, rad + 7, (rad + 7) * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-            }
-            if (inv) {
-                const pu = 0.5 + 0.5 * Math.sin(now * 0.014);
-                ctx.strokeStyle = 'rgba(255, 70, 60, ' + (0.4 + 0.6 * pu).toFixed(3) + ')';
-                ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 6 + pu * 5, 0, Math.PI * 2); ctx.stroke();
-                ctx.strokeStyle = 'rgba(255, 160, 140, ' + (0.25 + 0.4 * (1 - pu)).toFixed(3) + ')';
-                ctx.lineWidth = 1.6;
-                ctx.beginPath(); ctx.arc(p.x, p.y, rad + 11 + pu * 4, 0, Math.PI * 2); ctx.stroke();
-            }
-            drawTownMedallion(ctx, p, rad, t, cap);
-            // name
-            ctx.font = '900 ' + (11 * gk).toFixed(1) + 'px "Noto Sans KR", sans-serif';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.lineWidth = 3.6; ctx.strokeStyle = 'rgba(6, 8, 14, 0.94)';
-            ctx.strokeText(t.name, p.x, p.y + rad + 13 * gk);
-            ctx.fillStyle = cap ? '#dcffe9' : (t.final ? '#ffd6f0' : '#ffe3d8');
-            ctx.fillText(t.name, p.x, p.y + rad + 13 * gk);
-            // status badge
-            let badge = null, badgeCol = '#ffd75e', badgeBg = 'rgba(26, 20, 12, 0.88)';
-            const compactBadge = state.scale < 0.62;
-            if (inv) { badge = '⚠ 침공 중!'; badgeCol = '#fff'; badgeBg = 'rgba(196, 32, 32, 0.94)'; }
-            else if (cap) {
-                const garr = aliveSquads().filter(function (q) { return q.dispatchTown === t.id; }).length;
-                if (garr) { badge = compactBadge ? ('🛡 ' + garr + '부대 수비') : ('🛡 ' + garr + '부대 수비/수련 중'); badgeCol = '#c9f6d8'; badgeBg = 'rgba(16, 58, 44, 0.92)'; }
-                else if (t.hq) { badge = '🏰 본진'; badgeBg = 'rgba(20, 44, 88, 0.92)'; badgeCol = '#ffe9b0'; }
-                else { badge = '✓ 점령'; badgeBg = 'rgba(16, 62, 40, 0.92)'; }
-            } else if (t.siege) {
-                const st = siegeStatus(t.id);
-                badge = '집결 ' + st.gathered + '/' + st.required + '부대';
-                badgeCol = st.ok ? '#b8ffc9' : '#ffcf7a';
-                badgeBg = st.ok ? 'rgba(16, 62, 38, 0.94)' : 'rgba(64, 36, 8, 0.94)';
-            } else {
-                badge = compactBadge ? ('적 Lv.' + t.recMin + '~' + t.recMax) : ('적 점령 · Lv.' + t.recMin + '~' + t.recMax);
-                badgeCol = '#ffc4b8'; badgeBg = 'rgba(56, 16, 14, 0.9)';
-            }
-            badgeQueue.push({ text: badge, cx: p.x, cy: p.y - rad - 10 * gk, fg: badgeCol, bg: badgeBg, alpha: inv ? (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now * 0.016))) : 1 });
-        });
+        WORLD_TOWNS.forEach(function (t) { drawTownToken(ctx, t, now, tokK); });
 
-        // --- enemy tokens (beveled crimson crests) ---
+        // ---------- enemy tokens ----------
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
             const p = toScreen(e.pos.x, e.pos.y);
+            if (p.x < -30 || p.x > cw + 30 || p.y < -30 || p.y > ch + 30) return;
             const invading = e.state === 'invade';
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(e.facing || 0);
-            ctx.fillStyle = invading ? '#ff5a4a' : '#d8483c';
-            ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-1, -8.5); ctx.lineTo(-1, 8.5); ctx.closePath(); ctx.fill();
-            ctx.restore();
+            const f = getFaction(e.factionId || ownerOf(e.townId));
+            const col = f.color;
+            const r = 8.2 * tokK;
+            if (invading) {
+                const ang = e.facing || 0;
+                ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+                ctx.fillStyle = '#ff5a4a';
+                ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(0, -6.5); ctx.lineTo(0, 6.5); ctx.closePath(); ctx.fill();
+                ctx.restore();
+            }
             ctx.fillStyle = 'rgba(0,0,0,0.45)';
-            ctx.beginPath(); ctx.ellipse(p.x + 0.6, p.y + 6.8, 8.6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
-            const er = ctx.createLinearGradient(p.x - 10, p.y - 10, p.x + 10, p.y + 10);
-            er.addColorStop(0, invading ? '#ffb0a0' : '#c98274'); er.addColorStop(0.5, invading ? '#9a2a22' : '#6e221c'); er.addColorStop(1, '#2a0c0a');
+            ctx.beginPath(); ctx.ellipse(p.x + 0.6, p.y + r * 0.8, r * 0.9, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+            const er = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.34, r * 0.1, p.x, p.y, r);
+            er.addColorStop(0, mixHex(col, 255, 0.45));
+            er.addColorStop(0.55, col);
+            er.addColorStop(1, shadeHex(col, 0.45));
             ctx.fillStyle = er;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 10.2, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 216, 200, 0.85)'; ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 10.2, 0, Math.PI * 2); ctx.stroke();
-            ctx.font = '11px "Noto Color Emoji", sans-serif';
+            ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 240, 220, 0.75)'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.font = Math.round(r * 1.15) + 'px "Noto Color Emoji", sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(e.icon, p.x, p.y + 0.5);
+            ctx.fillText(e.icon || '💀', p.x, p.y + 0.5);
             if (invading) {
                 const pu = 0.5 + 0.5 * Math.sin(now * 0.016);
                 ctx.strokeStyle = 'rgba(255, 80, 70, ' + (0.5 + 0.5 * pu).toFixed(3) + ')';
-                ctx.lineWidth = 2.5;
-                ctx.beginPath(); ctx.arc(p.x, p.y, 14 + pu * 3.5, 0, Math.PI * 2); ctx.stroke();
+                ctx.lineWidth = 2.4;
+                ctx.beginPath(); ctx.arc(p.x, p.y, r + 4 + pu * 3, 0, Math.PI * 2); ctx.stroke();
             }
         });
 
-        // --- friendly squad tokens (beveled crests + leader crown) ---
+        // ---------- AI marching armies ----------
+        state.aiMarches.forEach(function (m) {
+            const p = toScreen(m.pos.x, m.pos.y);
+            if (p.x < -20 || p.x > cw + 20 || p.y < -20 || p.y > ch + 20) return;
+            const r = 9.5 * tokK;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(m.facing || 0);
+            ctx.fillStyle = m.color;
+            ctx.beginPath(); ctx.moveTo(r + 7, 0); ctx.lineTo(-r * 0.5, -r * 0.85); ctx.lineTo(-r * 0.5, r * 0.85); ctx.closePath(); ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = '#0c1420';
+            ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = m.color; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.font = Math.round(r * 1.1) + 'px "Noto Color Emoji", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(m.emblem || '⚔', p.x, p.y + 0.5);
+        });
+
+        // ---------- friendly squad tokens ----------
         aliveSquads().forEach(function (sq) {
             const col = SQUAD_PALETTE[(sq.id - 1) % SQUAD_PALETTE.length];
             const rgb = hexRgb(col);
@@ -1755,10 +1705,9 @@ export function createWorldMap(opts) {
             const selected = state.selectedSquadId === sq.id;
             const dispatched = !!sq.dispatchTown;
             const hasHero = ROSTER.squadHasHero(save, sq.id);
-            const subLabel = dispatched ? '🛡 수비/수련 중' : (hasHero ? null : '⚠ 영웅없음');
+            const subLabel = dispatched ? '🛡 수비/수련' : (hasHero ? null : '⚠ 영웅없음');
             drawToken(sq.pos.x, sq.pos.y, hasHero ? col : '#7a6c54', String(sq.id), subLabel, selected, function (p, r) {
-                // hp bar
-                const w = 28, h = 4.4;
+                const w = 24, h = 4;
                 ctx.fillStyle = 'rgba(0,0,0,0.7)';
                 roundRect(ctx, p.x - w / 2 - 0.6, p.y - r - 9.4, w + 1.2, h + 1.2, 2.2); ctx.fill();
                 ctx.fillStyle = hpR > 0.5 ? '#4ee38a' : (hpR > 0.25 ? '#ffc24a' : '#ff5a4a');
@@ -1771,17 +1720,10 @@ export function createWorldMap(opts) {
                     ctx.textAlign = 'center';
                     ctx.fillText(sq.name, p.x, p.y - r - 15);
                 }
-            }, { rgb: rgb, crown: hasHero });
+            }, { rgb: rgb, crown: hasHero, r: 10.5 });
         });
 
-        // --- town badges on top ---
-        badgeQueue.forEach(function (b) {
-            ctx.globalAlpha = b.alpha;
-            drawBadge(b.text, b.cx, b.cy, b.fg, b.bg, gk);
-        });
-        ctx.globalAlpha = 1;
-
-        // --- floats ---
+        // ---------- floats ----------
         for (let i = 0; i < state.floats.length; i++) {
             const f = state.floats[i];
             const k = f.life / f.dur;
@@ -1795,65 +1737,37 @@ export function createWorldMap(opts) {
             ctx.fillText(f.text, p.x, p.y);
             ctx.globalAlpha = 1;
         }
+
+        // ---------- minimap ----------
+        state.minimapDirty = true;
+        drawMinimap(now);
     }
 
-    function drawBadge(text, cx, cy, fg, bg, k) {
-        k = k || 1;
-        ctx.font = '800 ' + (9 * k).toFixed(1) + 'px "Noto Sans KR", sans-serif';
-        const w = ctx.measureText(text).width + 11 * k;
-        const h = 14.5 * k;
-        const x = cx - w / 2;
-        ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        roundRect(ctx, x, cy - h / 2 + 1.2, w, h, h / 2); ctx.fill();
-        ctx.fillStyle = bg;
-        roundRect(ctx, x, cy - h / 2, w, h, h / 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 232, 180, 0.52)'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.10)';
-        roundRect(ctx, x + 2 * k, cy - h / 2 + 1.2 * k, w - 4 * k, h * 0.36, h * 0.18); ctx.fill();
-        ctx.fillStyle = fg;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, cx, cy + 0.5);
-    }
-
-    function roundRect(c, x, y, w, h, r) {
-        c.beginPath();
-        c.moveTo(x + r, y);
-        c.arcTo(x + w, y, x + w, y + h, r);
-        c.arcTo(x + w, y + h, x, y + h, r);
-        c.arcTo(x, y + h, x, y, r);
-        c.arcTo(x, y, x + w, y, r);
-        c.closePath();
-    }
-
-    // ---------------- pointer ----------------
-    function pointerDown(clientX, clientY) {
-        if (!state.visible || !save) return null;
+    // ---------------- pointer / camera input ----------------
+    function handleTap(clientX, clientY) {
+        if (!state.visible || !save) return { type: 'none' };
         const p = clientToMap(clientX, clientY);
-        // 판정 반지름은 화면 px 기준 — 지도가 작아져도(드로어 열림 · 짧은 화면) 손가락 크기로 누를 수 있게
-        const pxToMap = 1 / Math.max(0.2, state.scale);
-        // 1. 가장 가까운 거점 (터치 반지름 26px)
-        let hitTown = null, townD = 26 * pxToMap;
+        const s = state.cam.s;
+        const px = function (wx, wy) { return Math.hypot((wx - p.x) * s, (wy - p.y) * s); };
+        let hitTown = null, townD = 30;
         WORLD_TOWNS.forEach(function (t) {
-            const d = dist(p.x, p.y, t.x, t.y);
+            const d = px(t.x, t.y);
             if (d < townD) { townD = d; hitTown = t; }
         });
-        // 2. 가장 가까운 아군 부대 토큰 (터치 반지름 20px)
-        let hitSq = null, bestD = 20 * pxToMap;
+        let hitSq = null, bestD = 22;
         aliveSquads().forEach(function (sq) {
-            const d = dist(p.x, p.y, sq.pos.x, sq.pos.y);
+            const d = px(sq.pos.x, sq.pos.y);
             if (d < bestD) { bestD = d; hitSq = sq; }
         });
-        // 거점 위에 부대가 주차(집결)해 있어도, 거점이 손가락에 더 가까우면 거점을 먼저 연다
-        // (심연의 마왕성 위에 1부대가 서 있어도 탭 → 마왕성 드로어가 열려 ⚔ 전투 진입 가능)
         if (hitTown && (!hitSq || townD <= bestD)) {
             state.selectedTownId = hitTown.id;
             if (state.selectedSquadId) {
                 const sq = ROSTER.getSquad(save, state.selectedSquadId);
                 if (sq && !sq.dispatchTown) {
-                    const parked = dist(sq.pos.x, sq.pos.y, hitTown.x, hitTown.y) <= 12;
+                    const parked = dist(sq.pos.x, sq.pos.y, hitTown.x, hitTown.y) <= 10;
                     const heading = sq.target && sq.state === 'march' && sq.destTown === hitTown.id;
                     if (!parked && !heading) {
-                        const off = hitTown.x < 180 ? 6 : -6;
+                        const off = hitTown.x < 180 ? 5 : -5;
                         orderMarch(sq.id, hitTown.x + off, hitTown.y + 4, hitTown.id);
                     }
                 }
@@ -1866,11 +1780,10 @@ export function createWorldMap(opts) {
             selectSquad(hitSq.id);
             return { type: 'squad', id: hitSq.id };
         }
-        // 3. enemy token
-        let hitEnemy = null, ed = 18 * pxToMap;
+        let hitEnemy = null, ed = 20;
         state.enemies.forEach(function (e) {
             if (e.respawnAt) return;
-            const d = dist(p.x, p.y, e.pos.x, e.pos.y);
+            const d = px(e.pos.x, e.pos.y);
             if (d < ed) { ed = d; hitEnemy = e; }
         });
         if (hitEnemy) {
@@ -1879,18 +1792,110 @@ export function createWorldMap(opts) {
             if (hooks.onChange) hooks.onChange();
             return { type: 'enemy', id: hitEnemy.id };
         }
-        // 4. empty ground → march selected squad there
         if (state.selectedSquadId) {
             const sq = ROSTER.getSquad(save, state.selectedSquadId);
             if (sq && ROSTER.squadAlive(save, sq.id).length) {
-                orderMarch(sq.id, p.x, p.y, null);
-                return { type: 'march', x: Math.round(p.x), y: Math.round(p.y), squad: sq.id };
+                const tx = clamp(p.x, 8, W - 8), ty = clamp(p.y, 8, H - 8);
+                orderMarch(sq.id, tx, ty, null);
+                return { type: 'march', x: Math.round(tx), y: Math.round(ty), squad: sq.id };
             }
         }
         state.selectedTownId = null;
         if (hooks.onSelectTown) hooks.onSelectTown(null);
         if (hooks.onChange) hooks.onChange();
         return { type: 'none' };
+    }
+
+    const ptrs = new Map();
+    let drag = null;
+    let pinch = null;
+
+    function onPointerDown(e) {
+        if (!state.visible) return;
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ptrs.size === 1) {
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: state.cam.cx, cy: state.cam.cy, moved: false, t: performance.now() };
+        } else if (ptrs.size === 2) {
+            if (drag) drag.moved = true;
+            const arr = Array.from(ptrs.values());
+            const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
+            const d0 = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+            pinch = { d0: Math.max(10, d0), s0: state.cam.s, anchor: clientToMap(mx, my) };
+        }
+    }
+    function onPointerMove(e) {
+        if (!ptrs.has(e.pointerId)) return;
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ptrs.size >= 2 && pinch) {
+            const arr = Array.from(ptrs.values());
+            const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
+            const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+            const ns = clamp(pinch.s0 * (d / pinch.d0), state.cam.minS, state.cam.maxS);
+            const rect = canvas.getBoundingClientRect();
+            const sx = mx - rect.left - cssW() / 2, sy = my - rect.top - cssH() / 2;
+            state.cam.s = ns;
+            state.cam.cx = pinch.anchor.x - sx / ns;
+            state.cam.cy = pinch.anchor.y - sy / ns;
+            clampCamera();
+            state.minimapDirty = true;
+            return;
+        }
+        if (drag && drag.id === e.pointerId) {
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+            if (!drag.moved && Math.hypot(dx, dy) > 8) drag.moved = true;
+            if (drag.moved) {
+                state.cam.cx = drag.cx - dx / state.cam.s;
+                state.cam.cy = drag.cy - dy / state.cam.s;
+                clampCamera();
+                state.minimapDirty = true;
+            }
+        }
+    }
+    function onPointerUp(e) {
+        if (!ptrs.has(e.pointerId)) return;
+        ptrs.delete(e.pointerId);
+        if (drag && drag.id === e.pointerId) {
+            const wasTap = !drag.moved && (performance.now() - drag.t) < 650;
+            drag = null;
+            if (wasTap && ptrs.size === 0) handleTap(e.clientX, e.clientY);
+        }
+        if (ptrs.size < 2) pinch = null;
+        if (ptrs.size === 0) drag = null;
+    }
+    function onWheel(e) {
+        if (!state.visible) return;
+        e.preventDefault();
+        const factor = Math.exp(-e.deltaY * 0.0013);
+        zoomAtClient(e.clientX, e.clientY, factor);
+    }
+    if (canvas) {
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onPointerMove);
+        canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', onPointerUp);
+        canvas.addEventListener('wheel', onWheel, { passive: false });
+    }
+
+    // minimap tap / drag → pan camera
+    let miniDrag = false;
+    function minimapPan(e) {
+        if (!minimapCanvas || !state.visible) return;
+        const rect = minimapCanvas.getBoundingClientRect();
+        const fx = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+        const fy = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+        centerOn(fx * W, fy * H);
+    }
+    if (minimapCanvas) {
+        minimapCanvas.addEventListener('pointerdown', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            miniDrag = true;
+            try { minimapCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+            minimapPan(e);
+        });
+        minimapCanvas.addEventListener('pointermove', function (e) { if (miniDrag) { e.preventDefault(); minimapPan(e); } });
+        minimapCanvas.addEventListener('pointerup', function (e) { miniDrag = false; });
+        minimapCanvas.addEventListener('pointercancel', function () { miniDrag = false; });
     }
 
     // ---------------- lifecycle ----------------
@@ -1913,9 +1918,10 @@ export function createWorldMap(opts) {
 
     function show() {
         state.visible = true;
-        state.paused = false;   // 자동 정지(autoPaused)는 유지 — 모달이 닫힐 때 해제된다
+        state.paused = false;
         state.lastReal = performance.now();
         state.now = performance.now();
+        normalizeWorld();
         resize();
         syncEnemies();
         if (!state.selectedSquadId || !ROSTER.getSquad(save, state.selectedSquadId)) {
@@ -1925,6 +1931,7 @@ export function createWorldMap(opts) {
         if (state.invasionTimer <= 0) state.invasionTimer = 5000;
         const off = applyOfflineProgress();
         if (off && hooks.onOffline) hooks.onOffline(off);
+        state.territoryDirty = true;
         if (hooks.onChange) hooks.onChange();
     }
 
@@ -1957,13 +1964,44 @@ export function createWorldMap(opts) {
         state.mapTime = 0;
         state.invasionCount = 0;
         state.offlineDone = false;
+        state.aiWarTimer = 16;
+        state.aiMarches = [];
+        state.aiLock = {};
+        state.aiSeq = 0;
+        state.aiWarCount = 0;
+        state.aiBattleCount = 0;
+        state.aiCaptureCount = 0;
+        state.rebellionCount = 0;
+        state.lastRebellion = null;
+        state.lastAIEvent = null;
+        state.orderTick = 0;
+        state.cam.init = false;
+        state.territoryDirty = true;
+        state.minimapDirty = true;
+        normalizeWorld();
+    }
+
+    function getWorldSnapshot() {
+        const sf = save && save.worldFactions ? save.worldFactions : { dynamic: [] };
+        return {
+            cam: { cx: Number(state.cam.cx.toFixed(1)), cy: Number(state.cam.cy.toFixed(1)), s: Number(state.cam.s.toFixed(3)), minS: Number(state.cam.minS.toFixed(3)), maxS: Number(state.cam.maxS.toFixed(3)), coverS: Number(state.cam.coverS.toFixed(3)) },
+            territoryVersion: state.territoryVersion,
+            territoryDirty: state.territoryDirty,
+            factions: WORLD_FACTIONS.concat(sf.dynamic || []).map(function (f) { return { id: f.id, name: f.name, color: f.color, emblem: f.emblem, rebel: !!f.rebel, towns: WORLD_TOWNS.filter(function (t) { return ownerOf(t.id) === f.id; }).length }; }),
+            owners: WORLD_TOWNS.reduce(function (acc, t) { acc[t.id] = ownerOf(t.id); return acc; }, {}),
+            orders: WORLD_TOWNS.reduce(function (acc, t) { acc[t.id] = Math.round(orderOf(t.id)); return acc; }, {}),
+            aiMarches: state.aiMarches.map(function (m) { return { id: m.id, fac: m.fac, from: m.from, to: m.to, x: Number(m.pos.x.toFixed(1)), y: Number(m.pos.y.toFixed(1)) }; }),
+            aiWarCount: state.aiWarCount, aiBattleCount: state.aiBattleCount, aiCaptureCount: state.aiCaptureCount,
+            rebellionCount: state.rebellionCount, lastRebellion: state.lastRebellion, lastAIEvent: state.lastAIEvent,
+            mapTime: Number(state.mapTime.toFixed(2))
+        };
     }
 
     return {
         state: state,
         W: W, H: H,
         show: show, hide: hide, resize: resize, update: update, draw: draw,
-        pointerDown: pointerDown,
+        pointerDown: handleTap,
         setSpeed: setSpeed, getSpeed: function () { return state.speed; },
         setAutoPause: setAutoPause, invasionsAllowed: invasionsAllowed,
         selectSquad: selectSquad, selectTown: selectTown,
@@ -1984,6 +2022,23 @@ export function createWorldMap(opts) {
         getTown: function (id) { return TOWN_MAP[id] || null; },
         towns: WORLD_TOWNS, roads: ROAD_LIST,
         toScreen: toScreen, clientToMap: clientToMap,
-        rallyPoint: rallyPoint
+        rallyPoint: rallyPoint,
+        // ---- living continent API ----
+        getFaction: getFaction,
+        ownerOf: ownerOf,
+        orderOf: orderOf,
+        setTownOwner: setTownOwner,
+        triggerRebellion: triggerRebellion,
+        spawnAIMarch: spawnAIMarch,
+        resolveAIMarch: resolveAIMarch,
+        factionTownCounts: factionTownCounts,
+        rebuildTerritory: rebuildTerritory,
+        centerOn: centerOn,
+        jumpToTown: function (id) { const t = TOWN_MAP[id]; if (!t) return false; centerOn(t.x, t.y); return true; },
+        zoomAtClient: zoomAtClient,
+        resetCamera: resetCamera,
+        setZoom: function (factor) { const cw = cssW() / 2, ch = cssH() / 2; zoomAtClient(canvas.getBoundingClientRect().left + cw, canvas.getBoundingClientRect().top + ch, factor); return state.cam.s; },
+        panBy: function (dx, dy) { state.cam.cx -= dx / state.cam.s; state.cam.cy -= dy / state.cam.s; clampCamera(); state.minimapDirty = true; return { cx: state.cam.cx, cy: state.cam.cy }; },
+        getSnapshot: getWorldSnapshot
     };
 }
