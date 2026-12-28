@@ -983,6 +983,8 @@
         /* reward resource chips */
         .rs-chip.food { border-color: rgba(140, 230, 130, 0.45); } .rs-chip.food b { color: #a9f08a; }
         .rs-chip.iron { border-color: rgba(140, 190, 255, 0.45); } .rs-chip.iron b { color: #a8d4ff; }
+        .rs-chip.exp { border-color: rgba(255, 226, 120, 0.5); } .rs-chip.exp b { color: #ffe27a; }
+        .exp-note { margin: 6px 12px 0; font-size: 11.5px; font-weight: 800; color: #ffe8a8; text-align: center; line-height: 1.4; }
 
         /* ============================================================
            v4 — FQ4 Real-Time Engine (dynamic squads · world map ·
@@ -2130,6 +2132,9 @@
         #world-toast.tone-war { border-color: #ffc070; }
         #world-overlay .world-invasion { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 98px); left: 50%; margin: 0 0 0 -118px; width: 216px; max-width: calc(100vw - 28px); transform-origin: top center; z-index: 7; }
         #world-overlay .world-autopause { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 96px); left: 12px; z-index: 6; pointer-events: none; }
+        #world-overlay .world-pause-banner { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 96px); left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: auto;
+            border: 1.5px solid #ffb066; background: rgba(126, 36, 12, 0.95); color: #fff3dc; font-family: inherit; font-size: 11px; font-weight: 900;
+            padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.55); white-space: nowrap; cursor: pointer; }
         #world-overlay #world-ng-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 196px); left: 50%; transform: translateX(-50%); margin: 0; z-index: 7; }
         /* 하단 고정 독 바 — 떠 있는 물방울/알약 버튼 대신 화면 맨 아래 가장자리에 고정 */
         #world-overlay .world-bottom {
@@ -2164,6 +2169,8 @@
         #world-overlay .sq-pill .sqp-name, #world-overlay .sq-pill .sqp-comp { display: none; }
         #world-overlay .sq-pill .sqp-hp { display: block; width: 100%; height: 3px; border-radius: 1px; background: rgba(255,255,255,0.14); overflow: hidden; }
         #world-overlay .sq-pill .sqp-hp i { display: block; height: 100%; background: linear-gradient(90deg, #27d17c, #8dffbc); }
+        #world-overlay .sq-pill .sqp-train { display: block; width: 100%; height: 3px; border-radius: 1px; background: rgba(140, 225, 255, 0.16); overflow: hidden; }
+        #world-overlay .sq-pill .sqp-train i { display: block; height: 100%; background: linear-gradient(90deg, #2f9fd8, #9fe8ff); border-radius: 1px; transition: width 0.45s linear; }
         #world-overlay .sq-pill .sqp-status { margin-left: 2px; font-size: 8.5px; }
         /* 하단 고정 탭 바: 편성 · 본진 · 속도 — 같은 너비의 평평한 탭 */
         #world-overlay .world-hud-btns {
@@ -2191,6 +2198,7 @@
             box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 238, 196, 0.18); color: #fff;
         }
         #world-overlay .town-popup .tp-prod { font-size: 9.5px; font-weight: 800; color: #9fe8b8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+        #world-overlay .town-popup .tp-train { font-size: 9.5px; font-weight: 800; color: #a9e8ff; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
         #world-overlay .town-popup .tp-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
         #world-overlay .town-popup .tp-ico { font-size: 20px; line-height: 1; flex: 0 0 auto; }
         #world-overlay .town-popup .tp-main { flex: 1 1 auto; min-width: 0; text-align: left; }
@@ -2337,7 +2345,9 @@
             <span class="rs-chip food">🌾 <b id="res-food">+0</b></span>
             <span class="rs-chip iron">⚙ <b id="res-iron">+0</b></span>
             <span class="rs-chip">⚔ <b id="res-kills">0</b> 격파</span>
+            <span class="rs-chip exp">⭐ <b id="res-exp">+0</b> EXP</span>
         </div>
+        <div class="exp-note" id="res-exp-note" style="display:none;"></div>
         <div class="casualty-box" id="battle-casualties" style="display:none;"></div>
         <div class="heroless-note" id="reward-hero-note" style="display:none;"></div>
         <div class="divider"></div>
@@ -2396,6 +2406,7 @@
             <div class="world-toast" id="world-toast" role="status" aria-live="polite"></div>
             <div class="world-invasion" id="world-invasion-banner" style="display:none;">⚠ 침공 중!</div>
             <div class="world-autopause" id="world-autopause-pill" style="display:none;">⏸ 정비 중 자동 정지</div>
+            <button type="button" class="world-pause-banner" id="world-pause-banner" style="display:none;">⏸ 지도 정지 중 — 탭해서 수련·침공 재개 (1×)</button>
             <button type="button" class="world-ng-btn" id="world-ng-btn" style="display:none;"></button>
             <div class="world-guide-slot" id="world-guide-slot" style="display:none;"><button type="button" class="world-guide" id="world-guide" aria-live="polite"></button></div>
             <div class="world-bottom" id="world-bottom">
@@ -2806,6 +2817,9 @@
         let battleMode = 'assault';          // assault | skirmish | defense
         let battleSquads = [];               // participating squad ids (active first)
         let battleEnemySquadId = null;
+        let battleFieldPatrol = null;        // 🏴 야전 부대(필드 사냥감) 전투 스냅샷 — skirmish 모드 난이도·보상에 사용
+        let battleExpGained = 0;             // 이번 전투 병사당 획득 EXP 합계 (승리 요약 표시)
+        let battleLevelUps = [];             // 이번 전투 레벨업 기록 { name, level, squadId }
         let battleSoldierUnits = new Map();  // soldierId -> unit
         let squadFormations = {};            // squadId -> { slots, depth }
         let squadCaptains = {};              // squadId -> captain unit
@@ -2839,11 +2853,12 @@
         let worldTickAcc = 0;
         let worldToastTimer = 0;
 
-        // Camera — v8: wider default tactical view + 🔍 시야 toggle (표준 → 광각 → 전술)
+        // Camera — v9: 전투 시야 2× 확대 (요청: "전투 시야 2배") + 🔍 시야 toggle (표준 → 광각 → 전술)
+        // halfW·maxDist·pull 을 2배로 넓히고, 안개(fogMul)도 카메라 거리에 맞춰 밀어내 전장 중앙 부대가 흐릿해지지 않게 한다
         const CAM_VIEWS = [
-            { key: 'standard', name: '표준', halfW: 9.4, maxDist: 56, dir: [0, 0.94, 0.44], pull: 1.0, fogMul: 1.25 },
-            { key: 'wide', name: '광각', halfW: 12.4, maxDist: 72, dir: [0, 1.02, 0.40], pull: 1.25, fogMul: 1.6 },
-            { key: 'tactical', name: '전술', halfW: 15.6, maxDist: 88, dir: [0, 1.10, 0.36], pull: 1.55, fogMul: 2.0 }
+            { key: 'standard', name: '표준', halfW: 18.8, maxDist: 112, dir: [0, 1.0, 0.44], pull: 1.3, fogMul: 2.1 },
+            { key: 'wide', name: '광각', halfW: 24.8, maxDist: 144, dir: [0, 1.06, 0.40], pull: 1.6, fogMul: 2.6 },
+            { key: 'tactical', name: '전술', halfW: 31.2, maxDist: 176, dir: [0, 1.12, 0.36], pull: 1.9, fogMul: 3.2 }
         ];
         let camViewIdx = (function () {
             try { const k = sessionStorage.getItem('legion_cam_view'); const i = CAM_VIEWS.findIndex(function (v) { return v.key === k; }); return i >= 0 ? i : 0; } catch (e) { return 0; }
@@ -3477,6 +3492,14 @@
                 reserveN = Math.round(total * 0.28);
                 hpMul *= 0.85; dmgMul *= 0.80;
                 hasBoss = false;
+                if (battleFieldPatrol) {
+                    // 🏴 야전 부대(필드 사랑감) — Lv.1~9 에 맞춘 정규병 수 · 체력 · 공격 (마을 공성보다 가볍게, 렙업용)
+                    const fpl = Math.max(1, battleFieldPatrol.level || 1);
+                    total = battleFieldPatrol.size || (8 + Math.floor(fpl * 0.8));
+                    reserveN = Math.max(2, Math.round(total * 0.25));
+                    hpMul = 0.80 * Math.pow(1.20, fpl - 1);
+                    dmgMul = 0.72 * Math.pow(1.15, fpl - 1);
+                }
             } else if (mode === 'defense') {
                 total = Math.round((t.enemyTotal || 18) * 0.52) + 2;
                 reserveN = Math.round(total * 0.28);
@@ -3520,8 +3543,11 @@
             const smashMulByTier = [1.6, 1.62, 1.72, 1.9, 2.12, 2.32];
             const bossSmashMul = smashMulByTier[Math.max(0, Math.min(5, tier))];
             const bossCleaveMax = tier >= 4 ? 4 : 3;
+            const fieldStage = (mode === 'skirmish' && battleFieldPatrol) ? Math.max(1, battleFieldPatrol.level || 1) : tier;
+            const outTitle = (mode === 'skirmish' && battleFieldPatrol) ? (battleFieldPatrol.icon + ' ' + battleFieldPatrol.name + ' Lv.' + fieldStage) : b.title;
+            const outLand = (mode === 'skirmish' && battleFieldPatrol) ? (t.name + ' 부근 도로') : b.land;
             const out = {
-                stage: tier, title: b.title, land: b.land, theme: theme, tint: b.tint, emissive: b.emissive, accent: b.accent,
+                stage: fieldStage, title: outTitle, land: outLand, theme: theme, tint: b.tint, emissive: b.emissive, accent: b.accent,
                 territory: node, faction: fac, terrain: t.terrain || 'plain', biome: t.biome || t.terrain || 'dawn', bossModelKey: b.modelKey || 'Skeleton',
                 enemyMix: Object.assign({}, DEFAULT_ENEMY_MIX, t.enemyMix || {}),
                 defense: mode === 'defense', mode: mode,
@@ -3682,7 +3708,7 @@
             scene.background = new THREE.Color(0x2b2440);
             scene.fog = new THREE.Fog(0xb9855f, 72, 195);
 
-            camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 340);
+            camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 1200);   // 2× 시야 확대에 맞춰 far 평면 확장
             camera.position.set(0, 17, 24);
             camera.lookAt(0, 1, -2);
 
@@ -3726,8 +3752,8 @@
             sunLight.shadow.mapSize.width = sm;
             sunLight.shadow.mapSize.height = sm;
             sunLight.shadow.camera.near = 1;
-            sunLight.shadow.camera.far = 110;
-            const sd = 30;
+            sunLight.shadow.camera.far = 150;
+            const sd = 40;   // 2× 시야에서도 화면 안 부대 주변 그림자 범위 확보
             sunLight.shadow.camera.left = -sd;
             sunLight.shadow.camera.right = sd;
             sunLight.shadow.camera.top = sd;
@@ -3794,7 +3820,7 @@
         }
 
         function makeSkyDome() {
-            const geo = new THREE.SphereGeometry(290, 24, 16);
+            const geo = new THREE.SphereGeometry(620, 24, 16);   // 2× 카메라 거리에서도 스카이 돔이 잘리지 않게 확장
             const mat = new THREE.MeshBasicMaterial({
                 map: makeSkyTexture(BIOMES.dawn.sky), side: THREE.BackSide,
                 depthWrite: false, fog: false
@@ -7870,6 +7896,7 @@
         }
 
         function awardBattleExp(exp) {
+            battleExpGained += exp;
             battleSoldierUnits.forEach(function (u) {
                 if (u.dead || !u.soldier) return;
                 const s = u.soldier;
@@ -7877,6 +7904,7 @@
                 if (res.levelUps.length) {
                     applySoldierStatsToUnit(u);
                     const up = res.levelUps[res.levelUps.length - 1];
+                    battleLevelUps.push({ name: s.name, level: s.level, squadId: u.squadId });
                     showFloatText(u.pos, '★ Lv.UP! Lv.' + s.level, '#ffe27a', 1.25, 'levelup');
                     unitToast('★ ' + s.name + ' Lv.UP! → Lv.' + s.level + (up.growth ? ' (HP+' + up.growth.hp + ' ATK+' + up.growth.atk + ' DEF+' + up.growth.def + ')' : ''));
                 }
@@ -8111,7 +8139,7 @@
             fr.classList.remove('confirm');
             fr.textContent = '새로 시작';
             resultOverlay.style.display = 'flex';
-            if (worldMap) worldMap.onBattleEnd({ victory: false, mode: battleMode, townId: node.id, enemySquadId: battleEnemySquadId, squads: battleSquads });
+            if (worldMap) worldMap.onBattleEnd({ victory: false, mode: battleMode, townId: node.id, enemySquadId: battleEnemySquadId, fieldPatrolId: battleFieldPatrol ? battleFieldPatrol.id : null, squads: battleSquads });
             console.log('[legion-3d] defeat territory=' + node.id + ' mode=' + battleMode + ' time=' + Math.round(playTime) + 's survivors=' + survivors + ' fallen=' + fallen.length);
         }
 
@@ -8137,7 +8165,10 @@
             const goldRelicMul = 1 + globalRelicGoldPct();
             const diffCur = currentDifficulty();
             const diffYield = diffCur.yieldMul;   // 🔥 NG+ 난이도 승리 보상 가산 (어려움 1.40 · 악몽 1.80 · 지옥 2.30)
-            let goldGain = Math.round(((mode === 'skirmish' ? 45 : 90) + tier * (mode === 'skirmish' ? 24 : 50) + survivors * 8 + (node.goldBonus || 0)) * rewardMul * goldRelicMul * diffYield);
+            const fp = (mode === 'skirmish' && battleFieldPatrol) ? battleFieldPatrol : null;   // 🏴 야전 부대 격파
+            let goldGain = fp
+                ? Math.round(fp.reward.gold * goldRelicMul * diffYield)
+                : Math.round(((mode === 'skirmish' ? 45 : 90) + tier * (mode === 'skirmish' ? 24 : 50) + survivors * 8 + (node.goldBonus || 0)) * rewardMul * goldRelicMul * diffYield);
             const firstCapture = mode === 'assault' && !isCaptured(node.id);
             if (firstCapture) saveData.captured.push(node.id);
             saveData.totalWins += 1;
@@ -8161,9 +8192,9 @@
             }
 
             const out = node.output || { gold: 20, food: 10, iron: 0 };
-            const instFood = Math.round((out.food * 3 + tier * 8) * rewardMul * diffYield);
-            const instIron = Math.round((out.iron * 3) * rewardMul * diffYield);
-            goldGain += Math.round((tier * 22) * rewardMul * goldRelicMul * diffYield);
+            const instFood = fp ? Math.round(fp.reward.food * diffYield) : Math.round((out.food * 3 + tier * 8) * rewardMul * diffYield);
+            const instIron = fp ? Math.round(fp.reward.iron * diffYield) : Math.round((out.iron * 3) * rewardMul * diffYield);
+            if (!fp) goldGain += Math.round((tier * 22) * rewardMul * goldRelicMul * diffYield);
             saveData.gold += goldGain;
             saveData.totalGold += goldGain;
             saveData.resources.food += instFood;
@@ -8225,20 +8256,43 @@
                     });
                 }
             }
+            // 🏴 야전 부대 격파 보너스 EXP — 살아남은 생존 병사 전원에게 추가 지급 (필드에서 싸워 렙업)
+            if (fp && fp.reward && fp.reward.exp) awardBattleExp(fp.reward.exp);
             pendingJoins = joinQueue;
             persistSave();
 
-            document.getElementById('reward-kicker').innerText = mode === 'skirmish'
-                ? ('⚔ 야전 승리! · ' + node.icon + ' ' + node.name + ' 부근')
-                : (isDefense ? ('🛡 반격 방어 성공! · ' + node.icon + ' ' + node.name + ' · 보상 ×2')
-                    : (node.icon + ' ' + node.name + ' 점령! · 점령 ' + saveData.captured.length + ' / ' + TERRITORIES.length));
-            document.getElementById('reward-title').innerText = firstCapture ? (node.name + ' 점령!') : (mode === 'skirmish' ? '야전 승리!' : '방어 승리!');
+            document.getElementById('reward-kicker').innerText = fp
+                ? ('⚔ 야전 승리! · ' + fp.icon + ' ' + fp.name + ' Lv.' + fp.level + ' 격파 (' + node.icon + ' ' + node.name + ' 부근 도로)')
+                : (mode === 'skirmish'
+                    ? ('⚔ 야전 승리! · ' + node.icon + ' ' + node.name + ' 부근')
+                    : (isDefense ? ('🛡 반격 방어 성공! · ' + node.icon + ' ' + node.name + ' · 보상 ×2')
+                        : (node.icon + ' ' + node.name + ' 점령! · 점령 ' + saveData.captured.length + ' / ' + TERRITORIES.length)));
+            document.getElementById('reward-title').innerText = firstCapture ? (node.name + ' 점령!') : ((mode === 'skirmish' || fp) ? '야전 승리!' : '방어 승리!');
             document.getElementById('res-time').innerText = finalTime + '초';
             document.getElementById('res-allies').innerText = survivors + '명';
             document.getElementById('res-gold').innerText = '+' + goldGain;
             const rf = document.getElementById('res-food'); if (rf) rf.innerText = '+' + instFood;
             const ri = document.getElementById('res-iron'); if (ri) ri.innerText = '+' + instIron;
             document.getElementById('res-kills').innerText = String(battleKills);
+            // ⭐ 전투 EXP · 레벨업 요약 (필드 전투에서 병사들이 얼마나 성장했는지 한눈에)
+            const reExp = document.getElementById('res-exp'); if (reExp) reExp.innerText = '+' + battleExpGained;
+            const expNote = document.getElementById('res-exp-note');
+            if (expNote) {
+                if (battleExpGained > 0) {
+                    let txt = '⭐ 병사당 +' + battleExpGained + ' EXP';
+                    if (battleLevelUps.length) {
+                        const names = battleLevelUps.slice(0, 4).map(function (l) { return l.name + ' Lv.' + l.level; }).join(', ');
+                        txt += ' · ★ Lv.UP ' + battleLevelUps.length + '회 — ' + names + (battleLevelUps.length > 4 ? ' 외 ' + (battleLevelUps.length - 4) + '명' : '');
+                    } else {
+                        txt += ' · 다음 레벨업까지 조금 남았습니다';
+                    }
+                    expNote.textContent = txt;
+                    expNote.style.display = 'block';
+                } else {
+                    expNote.style.display = 'none';
+                    expNote.textContent = '';
+                }
+            }
             renderCasualtyBox(document.getElementById('battle-casualties'), fallen);
             // 🔄 영웅 전사로 해산된 부대 안내
             const rewardHeroNote = document.getElementById('reward-hero-note');
@@ -8263,7 +8317,7 @@
             rewardOverlay.scrollTop = 0;
             updateGoldHud();
             updateTitleUI();
-            if (worldMap) worldMap.onBattleEnd({ victory: true, mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, squads: battleSquads });
+            if (worldMap) worldMap.onBattleEnd({ victory: true, mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, fieldPatrolId: fp ? fp.id : null, squads: battleSquads });
             console.log('[legion-3d] battle clear id=' + node.id + ' mode=' + mode + ' firstCapture=' + firstCapture + ' time=' + finalTime + 's survivors=' + survivors + ' fallen=' + fallen.length + ' gold=' + goldGain + ' captures=' + battleCaptures.length + ' joins=' + pendingJoins.length + ' captured=' + saveData.captured.join(','));
         }
 
@@ -9084,6 +9138,8 @@
             const spdBtn = document.getElementById('world-speed-btn');
             if (spdBtn) { spdBtn.textContent = (spd === 0 ? '⏸' : (spd === 2 ? '2×' : '1×')); spdBtn.classList.toggle('on', spd === 2); }
             updatePauseHints();
+            const pauseBanner = document.getElementById('world-pause-banner');
+            if (pauseBanner) pauseBanner.style.display = (worldMap.speed === 0 && !autoPaused) ? '' : 'none';
             const invs = worldMap.getEnemies().filter(function (e) { return !e.respawnAt && e.state === 'invade'; });
             const banner = document.getElementById('world-invasion-banner');
             if (banner) {
@@ -9105,6 +9161,40 @@
             if (wAudio) { wAudio.textContent = AUDIO.isEnabled() ? '🔊' : '🔇'; wAudio.classList.toggle('off', !AUDIO.isEnabled()); }
         }
 
+        // ---------- 🛡 파견 수련 진행도 (부대 평균 Lv. 다음 레벨까지 진행률 · 남은 시간) ----------
+        function squadTrainProgress(squadId) {
+            if (!saveData) return 0;
+            const list = ROSTER.squadAlive(saveData, squadId);
+            if (!list.length) return 0;
+            const cap = ROSTER.maxLevelFor(saveData);
+            let cur = 0, need = 0;
+            list.forEach(function (s) {
+                const lv = s.level || 1;
+                if (lv >= cap) return;
+                const n = ROSTER.expToNext(lv);
+                need += n; cur += Math.min(n, s.exp || 0);
+            });
+            if (!need) return 100;
+            return Math.max(0, Math.min(99, Math.floor((cur / need) * 100)));
+        }
+        function squadTrainEta(squadId, townId) {
+            if (!worldMap || !saveData) return '';
+            const rate = worldMap.trainRateAt(townId);
+            if (!(rate > 0)) return '';
+            const list = ROSTER.squadAlive(saveData, squadId);
+            const cap = ROSTER.maxLevelFor(saveData);
+            let maxSec = 0;
+            list.forEach(function (s) {
+                const lv = s.level || 1;
+                if (lv >= cap) return;
+                const left = Math.max(0, ROSTER.expToNext(lv) - (s.exp || 0));
+                maxSec = Math.max(maxSec, left / rate);
+            });
+            if (!maxSec) return 'MAX';
+            const sec = Math.ceil(maxSec);
+            return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+        }
+
         // ---------- 🛡 부대 상태 한 단어 칩 ----------
         function squadAtAllyTown(sq) {
             if (!saveData || !sq || sq.dispatchTown) return null;
@@ -9119,7 +9209,7 @@
             const alive = ROSTER.squadAlive(saveData, sq.id).length;
             if (!alive) return { cls: 'dead', text: '✝ 전멸' };
             if (!ROSTER.squadHasHero(saveData, sq.id)) return { cls: 'nohero', text: '⚠ 영웅없음' };
-            if (sq.dispatchTown) return { cls: 'train', text: '🛡 수련' };
+            if (sq.dispatchTown) return { cls: 'train', text: '🛡 수련 ' + squadTrainProgress(sq.id) + '%' };
             if (sq.target && sq.state === 'march') return { cls: 'march', text: '🏃 행군' };
             const es = worldMap ? worldMap.getEnemies() : [];
             for (let i = 0; i < es.length; i++) {
@@ -9245,19 +9335,40 @@
             updateWorldResourceHud(gain);
             renderWorldGuide();
             updateReserveBadge();
+            const pb = document.getElementById('world-pause-banner');
+            if (pb) pb.style.display = (worldMap.speed === 0 && !worldMap.state.autoPaused) ? '' : 'none';
             const box = document.getElementById('world-squad-pills');
-            if (!box) return;
-            (saveData.squads || []).forEach(function (sq) {
-                const chip = box.querySelector('.sq-pill[data-squad="' + sq.id + '"] .sqp-status');
-                if (!chip) return;
-                const st = squadStatusInfo(sq);
-                const key = st.cls + '|' + st.text;
-                if (chip.getAttribute('data-st') !== key) {
-                    chip.setAttribute('data-st', key);
-                    chip.className = 'sqp-status st-' + st.cls;
-                    chip.textContent = st.text;
+            if (box) {
+                (saveData.squads || []).forEach(function (sq) {
+                    const pill = box.querySelector('.sq-pill[data-squad="' + sq.id + '"]');
+                    if (!pill) return;
+                    const chip = pill.querySelector('.sqp-status');
+                    if (chip) {
+                        const st = squadStatusInfo(sq);
+                        const key = st.cls + '|' + st.text;
+                        if (chip.getAttribute('data-st') !== key) {
+                            chip.setAttribute('data-st', key);
+                            chip.className = 'sqp-status st-' + st.cls;
+                            chip.textContent = st.text;
+                        }
+                    }
+                    const trBar = pill.querySelector('.sqp-train i');
+                    if (trBar && sq.dispatchTown) {
+                        const w2 = squadTrainProgress(sq.id) + '%';
+                        if (trBar.style.width !== w2) trBar.style.width = w2;
+                    }
+                });
+            }
+            // 거점 팝업의 수련 진행도(진행률 · 남은 시간)도 도중에 갱신
+            const tdTrain = document.getElementById('td-train');
+            if (tdTrain && worldMap.selectedTownId) {
+                const tId = worldMap.selectedTownId;
+                const ds = (saveData.squads || []).filter(function (q) { return q.dispatchTown === tId && ROSTER.squadAlive(saveData, q.id).length > 0; });
+                if (ds.length) {
+                    const q0 = ds[0];
+                    tdTrain.textContent = '🛡 ' + q0.id + '부대 수련 ' + squadTrainProgress(q0.id) + '% · +' + Math.round(worldMap.trainRateAt(tId) * 3600) + ' EXP/h · 다음 Lv까지 ' + squadTrainEta(q0.id, tId);
                 }
-            });
+            }
         }
 
         function renderWorldPills() {
@@ -9276,7 +9387,9 @@
                     '<span class="sqp-status st-' + st.cls + '" data-st="' + st.cls + '|' + st.text + '">' + st.text + '</span></span>' +
                     '<span class="sqp-name">' + sq.name + (avg ? ' · Lv.' + avg : '') + '</span>' +
                     '<span class="sqp-comp">' + squadComp(sq.id, true) + '</span>' +
-                    '<span class="sqp-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span></button>';
+                    '<span class="sqp-hp"><i style="width:' + Math.round(hp * 100) + '%"></i></span>' +
+                    (sq.dispatchTown ? '<span class="sqp-train"><i style="width:' + squadTrainProgress(sq.id) + '%"></i></span>' : '') +
+                    '</button>';
             });
             box.innerHTML = html;
             const sqBtns = box.querySelectorAll('.sq-pill[data-squad]');
@@ -9309,6 +9422,11 @@
             sub += '<span class="tp-order' + (low ? ' low' : '') + '">' + (low ? '🔥 ' : '') + '민심 <i><b style="width:' + order + '%"></b></i> ' + order + '</span>';
             if (dispatched.length) sub += ' · 🛡 ' + dispatched.length + '부대 주둔';
             if (inv) sub += ' · ⚠ 침공 중!';
+            let trainLine = '';
+            if (dispatched.length && cap) {
+                const q0 = dispatched[0];
+                trainLine = '<div class="tp-train" id="td-train">🛡 ' + q0.id + '부대 수련 ' + squadTrainProgress(q0.id) + '% · +' + Math.round(worldMap.trainRateAt(t.id) * 3600) + ' EXP/h · 다음 Lv까지 ' + squadTrainEta(q0.id, t.id) + '</div>';
+            }
             let btns = '';
             if (cap) {
                 if (selSq && selSq.dispatchTown === t.id) btns += '<button class="tp-btn blue" data-act="recall">↩ 복귀 (' + selSq.id + '부대)</button>';
@@ -9325,7 +9443,8 @@
                 '<div class="tp-main"><div class="tp-name">' + t.name +
                 ' <span class="tp-fac" style="color:' + f.color + ';border-color:' + f.color + ';background:' + f.color + '22;">' + f.emblem + ' ' + f.name + '</span></div>' +
                 '<div class="tp-sub">' + sub + '</div>' +
-                '<div class="tp-prod" id="td-prod">' + autoRateText() + '</div></div>' +
+                '<div class="tp-prod" id="td-prod">' + autoRateText() + '</div>' +
+                trainLine + '</div>' +
                 '<button class="tp-x" id="td-close" type="button" aria-label="닫기">✕</button></div>' +
                 '<div class="tp-btns">' + btns + '</div>';
             el.innerHTML = html;
@@ -9367,6 +9486,7 @@
             gameStarted = false;
             gameOver = false;
             currentDefense = false;
+            battleFieldPatrol = null; battleExpGained = 0; battleLevelUps = [];
             document.body.classList.remove('playing');
             hideAllOverlays();
             clearDialogues();
@@ -10900,7 +11020,14 @@
             if (wSpd) wSpd.addEventListener('click', function (e) {
                 e.currentTarget.blur();
                 const cur = worldMap ? worldMap.getSpeed() : 1;
-                if (worldMap) worldMap.setSpeed(cur === 1 ? 2 : (cur === 2 ? 0 : 1));
+                // 1× ↔ 2× 토글 — 예전처럼 1×→2×→⏸ 로 넘어가 지도를 멈춘 채 방치되지 않게 한다
+                if (worldMap) worldMap.setSpeed(cur === 2 ? 1 : 2);
+                renderWorldUI();
+            });
+            const wPauseResume = document.getElementById('world-pause-banner');
+            if (wPauseResume) wPauseResume.addEventListener('click', function (e) {
+                e.currentTarget.blur();
+                if (worldMap) worldMap.setSpeed(1);
                 renderWorldUI();
             });
             const wMenuBtn = document.getElementById('w-menu-btn');
@@ -10992,14 +11119,20 @@
             activeSquadId = sqIds[0];
             currentTerritory = node;
             currentDefense = mode === 'defense';
-            currentStage = Math.max(1, node.tier || 1);
+            battleFieldPatrol = null;
+            if (params.fieldPatrolId && worldMap) {
+                const fp = worldMap.fieldPatrolById(params.fieldPatrolId);
+                if (fp) battleFieldPatrol = { id: fp.id, zone: fp.zone, name: fp.name, icon: fp.icon, color: fp.color, level: fp.level, size: fp.size, tier: fp.tier, reward: Object.assign({}, fp.reward) };
+            }
+            battleExpGained = 0; battleLevelUps = [];
+            currentStage = battleFieldPatrol ? Math.max(1, battleFieldPatrol.level) : Math.max(1, node.tier || 1);
             stageCfg = getTerritoryConfig(node, currentDefense);
             activeTheme = stageCfg.theme;
             activeFaction = stageCfg.faction;
             battleCaptures = []; battleCasualties = []; pendingJoins = [];
             battleHeroDisband = null;
 
-            if (worldMap) { worldMap.onBattleStart({ mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, squads: sqIds }); worldMap.hide(); }
+            if (worldMap) { worldMap.onBattleStart({ mode: mode, townId: node.id, enemySquadId: battleEnemySquadId, fieldPatrolId: battleFieldPatrol ? battleFieldPatrol.id : null, squads: sqIds }); worldMap.hide(); }
             hideAllOverlays();
             clearBattlefield();
             applyTerrainPalette(stageCfg.biome || stageCfg.terrain);
@@ -11035,7 +11168,9 @@
             document.body.classList.add('playing');
 
             const modeTag = mode === 'defense' ? '🛡 ' : (mode === 'skirmish' ? '⚔ ' : '');
-            stageLabelEl.textContent = modeTag + node.icon + ' ' + node.name;
+            stageLabelEl.textContent = battleFieldPatrol
+                ? ('⚔ 야전 · ' + battleFieldPatrol.icon + ' ' + battleFieldPatrol.name + ' Lv.' + battleFieldPatrol.level)
+                : (modeTag + node.icon + ' ' + node.name);
             bossNameEl.textContent = stageCfg.title;
             bossNameEl.style.color = stageCfg.accent;
             bossHudRow.style.display = 'none';
@@ -11146,11 +11281,13 @@
                         },
                         onRaid: function () { if (phase === 'map') renderWorldUI(); },
                         onLevelUp: function () {},
-                        onSpeed: function () { if (saveData) { saveData.worldSpeed = worldMap.speed; persistSave(); } }
+                        onSpeed: function () { if (saveData) { saveData.worldSpeed = worldMap.speed === 2 ? 2 : 1; persistSave(); } }
                     }
                 });
-                const ws = saveData.worldSpeed === 0 ? 0 : (saveData.worldSpeed === 2 ? 2 : 1);
+                // ⏸(0) 속도는 저장/복원하지 않는다 — 재접속 후 지도가 정지된 채 열려 파견 수련이 멈춘 것처럼 보이던 버그 수정
+                const ws = saveData.worldSpeed === 2 ? 2 : 1;
                 worldMap.state.speed = ws;
+                if (saveData.worldSpeed === 0) { saveData.worldSpeed = ws; try { persistSave(); } catch (e) {} }
             } catch (e) { console.error(e); }
             // 캔버스 영역 높이가 바뀌면(거점 드로어 열림·가이드/침공 배너 표시·창 크기 변경) 즉시 지도 좌표계를 다시 맞춘다
             try {
@@ -11227,6 +11364,8 @@
                         return { id: sq.id, name: sq.name, x: Number(sq.pos.x.toFixed(1)), y: Number(sq.pos.y.toFixed(1)), target: sq.target ? { x: Math.round(sq.target.x), y: Math.round(sq.target.y) } : null, destTown: sq.destTown, state: sq.state, dispatchTown: sq.dispatchTown, alive: sum.alive, total: sum.total, avgLv: sum.avgLv, hp: Number((sum.hp || 0).toFixed(2)), power: sum.power, trail: (sq.trail || []).length };
                     }),
                     enemies: wm.getEnemies().map(function (e) { return { id: e.id, townId: e.townId, name: e.name, x: Number(e.pos.x.toFixed(1)), y: Number(e.pos.y.toFixed(1)), state: e.state, invTownId: e.invTownId, respawnAt: !!e.respawnAt, immune: e.immuneUntil > Date.now() }; }),
+                    fieldPatrols: (wm.getFieldPatrols ? wm.getFieldPatrols() : []).map(function (p) { return { id: p.id, zone: p.zone, name: p.name, icon: p.icon, level: p.level, size: p.size, x: Number(p.pos.x.toFixed(1)), y: Number(p.pos.y.toFixed(1)), road: p.road.a + '-' + p.road.b, inBattle: !!p.inBattle, respawnAt: p.respawnAt || 0, reward: p.reward }; }),
+                    fieldKills: st.fieldKills || 0,
                     floats: st.floats.map(function (f) { return f.text; }),
                     invasionTimer: Math.round(st.invasionTimer),
                     reserve: ROSTER.reserveSoldiers(saveData).map(function (s) { return { id: s.id, name: s.name, alive: s.alive, hp: Math.round(s.hp), maxHp: s.maxHp, isHero: !!(s.isHero || s.isCommander), squadId: s.squadId }; }),
@@ -11281,7 +11420,7 @@
                 battleSoldierUnits.forEach(function (u) {
                     units.push({ soldierId: u.soldierId, name: u.soldier ? u.soldier.name : null, squadId: u.squadId, isCaptain: !!u.isCaptain, isLeader: !!u.isLeader, heroId: u.heroId || null, alive: !u.dead && u.hp > 0, hp: Math.round(u.hp), maxHp: u.maxHp, level: u.soldier ? u.soldier.level : null });
                 });
-                return { mode: battleMode, squads: battleSquads.slice(), activeSquad: activeSquadId, enemySquadId: battleEnemySquadId, captures: battleCaptures.slice(), casualties: battleCasualties.slice(), pendingJoins: pendingJoins.slice(), units: units };
+                return { mode: battleMode, squads: battleSquads.slice(), activeSquad: activeSquadId, enemySquadId: battleEnemySquadId, fieldPatrol: battleFieldPatrol ? JSON.parse(JSON.stringify(battleFieldPatrol)) : null, expGained: battleExpGained, levelUps: battleLevelUps.slice(), captures: battleCaptures.slice(), casualties: battleCasualties.slice(), pendingJoins: pendingJoins.slice(), units: units };
             },
             get convert() {
                 return { visible: document.getElementById('convert-overlay').style.display !== 'none', kicker: document.getElementById('cv-kicker').textContent, title: document.getElementById('cv-title').textContent, rows: document.querySelectorAll('#cv-list .cv-row').length };
@@ -11583,6 +11722,9 @@
                 gatherAll: function (townId) { return worldMap.gatherAllForTown(townId); },
                 assaultTown: function (townId, sq) { return worldMap.assaultTown(townId, sq || worldMap.selectedSquadId); },
                 engageEnemy: function (enemyId, sq) { return worldMap.engageEnemy(enemyId, sq || worldMap.selectedSquadId); },
+                engageFieldPatrol: function (patrolId, sq) { return worldMap ? worldMap.engageFieldPatrol(patrolId, sq || worldMap.selectedSquadId) : false; },
+                fieldPatrols: function () { return worldMap && worldMap.getFieldPatrols ? worldMap.getFieldPatrols().map(function (p) { return { id: p.id, zone: p.zone, name: p.name, level: p.level, size: p.size, x: Number(p.pos.x.toFixed(1)), y: Number(p.pos.y.toFixed(1)), road: p.road.a + '-' + p.road.b, inBattle: !!p.inBattle, respawnAt: p.respawnAt || 0 }; }) : []; },
+                fieldPatrolClient: function (id) { const p = worldMap && worldMap.fieldPatrolById(id); if (!p) return null; const ps = worldMap.toScreen(p.pos.x, p.pos.y); const r = document.getElementById('world-canvas').getBoundingClientRect(); return { x: r.left + ps.x, y: r.top + ps.y }; },
                 launchInvasion: function () { return worldMap.launchInvasion(); },
                 siege: function (townId) { return worldMap.siegeStatus(townId); },
                 setLastWorldTick: function (hoursAgo) { saveData.lastWorldTick = Date.now() - Math.round((hoursAgo || 0) * 3600000); persistSave(); return saveData.lastWorldTick; },

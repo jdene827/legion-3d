@@ -31,6 +31,50 @@ const ROAD_LIST = (function () {
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+// ---------------- 🏴 야전 부대 (Field Patrols) — 도로·들판을 돌아다니는 사냥감 ----------------
+// 마을 수비(침공 방어)만 기다리지 않고, 지도 위를 돌아다니는 산적단·정찰대·야전 부대를
+// 탭하거나 행군으로 들이받아 즉시 야전(YAJEON) 전투로 렙업할 수 있게 한다.
+// 구역별로 초반(Lv.1~2, 본진 근처) · 중반(Lv.3~5) · 후반(Lv.6~9) 난이도가 고르게 유지된다.
+const FIELD_ZONE_SPECS = [
+    { key: 'early', tier: 1, lvMin: 1, lvMax: 2, count: 2, respawnMs: [6500, 9500] },
+    { key: 'mid', tier: 3, lvMin: 3, lvMax: 5, count: 2, respawnMs: [9000, 13000] },
+    { key: 'late', tier: 5, lvMin: 6, lvMax: 9, count: 1, respawnMs: [12000, 17000] }
+];
+const FIELD_PATROL_KINDS = [
+    { key: 'bandit', name: '산적단', icon: '🗡️', color: '#c2542b' },
+    { key: 'scout', name: '정찰대', icon: '🏹', color: '#b8862a' },
+    { key: 'warband', name: '야전 부대', icon: '⚔️', color: '#b03a3a' },
+    { key: 'raider', name: '약탈꾼 무리', icon: '🏴', color: '#8e3d6b' }
+];
+// 도로를 구역(초반/중반/후반)으로 분류 — 양 끝 거점 tier 기준
+const ROAD_ZONES = (function () {
+    const zones = { early: [], mid: [], late: [] };
+    ROAD_LIST.forEach(function (r) {
+        const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
+        if (!a || !b) return;
+        const ta = a.tier || 0, tb = b.tier || 0;
+        const mn = Math.min(ta, tb), mx = Math.max(ta, tb);
+        if (mx >= 4) zones.late.push(r);
+        else if (mn <= 1) zones.early.push(r);
+        else zones.mid.push(r);
+    });
+    if (!zones.early.length) zones.early = ROAD_LIST.slice(0, 3);
+    if (!zones.mid.length) zones.mid = ROAD_LIST.slice(0, Math.min(4, ROAD_LIST.length));
+    if (!zones.late.length) zones.late = ROAD_LIST.slice(-2);
+    return zones;
+})();
+// 도로 곡선(quadratic) 위의 점 — drawRoads 와 같은 제어점을 써서 부대가 실제 점선 도로 위를 걷는다
+function roadPointOnCurve(road, t) {
+    const a = TOWN_MAP[road.a], b = TOWN_MAP[road.b];
+    if (!a || !b) return { x: 0, y: 0 };
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bend = len * 0.07;
+    const mx = (a.x + b.x) / 2 + (-dy / len) * bend, my = (a.y + b.y) / 2 + (dx / len) * bend;
+    const u = 1 - t;
+    return { x: u * u * a.x + 2 * u * t * mx + t * t * b.x, y: u * u * a.y + 2 * u * t * my + t * t * b.y };
+}
+
 // spiderweb route graph: adjacency list + Dijkstra shortest town path
 const ADJ = {};
 WORLD_TOWNS.forEach(function (t) { ADJ[t.id] = (t.links || []).filter(function (id) { return TOWN_MAP[id]; }); });
@@ -142,6 +186,10 @@ export function createWorldMap(opts) {
         invasionCount: 0,               // 이번 맵에서 발생한 침공 수 (검증용)
         lastReal: 0,
         trainingAcc: {},
+        fieldPatrols: [],               // 🏴 야전 부대 (필드 사냥감)
+        fieldSeq: 0,
+        fieldKills: 0,                  // 격파한 야전 부대 수 (검증용)
+        lastFieldKill: null,
         regenAcc: {},
         floatAcc: {},
         offlineReport: null,
@@ -432,6 +480,85 @@ export function createWorldMap(opts) {
         });
     }
 
+    // ---------------- 🏴 야전 부대 (field patrols) ----------------
+    function buildFieldPatrol(spec) {
+        const roads = ROAD_ZONES[spec.key] && ROAD_ZONES[spec.key].length ? ROAD_ZONES[spec.key] : ROAD_LIST;
+        const road = roads[Math.floor(Math.random() * roads.length)] || ROAD_LIST[0];
+        const kind = FIELD_PATROL_KINDS[Math.floor(Math.random() * FIELD_PATROL_KINDS.length)];
+        const level = spec.lvMin + Math.floor(Math.random() * (spec.lvMax - spec.lvMin + 1));
+        const size = clamp(7 + level - (spec.key === 'late' ? 1 : 0), 7, 16);
+        const t0 = 0.32 + Math.random() * 0.36;
+        const pt = roadPointOnCurve(road, t0);
+        state.fieldSeq = (state.fieldSeq || 0) + 1;
+        return {
+            id: 'fp_' + state.fieldSeq,
+            zone: spec.key, tier: spec.tier,
+            level: level, kind: kind.key, name: kind.name, icon: kind.icon, color: kind.color,
+            size: size,
+            road: { a: road.a, b: road.b },
+            t: t0, dir: Math.random() < 0.5 ? 1 : -1,
+            speed: 4.4 + Math.random() * 1.8 + (spec.key === 'mid' ? 0.6 : 0),
+            pos: { x: clamp(pt.x, 10, W - 10), y: clamp(pt.y, 10, H - 10) },
+            facing: 0,
+            inBattle: false, respawnAt: 0, immuneUntil: 0,
+            reward: {
+                exp: 20 + level * 15,
+                gold: 80 + level * 35 + size * 6,
+                food: 40 + level * 18,
+                iron: 15 + level * 10
+            }
+        };
+    }
+    function syncFieldPatrols() {
+        if (!save) return;
+        if (!Array.isArray(state.fieldPatrols)) state.fieldPatrols = [];
+        FIELD_ZONE_SPECS.forEach(function (spec) {
+            const have = state.fieldPatrols.filter(function (p) { return p.zone === spec.key; }).length;
+            for (let i = have; i < spec.count; i++) state.fieldPatrols.push(buildFieldPatrol(spec));
+        });
+    }
+    function fieldPatrolById(id) {
+        return state.fieldPatrols.find(function (p) { return p.id === id; }) || null;
+    }
+    function fieldPatrolAnchorNode(p) {
+        const a = TOWN_MAP[p.road.a], b = TOWN_MAP[p.road.b];
+        if (!a) return b || HOME;
+        if (!b) return a;
+        return dist(p.pos.x, p.pos.y, a.x, a.y) <= dist(p.pos.x, p.pos.y, b.x, b.y) ? a : b;
+    }
+    // 🏴 야전 부대 탭/접촉 → 즉시 야전(skirmish) 전투. 선택 부대(영웅 보유·비파견) 우선 + 근처의 다른 대기 부대 최대 2개 합류
+    function engageFieldPatrol(patrolId, preferSquadId) {
+        const p = fieldPatrolById(patrolId);
+        if (!p || p.respawnAt || p.inBattle) return false;
+        if (state.battleLockUntil > simNow()) return false;
+        if (nowMs() < p.immuneUntil) return false;
+        const ready = aliveSquads().filter(function (q) { return !q.dispatchTown; });
+        const led = heroLed(ready);
+        if (!led.length) {
+            if (ready.length) {
+                if (hooks.onToast) hooks.onToast('⚠ 영웅 없는 부대는 전투 불가 — 🏰 본진에서 영웅을 배치하세요');
+                if (hooks.onBlocked) hooks.onBlocked({ reason: 'no_hero', patrolId: p.id });
+            } else if (hooks.onToast) {
+                hooks.onToast('🚩 모든 부대가 파견 중입니다 — ↩ 복귀 후 야전 출전!');
+                if (hooks.onBlocked) hooks.onBlocked({ reason: 'all_dispatched', patrolId: p.id });
+            }
+            return false;
+        }
+        const pref = preferSquadId || state.selectedSquadId;
+        const sorted = led.slice().sort(function (a, b) {
+            if (a.id === pref) return -1;
+            if (b.id === pref) return 1;
+            return dist(a.pos.x, a.pos.y, p.pos.x, p.pos.y) - dist(b.pos.x, b.pos.y, p.pos.x, p.pos.y);
+        });
+        const squads = [sorted[0].id];
+        sorted.slice(1).forEach(function (q) {
+            if (squads.length >= 3) return;
+            if (dist(q.pos.x, q.pos.y, p.pos.x, p.pos.y) <= 26) squads.push(q.id);
+        });
+        const node = fieldPatrolAnchorNode(p);
+        return launchBattle({ mode: 'skirmish', townId: node.id, squads: squads, enemySquadId: null, fieldPatrolId: p.id });
+    }
+
     function aliveSquads() {
         if (!save || !save.squads) return [];
         return save.squads.filter(function (q) { return ROSTER.squadAlive(save, q.id).length > 0; });
@@ -676,6 +803,10 @@ export function createWorldMap(opts) {
             const e = enemyById(params.enemySquadId);
             if (e) e.inBattle = true;
         }
+        if (params && params.fieldPatrolId) {
+            const p = fieldPatrolById(params.fieldPatrolId);
+            if (p) p.inBattle = true;
+        }
     }
 
     function onBattleEnd(res) {
@@ -694,6 +825,18 @@ export function createWorldMap(opts) {
                 sq.target = null; sq.destTown = null; sq.state = 'idle'; sq.trail = [];
             });
             rebuildTerritory();
+        } else if (res.victory && res.fieldPatrolId) {
+            const p = fieldPatrolById(res.fieldPatrolId);
+            if (p) {
+                const spec = FIELD_ZONE_SPECS.find(function (s) { return s.key === p.zone; }) || FIELD_ZONE_SPECS[0];
+                const delay = spec.respawnMs[0] + Math.random() * (spec.respawnMs[1] - spec.respawnMs[0]);
+                p.inBattle = false;
+                p.immuneUntil = 0;
+                p.respawnAt = now + Math.round(delay);
+                state.fieldKills = (state.fieldKills || 0) + 1;
+                state.lastFieldKill = { id: p.id, name: p.name, zone: p.zone, level: p.level, at: state.mapTime };
+                if (hooks.onToast) hooks.onToast('🏴 ' + p.icon + ' ' + p.name + ' Lv.' + p.level + ' 격파! 잠시 후 다른 도로에 다시 출현');
+            }
         } else if (res.victory && res.enemySquadId) {
             const e = enemyById(res.enemySquadId);
             if (e) {
@@ -712,6 +855,10 @@ export function createWorldMap(opts) {
             if (res.enemySquadId) {
                 const e = enemyById(res.enemySquadId);
                 if (e) { e.state = 'return'; e.invTownId = null; e.patrol = null; e.path = null; e.inBattle = false; e.immuneUntil = now + 14000; }
+            }
+            if (res.fieldPatrolId) {
+                const p = fieldPatrolById(res.fieldPatrolId);
+                if (p) { p.inBattle = false; p.immuneUntil = now + 9000; }
             }
         }
         syncEnemies();
@@ -1079,6 +1226,33 @@ export function createWorldMap(opts) {
             }
         }
 
+        // ---- 🏴 야전 부대 (field patrols) — 도로 위 순찰 이동 · 격파 후 빠른 재출현 ----
+        for (let i = 0; i < state.fieldPatrols.length; i++) {
+            const fp = state.fieldPatrols[i];
+            if (fp.respawnAt) {
+                if (tMs >= fp.respawnAt) {
+                    const spec = FIELD_ZONE_SPECS.find(function (s) { return s.key === fp.zone; }) || FIELD_ZONE_SPECS[0];
+                    const fresh = buildFieldPatrol(spec);
+                    fresh.id = fp.id;
+                    state.fieldPatrols[i] = fresh;
+                    if (hooks.onToast) hooks.onToast('🏴 ' + fresh.icon + ' ' + fresh.name + ' Lv.' + fresh.level + ' 출현 — ' + (TOWN_MAP[fresh.road.a] ? TOWN_MAP[fresh.road.a].name : '') + ' 부근 도로');
+                    dirty = true;
+                }
+                continue;
+            }
+            if (fp.inBattle) continue;
+            const ra = TOWN_MAP[fp.road.a], rb = TOWN_MAP[fp.road.b];
+            if (!ra || !rb) continue;
+            const roadLen = dist(ra.x, ra.y, rb.x, rb.y) || 1;
+            fp.t += fp.dir * (fp.speed * simDt) / roadLen;
+            if (fp.t >= 0.72) { fp.t = 0.72; fp.dir = -1; }
+            if (fp.t <= 0.28) { fp.t = 0.28; fp.dir = 1; }
+            const rp = roadPointOnCurve(fp.road, fp.t);
+            const mdx = rp.x - fp.pos.x, mdy = rp.y - fp.pos.y;
+            if (Math.hypot(mdx, mdy) > 0.001) fp.facing = Math.atan2(mdy, mdx);
+            fp.pos.x = rp.x; fp.pos.y = rp.y;
+        }
+
         // ---- enemy invasion timer (player towns) ----
         state.invasionTimer -= simDt * 1000;
         if (state.invasionTimer <= 0) {
@@ -1142,6 +1316,21 @@ export function createWorldMap(opts) {
                     } else if (!blocker) blocker = sq;
                 }
                 if (blocker) bounceFromEnemy(blocker, e);
+            }
+        }
+
+        // ---- ⚔ field patrol interception: 행군 중인 부대가 도로 위 야전 부대에 닿으면 즉시 야전 ----
+        if (now >= state.battleLockUntil) {
+            for (let k = 0; k < state.fieldPatrols.length; k++) {
+                const fp = state.fieldPatrols[k];
+                if (fp.respawnAt || fp.inBattle || tMs < fp.immuneUntil) continue;
+                for (let i = 0; i < alive.length; i++) {
+                    const sq = alive[i];
+                    if (sq.dispatchTown) continue;
+                    if (!(sq.target && sq.state === 'march')) continue;
+                    if (dist(sq.pos.x, sq.pos.y, fp.pos.x, fp.pos.y) > 7.5) continue;
+                    if (ROSTER.squadHasHero(save, sq.id)) { if (engageFieldPatrol(fp.id, sq.id)) return; }
+                }
             }
         }
 
@@ -1511,6 +1700,14 @@ export function createWorldMap(opts) {
             mg.fillStyle = '#ff5a4a';
             mg.beginPath(); mg.arc(x, y, 2.2, 0, Math.PI * 2); mg.fill();
         });
+        // 🏴 야전 부대 (필드 사냥감) — 주황 점
+        (state.fieldPatrols || []).forEach(function (p) {
+            if (p.respawnAt) return;
+            const x = (p.pos.x / W) * mw, y = (p.pos.y / H) * mh;
+            mg.fillStyle = '#ffb347';
+            mg.strokeStyle = 'rgba(0,0,0,0.85)'; mg.lineWidth = 1;
+            mg.beginPath(); mg.arc(x, y, 2.6, 0, Math.PI * 2); mg.fill(); mg.stroke();
+        });
         // player squads
         aliveSquads().forEach(function (sq) {
             const x = (sq.pos.x / W) * mw, y = (sq.pos.y / H) * mh;
@@ -1677,6 +1874,54 @@ export function createWorldMap(opts) {
             }
         });
 
+        // ---------- 🏴 field patrol tokens (야전 부대 — 탭해서 즉시 야전 렙업) ----------
+        const selAvgLv = state.selectedSquadId ? ROSTER.squadAvgLevel(save, state.selectedSquadId) : 0;
+        (state.fieldPatrols || []).forEach(function (p) {
+            if (p.respawnAt) return;
+            const ps = toScreen(p.pos.x, p.pos.y);
+            if (ps.x < -44 || ps.x > cw + 44 || ps.y < -44 || ps.y > ch + 44) return;
+            const r = 10.4 * tokK;
+            const col = p.color || '#c2542b';
+            // pulsing hunt ring (살아 있는 사냥감 표시)
+            const pu = 0.5 + 0.5 * Math.sin(now * 0.006 + (p.t || 0) * 9);
+            ctx.strokeStyle = 'rgba(255, 196, 110, ' + (0.34 + 0.34 * pu).toFixed(3) + ')';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.arc(ps.x, ps.y, r + 4.4 + pu * 1.6, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            // shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.beginPath(); ctx.ellipse(ps.x + 0.6, ps.y + r * 0.8, r * 0.92, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+            // crest
+            const fg = ctx.createRadialGradient(ps.x - r * 0.3, ps.y - r * 0.34, r * 0.1, ps.x, ps.y, r);
+            fg.addColorStop(0, mixHex(col, 255, 0.45));
+            fg.addColorStop(0.55, col);
+            fg.addColorStop(1, shadeHex(col, 0.42));
+            ctx.fillStyle = fg;
+            ctx.beginPath(); ctx.arc(ps.x, ps.y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 236, 200, 0.92)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(ps.x, ps.y, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.font = Math.round(r * 1.06) + 'px "Noto Color Emoji", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(p.icon || '🏴', ps.x, ps.y + 0.5);
+            // Lv badge — 선택 부대 평균 Lv 대비 색 큐 (초록 충분 · 주황 주의 · 빨강 위험)
+            let lvFg = '#ffe2c4', lvBg = 'rgba(34, 16, 16, 0.92)';
+            if (selAvgLv > 0) {
+                if (selAvgLv >= p.level) { lvBg = 'rgba(18, 78, 48, 0.94)'; lvFg = '#c8ffd9'; }
+                else if (selAvgLv >= p.level - 1) { lvBg = 'rgba(120, 70, 14, 0.94)'; lvFg = '#ffe2a8'; }
+                else { lvBg = 'rgba(120, 22, 20, 0.94)'; lvFg = '#ffd0c8'; }
+            }
+            drawBadge(ctx, 'Lv.' + p.level, ps.x, ps.y - r - 8, lvFg, lvBg, tokK);
+            // name · size under token
+            const sub = p.name + ' · ' + p.size + '명';
+            ctx.font = '800 9px "Noto Sans KR", sans-serif';
+            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(8, 8, 14, 0.92)';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.strokeText(sub, ps.x, ps.y + r + 9);
+            ctx.fillStyle = '#fff3e0';
+            ctx.fillText(sub, ps.x, ps.y + r + 9);
+        });
+
         // ---------- AI marching armies ----------
         state.aiMarches.forEach(function (m) {
             const p = toScreen(m.pos.x, m.pos.y);
@@ -1749,17 +1994,30 @@ export function createWorldMap(opts) {
         const p = clientToMap(clientX, clientY);
         const s = state.cam.s;
         const px = function (wx, wy) { return Math.hypot((wx - p.x) * s, (wy - p.y) * s); };
-        let hitTown = null, townD = 30;
+        // 후보(거점 · 부대 · 🏴 야전 부대 · 적 수비대) 중 화면상 가장 가까운 것을 탭으로 인정
+        const cands = [];
         WORLD_TOWNS.forEach(function (t) {
             const d = px(t.x, t.y);
-            if (d < townD) { townD = d; hitTown = t; }
+            if (d < 30) cands.push({ type: 'town', d: d, ref: t });
         });
-        let hitSq = null, bestD = 22;
         aliveSquads().forEach(function (sq) {
             const d = px(sq.pos.x, sq.pos.y);
-            if (d < bestD) { bestD = d; hitSq = sq; }
+            if (d < 22) cands.push({ type: 'squad', d: d, ref: sq });
         });
-        if (hitTown && (!hitSq || townD <= bestD)) {
+        (state.fieldPatrols || []).forEach(function (fp) {
+            if (fp.respawnAt) return;
+            const d = px(fp.pos.x, fp.pos.y);
+            if (d < 27) cands.push({ type: 'fieldPatrol', d: d, ref: fp });
+        });
+        state.enemies.forEach(function (e) {
+            if (e.respawnAt) return;
+            const d = px(e.pos.x, e.pos.y);
+            if (d < 20) cands.push({ type: 'enemy', d: d, ref: e });
+        });
+        cands.sort(function (a, b) { return a.d - b.d; });
+        const hit = cands[0] || null;
+        if (hit && hit.type === 'town') {
+            const hitTown = hit.ref;
             state.selectedTownId = hitTown.id;
             if (state.selectedSquadId) {
                 const sq = ROSTER.getSquad(save, state.selectedSquadId);
@@ -1776,17 +2034,17 @@ export function createWorldMap(opts) {
             if (hooks.onChange) hooks.onChange();
             return { type: 'town', id: hitTown.id };
         }
-        if (hitSq) {
-            selectSquad(hitSq.id);
-            return { type: 'squad', id: hitSq.id };
+        if (hit && hit.type === 'squad') {
+            selectSquad(hit.ref.id);
+            return { type: 'squad', id: hit.ref.id };
         }
-        let hitEnemy = null, ed = 20;
-        state.enemies.forEach(function (e) {
-            if (e.respawnAt) return;
-            const d = px(e.pos.x, e.pos.y);
-            if (d < ed) { ed = d; hitEnemy = e; }
-        });
-        if (hitEnemy) {
+        if (hit && hit.type === 'fieldPatrol') {
+            const fp = hit.ref;
+            const engaged = engageFieldPatrol(fp.id, state.selectedSquadId);
+            return { type: 'fieldPatrol', id: fp.id, engaged: engaged };
+        }
+        if (hit && hit.type === 'enemy') {
+            const hitEnemy = hit.ref;
             state.selectedTownId = hitEnemy.townId;
             if (hooks.onSelectTown) hooks.onSelectTown(hitEnemy.townId);
             if (hooks.onChange) hooks.onChange();
@@ -1924,6 +2182,7 @@ export function createWorldMap(opts) {
         normalizeWorld();
         resize();
         syncEnemies();
+        syncFieldPatrols();
         if (!state.selectedSquadId || !ROSTER.getSquad(save, state.selectedSquadId)) {
             const ls = aliveSquads()[0];
             state.selectedSquadId = ls ? ls.id : (save.squads[0] ? save.squads[0].id : null);
@@ -1951,6 +2210,10 @@ export function createWorldMap(opts) {
 
     function reset() {
         state.enemies = [];
+        state.fieldPatrols = [];
+        state.fieldSeq = 0;
+        state.fieldKills = 0;
+        state.lastFieldKill = null;
         state.floats = [];
         state.invasionTimer = 5000;
         state.selectedSquadId = null;
@@ -1993,6 +2256,10 @@ export function createWorldMap(opts) {
             aiMarches: state.aiMarches.map(function (m) { return { id: m.id, fac: m.fac, from: m.from, to: m.to, x: Number(m.pos.x.toFixed(1)), y: Number(m.pos.y.toFixed(1)) }; }),
             aiWarCount: state.aiWarCount, aiBattleCount: state.aiBattleCount, aiCaptureCount: state.aiCaptureCount,
             rebellionCount: state.rebellionCount, lastRebellion: state.lastRebellion, lastAIEvent: state.lastAIEvent,
+            fieldPatrols: (state.fieldPatrols || []).map(function (p) {
+                return { id: p.id, zone: p.zone, name: p.name, icon: p.icon, level: p.level, size: p.size, x: Number(p.pos.x.toFixed(1)), y: Number(p.pos.y.toFixed(1)), road: p.road.a + '-' + p.road.b, respawnAt: p.respawnAt || 0, inBattle: !!p.inBattle, reward: p.reward };
+            }),
+            fieldKills: state.fieldKills || 0, lastFieldKill: state.lastFieldKill,
             mapTime: Number(state.mapTime.toFixed(2))
         };
     }
@@ -2010,6 +2277,8 @@ export function createWorldMap(opts) {
         get speed() { return state.speed; },
         orderMarch: orderMarch, dispatchSquad: dispatchSquad, recallSquad: recallSquad,
         gatherAllForTown: gatherAllForTown, assaultTown: assaultTown, engageEnemy: engageEnemy,
+        engageFieldPatrol: engageFieldPatrol, fieldPatrolById: fieldPatrolById,
+        getFieldPatrols: function () { return state.fieldPatrols; }, syncFieldPatrols: syncFieldPatrols,
         onBattleStart: onBattleStart, onBattleEnd: onBattleEnd,
         syncEnemies: syncEnemies, setSave: setSave, reset: reset,
         aliveSquads: aliveSquads, townSquads: townSquads, siegeStatus: siegeStatus,
