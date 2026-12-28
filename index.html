@@ -2308,7 +2308,7 @@
             <div class="cmd-row">
                 <button class="cmd-btn" id="btn-charge" data-cmd="charge">돌격<small>적진으로 돌진</small></button>
                 <button class="cmd-btn active" id="btn-gather" data-cmd="gather">집결<small>리더 주변 호위</small></button>
-                <button class="cmd-btn" id="btn-retreat" data-cmd="retreat">후퇴<small>안전거리 후퇴</small></button>
+                <button class="cmd-btn" id="btn-retreat" data-cmd="retreat">후퇴<small>전투 중단 · 지도 복귀</small></button>
             </div>
             <div class="skill-row">
                 <button class="cmd-btn skill-btn" id="btn-skill"><span class="sk-ico">⚔</span><span class="sk-name">돌진검기<small id="skill-cd">READY</small></span></button>
@@ -3174,6 +3174,18 @@
             return { kind: pick.kind, id: pick.id, name: pick.def.name, icon: pick.def.icon, guaranteed: guaranteed };
         }
 
+        // 🛡 점령 거점 ID 배열 정화 — 저장·로드·점령 추가 등 모든 경로에서 중복 제거 (Set · 순서 유지)
+        function dedupeCaptured(list) {
+            return Array.isArray(list) ? Array.from(new Set(list)) : [];
+        }
+        // 점령 목록에 거점 추가 — 이미 있으면 중복으로 넣지 않고, Set으로 한 번 더 정화한다
+        function addCapturedTown(id) {
+            if (!saveData || !id || !TERRITORY_MAP[id]) return false;
+            const cur = Array.isArray(saveData.captured) ? saveData.captured : [];
+            saveData.captured = Array.from(new Set(cur.concat([id])));
+            return true;
+        }
+
         function defaultSave() {
             return {
                 version: ECON.saveVersion,
@@ -3233,19 +3245,24 @@
                 if (d && typeof d === 'object') {
                         if (Array.isArray(d.captured)) {
                             // v2/v3/v4 territory save (legacy Act1 node ids mapped onto the new 16-town continent)
-                            const seen = { home: true };
+                            // ⚠ 예전 버그: defaultSave()의 captured(3개) 위에 d.captured를 다시 push해 golden_fields·south_port가
+                            //   새로고침마다 중복 저장됐다 → 이제 빈 목록에서 정규화하고 new Set으로 중복을 자동 정화한다.
+                            const seen = {};
                             const hadWorld = !!(d && d.worldFactions);
-                            if (d.captured.indexOf('home') === -1) d.captured.unshift('home');
-                            d.captured.forEach(function (rawId) {
+                            const rawList = dedupeCaptured(d.captured);
+                            if (rawList.indexOf('home') === -1) rawList.unshift('home');
+                            const normalized = [];
+                            rawList.forEach(function (rawId) {
                                 const id = TERRITORY_MAP[rawId] ? rawId : (TOWN_MIGRATE[rawId] || LEGACY_CAPTURE_MAP[rawId] || rawId);
-                                if (TERRITORY_MAP[id] && !seen[id]) { seen[id] = true; s.captured.push(id); }
+                                if (TERRITORY_MAP[id] && !seen[id]) { seen[id] = true; normalized.push(id); }
                             });
                             // 예전 세이브에는 새 시작 거점(황금 들판 · 남쪽 나루터)을 함께 지급
                             if (!hadWorld) {
                                 ['golden_fields', 'south_port'].forEach(function (id) {
-                                    if (TERRITORY_MAP[id] && s.captured.indexOf(id) === -1) s.captured.push(id);
+                                    if (TERRITORY_MAP[id] && !seen[id]) { seen[id] = true; normalized.push(id); }
                                 });
                             }
+                            s.captured = dedupeCaptured(normalized);
                             if (Array.isArray(d.heroes)) {
                                 d.heroes.forEach(function (id) { if (HERO_MAP[id] && s.heroes.indexOf(id) === -1) s.heroes.push(id); });
                             }
@@ -3370,6 +3387,7 @@
                 if (offlineGain.gold || offlineGain.food || offlineGain.iron) console.log('[legion-3d] offline auto-income credited gold=' + offlineGain.gold + ' food=' + offlineGain.food + ' iron=' + offlineGain.iron);
             } catch (e) { /* 자동 적립 마이그레이션은 로드를 막지 않는다 */ }
             try { delete s.lastHarvest; } catch (e) {}
+            s.captured = dedupeCaptured(s.captured);   // 🛡 어떤 경로로 들어온 세이브든 점령 목록 중복 0건으로 정화
             s.version = FQ4.saveVersion;
             if (saveRestoredFromBackup) {
                 console.log('[legion-3d] save restored from backup (guide=legion3d_save_v1_backup)');
@@ -3379,6 +3397,7 @@
         function persistSave() {
             if (saveData && saveData.soldiers) ROSTER.syncHeroes(saveData);
             if (saveData) syncCodex(saveData);   // 📜 원정 도감 자동 기록
+            if (saveData) saveData.captured = dedupeCaptured(saveData.captured);   // 🛡 저장 전 점령 목록 중복 제거
             try {
                 const json = JSON.stringify(saveData);
                 const prev = localStorage.getItem(SAVE_KEY);
@@ -8098,6 +8117,25 @@
             return (saveData.squads && saveData.squads[0] && saveData.squads[0].id) || 0;
         }
 
+        // 🏳 전투 중 '후퇴' — 클릭 즉시 전투를 중단(gameOver)하고, 이미 쓰러진 병사만 정산한 뒤 곧바로 월드맵으로 복귀한다.
+        //    데미지·이동·스킬 판정은 gameOver = true 와 동시에 멈추고, showMap() 이 전장(유닛·투사체·VFX)을 정리한다.
+        function retreatFromBattle() {
+            if (phase !== 'battle' || gameOver) return false;
+            gameOver = true;   // updateGame() 즉시 정지 — 리더 HP·적 공격·투사체 등 모든 전투 판정 중단
+            if (joystickActive) joyEnd(joystickPointerId);
+            AUDIO.stopAmbient();
+            syncBattleHp();
+            const fallen = finalizeBattleCasualties();
+            const node = currentTerritory || TERRITORY_MAP.forest;
+            const retreatTime = Math.round(playTime);
+            if (worldMap) worldMap.onBattleEnd({ victory: false, mode: battleMode, townId: node.id, enemySquadId: battleEnemySquadId, fieldPatrolId: battleFieldPatrol ? battleFieldPatrol.id : null, squads: battleSquads });
+            persistSave();
+            console.log('[legion-3d] retreat territory=' + node.id + ' mode=' + battleMode + ' time=' + retreatTime + 's fallen=' + fallen.length + ' captured=' + saveData.captured.join(','));
+            showMap();
+            worldToast('🏳 후퇴 완료 — 전투를 중단하고 지도로 복귀했습니다' + (fallen.length ? (' · 사상자 ' + fallen.length + '명') : ''), '', 2600);
+            return true;
+        }
+
         function triggerDefeat() {
             if (gameOver) return;
             gameOver = true;
@@ -8173,7 +8211,7 @@
                 ? Math.round(fp.reward.gold * goldRelicMul * diffYield)
                 : Math.round(((mode === 'skirmish' ? 45 : 90) + tier * (mode === 'skirmish' ? 24 : 50) + survivors * 8 + (node.goldBonus || 0)) * rewardMul * goldRelicMul * diffYield);
             const firstCapture = mode === 'assault' && !isCaptured(node.id);
-            if (firstCapture) saveData.captured.push(node.id);
+            if (firstCapture) addCapturedTown(node.id);   // 🛡 Set으로 중복 제거하며 추가
             saveData.totalWins += 1;
             saveData.totalTime += finalTime;
             if (!saveData.bestTime || finalTime < saveData.bestTime) saveData.bestTime = finalTime;
@@ -10141,7 +10179,7 @@
             const st = squadStatusInfo(sq);
             let html = '<button type="button" class="sq-back" data-sq-act="back-list">← 부대 목록</button>';
             html += '<div class="sqd-head"><div class="sqd-head-row"><div class="sqd-name">' + sq.id + '부대 · ' + sq.name + '</div>' +
-                '<button type="button" class="sq-move-btn" data-sq-act="open-transfer" data-sq-preset="' + sq.id + '">⇄ 이동</button></div>' +
+                '<button type="button" class="sq-move-btn" data-sq-act="open-transfer" data-sq-preset="' + sq.id + '">⇄ 병사 이동</button></div>' +
                 '<div class="sqd-meta">Lv.<b>' + (avg || '-') + '</b> · ' + alive.length + '/' + MAX_SQ + '명' + (ROSTER.squadIsFull(saveData, squadId) ? ' <span class="sqc-full">정원 가득 (' + MAX_SQ + '/' + MAX_SQ + ')</span>' : '') + ' · 전투력 <b>' + ROSTER.squadPower(saveData, squadId) + '</b> · <span class="sqc-status st-' + st.cls + '">' + st.text + '</span></div></div>';
             let fbtns = '';
             ROSTER.FORMATION_IDS.forEach(function (fid) {
@@ -11071,7 +11109,9 @@
             for (let i = 0; i < btns.length; i++) {
                 btns[i].addEventListener('click', function (e) {
                     const b = e.currentTarget;
-                    setCommand(b.getAttribute('data-cmd'));
+                    const cmd = b.getAttribute('data-cmd');
+                    if (cmd === 'retreat') { b.blur(); retreatFromBattle(); return; }   // 🏳 후퇴 = 즉시 전투 종료·지도 복귀
+                    setCommand(cmd);
                     b.blur();
                 });
             }
@@ -11202,7 +11242,15 @@
             placeJoystickIdle();
             clock.getDelta();
             snapCameraToLeader();
-            if (excludedHeroLess > 0) unitToast('⚠ 영웅 없는 ' + excludedHeroLess + '부대 제외 — 영웅이 이끄는 ' + sqIds.length + '부대만 출전!');
+            // ⚠ 권장 레벨보다 크게 낮은 부대가 공성하면 시작 때 한 줄 경고 (예: Lv.1 부대로 하류 석교 Lv.4~6 공격)
+            let startWarn = '';
+            if (mode === 'assault' && node.recMin > 0) {
+                let bestAvg = 0;
+                battleSquads.forEach(function (sid) { bestAvg = Math.max(bestAvg, ROSTER.squadAvgLevel(saveData, sid)); });
+                if (bestAvg < node.recMin - 1) startWarn = '⚠ 권장 Lv.' + node.recMin + '~' + node.recMax + ' · 내 부대 Lv.' + Math.round(bestAvg * 10) / 10 + ' — 레벨이 낮아 위험!';
+            }
+            if (excludedHeroLess > 0) startWarn = (startWarn ? startWarn + ' · ' : '') + '⚠ 영웅 없는 ' + excludedHeroLess + '부대 제외 — 영웅이 이끄는 ' + sqIds.length + '부대만 출전!';
+            if (startWarn) unitToast(startWarn);
             console.log('[legion-3d] battle start town=' + node.id + ' (' + node.name + ') mode=' + mode + ' squads=' + battleSquads.join(',') + ' terrain=' + stageCfg.terrain + ' enemies=' + stageCfg.totalEnemies + ' boss=' + (stageCfg.hasBoss ? stageCfg.bossHp : 0) + ' shortfall=' + stageCfg.siegeShortfall + ' auto=' + autoBattle + ' excludedHeroLess=' + excludedHeroLess);
             return true;
         }
@@ -11225,18 +11273,29 @@
         }
 
         let debugPaused = false;
+        // ⏱ 저사양·소프트웨어 렌더로 프레임이 느려져도(예: 1~5fps) 게임이 실시간 속도로 진행되도록
+        //    실경과 시간을 0.1초 이하의 고정 스텝(최대 30스텝 = 3초)으로 잘게 나누어 시뮬레이션한다.
+        //    (예전에는 dt를 0.05초로 잘라 써서, 프레임이 느린 기기에서는 스킬 쿨타임·이동·보스 피해가 몇 배씩 느려졌다)
+        const MAX_FRAME_DT = 3.0;   // 한 프레임에 따라잡을 최대 실시간(초) — 탭 전환 등 긴 공백은 잘라낸다
+        const SIM_STEP = 0.1;       // 내부 고정 스텝 (전투 이동·쿨타임·투사체 판정에 충분한 안정 범위)
+        const MAX_SUBSTEPS = 30;    // 3.0 / 0.1
         function animate() {
-            const dt = Math.min(clock.getDelta(), 0.05);
+            const rawDt = clock.getDelta();
+            const frameDt = Math.min(Math.max(0, rawDt), MAX_FRAME_DT);
             if (!debugPaused) {
-                updateGame(dt);
-                updateEffects(dt);
+                const steps = frameDt > 0 ? Math.max(1, Math.min(MAX_SUBSTEPS, Math.ceil(frameDt / SIM_STEP))) : 0;
+                const sub = steps > 0 ? frameDt / steps : 0;
+                for (let s = 0; s < steps; s++) {
+                    updateGame(sub);
+                    updateEffects(sub);
+                    if (worldMap && worldMap.state.visible) worldMap.update(sub);
+                }
                 if (worldMap && worldMap.state.visible) {
-                    worldMap.update(dt);
                     worldMap.draw();
-                    worldTickAcc += dt;
+                    worldTickAcc += frameDt;
                     if (worldTickAcc >= 0.5) { worldTickAcc = 0; refreshWorldStatus(); }
                 } else if (!gameStarted) {
-                    updatePreviewCamera(dt);
+                    updatePreviewCamera(frameDt);
                 }
             }
             // 🗺 3D 대륙 지도가 떠 있는 동안에는 전투 씬 WebGL 렌더를 건너뛴다 — 두 WebGL 씬이 동시에 무겁게 돌지 않도록
@@ -11704,7 +11763,7 @@
                     const node = territoryById(id);
                     if (!node) return 'unknown';
                     if (worldMap) worldMap.setTownOwner(id, 'player', { order: 68 });
-                    else if (saveData.captured.indexOf(id) === -1) saveData.captured.push(id);
+                    else addCapturedTown(id);
                     if (node.final) saveData.act2Unlocked = true;
                     if (saveData.captured.length >= WORLD_TOWNS.length) { saveData.victory = true; saveData.act2Unlocked = true; }
                     if (worldMap) { worldMap.syncEnemies(); if (phase === 'map') renderWorldUI(); }
