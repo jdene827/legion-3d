@@ -793,15 +793,6 @@
         }
         .map-act-btn small { font-size: 9px; font-weight: 800; opacity: 0.85; white-space: nowrap; }
         .map-act-btn:active { transform: scale(0.96); }
-        .map-act-btn.harvest {
-            border: 1.5px solid rgba(143, 240, 138, 0.7);
-            background: linear-gradient(180deg, rgba(46, 122, 58, 0.95), rgba(16, 56, 24, 0.95));
-            color: #eaffdf;
-            box-shadow: 0 0 12px rgba(110, 240, 130, 0.22);
-        }
-        .map-act-btn.harvest.ready { animation: harvestPulse 1.8s ease-in-out infinite; }
-        @keyframes harvestPulse { 0%,100% { box-shadow: 0 0 10px rgba(110,240,130,0.25); } 50% { box-shadow: 0 0 22px rgba(150,255,160,0.75); } }
-        .map-act-btn.harvest:disabled { opacity: 0.5; filter: grayscale(0.4); }
         .map-act-btn.shop {
             border: 1.5px solid rgba(255, 200, 110, 0.7);
             background: linear-gradient(180deg, rgba(154, 96, 24, 0.95), rgba(64, 38, 10, 0.95));
@@ -2105,8 +2096,8 @@
            v8 — Full-screen living continent (floating HUD)
            ============================================================ */
         #world-overlay { position: fixed; inset: 0; padding: 0; display: none; background: #071521; overflow: hidden; touch-action: none; }
-        #world-overlay .world-wrap { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; display: block; }
-        #world-overlay .world-canvas-wrap { position: absolute; inset: 0; width: 100%; height: 100%; background: #071521; overflow: hidden; }
+        #world-overlay .world-wrap { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; display: flex; flex-direction: column; }
+        #world-overlay .world-canvas-wrap { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%; background: #071521; overflow: hidden; }
         #world-overlay #world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
         #world-overlay #world-canvas:active { cursor: grabbing; }
         .world-top-pill { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%);
@@ -2115,6 +2106,8 @@
             border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 240, 200, 0.22);
             backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
             font-size: 12px; font-weight: 900; color: #f4ead6; white-space: nowrap; z-index: 6; pointer-events: auto; max-width: calc(100vw - 14px); }
+        .world-top-pill .wt-res.bump { animation: resBump 0.5s ease-out; }
+        @keyframes resBump { 0% { transform: scale(1); } 35% { transform: scale(1.16); filter: brightness(1.35); } 100% { transform: scale(1); } }
         .world-top-pill .wt-res b { color: #ffe08a; }
         .world-top-pill .wt-res.food b { color: #b9f29a; }
         .world-top-pill .wt-res.iron b { color: #b6dcff; }
@@ -2138,27 +2131,66 @@
         #world-overlay .world-invasion { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 98px); left: 50%; margin: 0 0 0 -118px; width: 216px; max-width: calc(100vw - 28px); transform-origin: top center; z-index: 7; }
         #world-overlay .world-autopause { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 96px); left: 12px; z-index: 6; pointer-events: none; }
         #world-overlay #world-ng-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 196px); left: 50%; transform: translateX(-50%); margin: 0; z-index: 7; }
-        #world-overlay .world-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px calc(env(safe-area-inset-bottom, 0px) + 10px); display: flex; flex-direction: column; gap: 7px; align-items: center; pointer-events: none; z-index: 5; }
-        #world-overlay .world-squad-pills { pointer-events: auto; flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 0; background: transparent; border: none; width: auto; max-width: 100%; align-self: stretch; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        /* 하단 고정 독 바 — 떠 있는 물방울/알약 버튼 대신 화면 맨 아래 가장자리에 고정 */
+        #world-overlay .world-bottom {
+            position: relative; left: auto; right: auto; bottom: auto;
+            flex: 0 0 auto; width: 100%; box-sizing: border-box;
+            padding: 0 0 env(safe-area-inset-bottom, 0px);
+            display: flex; flex-direction: column; gap: 0; align-items: stretch;
+            pointer-events: auto; z-index: 5;
+            background: linear-gradient(180deg, #1a1426 0%, #0d0b16 58%, #08070e 100%);
+            border-top: 1px solid rgba(226, 184, 104, 0.45);
+            box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 190, 0.10);
+            touch-action: manipulation;
+        }
+        #world-overlay .world-squad-pills {
+            pointer-events: auto; flex: 0 0 auto; display: flex; gap: 5px;
+            overflow-x: auto; overflow-y: hidden;
+            padding: 6px 8px 6px; margin: 0; box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.025);
+            border: none; border-bottom: 1px solid rgba(226, 184, 104, 0.16);
+            width: auto; max-width: 100%; align-self: stretch;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+        }
         #world-overlay .world-squad-pills::-webkit-scrollbar { display: none; }
-        #world-overlay .sq-pill { flex: 0 0 auto; min-width: 0 !important; display: flex; flex-direction: column; gap: 3px; padding: 5px 9px 5px; border-radius: 12px; font-family: inherit; color: #fff; cursor: pointer; align-items: flex-start; }
+        #world-overlay .sq-pill {
+            flex: 0 0 auto; min-width: 0 !important; display: flex; flex-direction: column; gap: 3px;
+            padding: 4px 8px 4px; border-radius: 5px;
+            background: rgba(18, 14, 28, 0.9); border: 1px solid rgba(226, 184, 104, 0.24);
+            box-shadow: none; font-family: inherit; color: #fff; cursor: pointer; align-items: flex-start;
+        }
+        #world-overlay .sq-pill.active { background: rgba(70, 50, 16, 0.9); border-color: #ffd166; box-shadow: none; }
         #world-overlay .sq-pill .sqp-top { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; white-space: nowrap; }
         #world-overlay .sq-pill .sqp-name, #world-overlay .sq-pill .sqp-comp { display: none; }
-        #world-overlay .sq-pill .sqp-hp { display: block; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+        #world-overlay .sq-pill .sqp-hp { display: block; width: 100%; height: 3px; border-radius: 1px; background: rgba(255,255,255,0.14); overflow: hidden; }
         #world-overlay .sq-pill .sqp-hp i { display: block; height: 100%; background: linear-gradient(90deg, #27d17c, #8dffbc); }
         #world-overlay .sq-pill .sqp-status { margin-left: 2px; font-size: 8.5px; }
-        #world-overlay .world-hud-btns { pointer-events: auto; display: flex; gap: 8px; align-items: center; justify-content: center; }
-        .wh-pill-btn { position: relative; height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid rgba(226, 184, 104, 0.72);
-            background: linear-gradient(180deg, rgba(58, 44, 32, 0.94), rgba(20, 14, 10, 0.96)); color: #fff2d2; font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: 0.01em;
-            cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255, 238, 196, 0.28); -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
-        .wh-pill-btn:active { transform: scale(0.96); }
-        .wh-pill-btn.wt-speed { min-width: 56px; padding: 0 12px; color: #ffe08a; }
-        #world-overlay .world-hud-btns .wh-badge { position: absolute; top: -5px; right: -4px; }
+        /* 하단 고정 탭 바: 편성 · 본진 · 속도 — 같은 너비의 평평한 탭 */
+        #world-overlay .world-hud-btns {
+            pointer-events: auto; display: flex; gap: 0; align-items: stretch; justify-content: stretch;
+            width: 100%; box-sizing: border-box; background: transparent;
+        }
+        #world-overlay .wh-pill-btn {
+            position: relative; flex: 1 1 0; min-width: 0; width: auto; height: 46px; box-sizing: border-box;
+            padding: 0 8px; margin: 0; border-radius: 0; border: none; border-right: 1px solid rgba(226, 184, 104, 0.16);
+            background: transparent; color: #ffe9c2; box-shadow: none;
+            font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: 0.02em;
+            cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap;
+        }
+        #world-overlay .wh-pill-btn:last-child { border-right: none; }
+        #world-overlay .wh-pill-btn:active { background: rgba(255, 210, 120, 0.14); transform: none; }
+        #world-overlay .wh-pill-btn.wt-speed { min-width: 0; padding: 0 8px; color: #ffe08a; }
+        #world-overlay .world-hud-btns .wh-badge { position: absolute; top: 5px; right: 12px; }
         #world-overlay .world-speed, #world-overlay .world-legend { display: none !important; }
         #world-overlay .world-guide-slot { display: none !important; }
-        #world-overlay .town-popup { pointer-events: auto; width: calc(100% - 12px); max-width: 348px; box-sizing: border-box; padding: 9px 11px 9px; border-radius: 16px;
-            background: linear-gradient(180deg, rgba(32, 24, 42, 0.95), rgba(12, 10, 22, 0.96)); border: 1.5px solid rgba(226, 184, 104, 0.62);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255, 238, 196, 0.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; }
+        /* 거점 미니 팝업 — 독 바 바로 위, 지도 캔버스를 가리지 않고 독과 함께 높이를 차지한다 */
+        #world-overlay .town-popup {
+            pointer-events: auto; width: calc(100% - 16px); max-width: 372px; margin: 8px auto 6px; box-sizing: border-box;
+            padding: 8px 10px 8px; border-radius: 9px;
+            background: linear-gradient(180deg, rgba(40, 30, 52, 0.98), rgba(16, 13, 26, 0.99)); border: 1px solid rgba(226, 184, 104, 0.52);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 238, 196, 0.18); color: #fff;
+        }
+        #world-overlay .town-popup .tp-prod { font-size: 9.5px; font-weight: 800; color: #9fe8b8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
         #world-overlay .town-popup .tp-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
         #world-overlay .town-popup .tp-ico { font-size: 20px; line-height: 1; flex: 0 0 auto; }
         #world-overlay .town-popup .tp-main { flex: 1 1 auto; min-width: 0; text-align: left; }
@@ -2179,9 +2211,13 @@
         @media (max-height: 720px) {
             .world-top-pill { height: 32px; font-size: 11px; gap: 6px; }
             .world-minimap-frame { width: 68px; height: 88px; top: calc(env(safe-area-inset-top, 0px) + 46px); }
-            .wh-pill-btn { height: 36px; font-size: 12px; padding: 0 13px; }
-            #world-overlay .town-popup { padding: 7px 10px; }
+            #world-overlay .wh-pill-btn { height: 42px; font-size: 12px; padding: 0 6px; }
+            #world-overlay .wh-pill-btn.wt-speed { padding: 0 6px; }
+            #world-overlay .world-squad-pills { padding: 4px 8px 4px; }
+            #world-overlay .sq-pill { padding: 3px 7px 3px; }
+            #world-overlay .town-popup { padding: 6px 9px 6px; margin: 6px auto 4px; }
             #world-overlay .town-popup .tp-btn { height: 31px; }
+            #world-overlay .town-popup .tp-prod { font-size: 9px; }
         }
         /* battle HUD: 1-tap camera view toggle */
         .view-toggle { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(255, 225, 160, 0.55); background: rgba(30, 24, 46, 0.85); color: #ffe9b0; font-family: inherit; font-size: 9.5px; font-weight: 900; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
@@ -2351,7 +2387,6 @@
                 <button id="w-menu-btn" type="button" class="wt-ico-btn" title="메뉴">⋯</button>
             </div>
             <div class="world-menu" id="world-menu" style="display:none;">
-                <button class="ghost-btn interactive" id="world-harvest-btn">🌾 수확</button>
                 <button class="ghost-btn interactive" id="world-title-btn">← 타이틀</button>
                 <button class="ghost-btn interactive" id="world-reset-btn">새로 시작</button>
             </div>
@@ -3000,7 +3035,7 @@
         // ============================================================
         //  🔥 NG+ 난이도 단계 · 📜 원정 도감 (Endgame)
         //  난이도: 0=보통(Lv.10), 1=어려움(Lv.14), 2=악몽(Lv.17), 3=지옥(Lv.20), 4+=지옥+N
-        //  @부이 밸런스 곡선: 어려움 HP×1.60/ATK×1.35/수확×1.40 · 악몽 2.40/1.70/1.80 · 지옥 3.40/2.10/2.30
+        //  @부이 밸런스 곡선: 어려움 HP×1.60/ATK×1.35/자원 산출×1.40 · 악몽 2.40/1.70/1.80 · 지옥 3.40/2.10/2.30
         // ============================================================
         const DIFFICULTY_TIERS = [
             { level: 1, key: 'hard',      name: '어려움', icon: '🔥', hpMul: 1.60, atkMul: 1.35, yieldMul: 1.40, maxLv: 14 },
@@ -3133,7 +3168,8 @@
                 act2Unlocked: false,
                 run: makeFreshRun(),
                 resources: defaultResources(),
-                lastHarvest: Date.now(),
+                // 💰 자동 적립: 마지막 적립 시각 + 1 미만 소수점 나머지
+                lastProdAt: Date.now(), prodFrac: { gold: 0, food: 0, iron: 0 },
                 extraUnits: defaultExtraUnits(),
                 promotions: defaultPromotions(),
                 heroLevels: defaultHeroLevels(),
@@ -3157,6 +3193,9 @@
         }
         function loadSave() {
             const s = defaultSave();
+            let legacyHarvestAt = null;      // 예전 '🌾 수확' 세이브의 미수확 대기 기준 시각
+            let legacyPendingObj = null;     // 혹시 남아 있는 옛 pending/accrued 객체
+            let hadNewProdClock = false;     // lastProdAt · prodFrac 저장이 이미 있는 세이브인지
             try {
                 const raw = localStorage.getItem(SAVE_KEY);
                 let d = null;
@@ -3212,7 +3251,12 @@
                         const res = d.resources || {};
                         if (typeof res.food === 'number' && isFinite(res.food)) s.resources.food = Math.max(0, Math.floor(res.food));
                         if (typeof res.iron === 'number' && isFinite(res.iron)) s.resources.iron = Math.max(0, Math.floor(res.iron));
-                        if (typeof d.lastHarvest === 'number' && isFinite(d.lastHarvest)) s.lastHarvest = Math.min(Date.now(), Math.max(0, d.lastHarvest));
+                        // 💰 자동 적립: 새 저장 필드(lastProdAt · prodFrac) 이어받기. 예전 lastHarvest 는 아래에서 100% 즉시 지급한다.
+                        if (typeof d.lastProdAt === 'number' && isFinite(d.lastProdAt)) { s.lastProdAt = Math.min(Date.now(), Math.max(0, d.lastProdAt)); hadNewProdClock = true; }
+                        if (d.prodFrac && typeof d.prodFrac === 'object') s.prodFrac = productionFrac({ prodFrac: d.prodFrac });
+                        if (typeof d.lastHarvest === 'number' && isFinite(d.lastHarvest)) legacyHarvestAt = Math.min(Date.now(), Math.max(0, d.lastHarvest));
+                        if (d.pending && typeof d.pending === 'object') legacyPendingObj = d.pending;
+                        else if (d.accrued && typeof d.accrued === 'object') legacyPendingObj = d.accrued;
                         const eu = d.extraUnits || {};
                         Object.keys(s.extraUnits).forEach(function (k) { if (typeof eu[k] === 'number' && isFinite(eu[k])) s.extraUnits[k] = Math.max(0, Math.min(MAX_ALLIES, Math.floor(eu[k]))); });
                         const pr = d.promotions || {};
@@ -3274,6 +3318,40 @@
             // v8: 예전 9거점 세이브에 없던 worldFactions 는 첫 지도 진입 때 normalizeWorld 가 채운다
             // 📜 도감: 기존 세이브도 보유 영웅·장비·점령 거점을 기록하고 출발
             syncCodex(s);
+            // 💰 자동 적립 마이그레이션 — 예전 수확 대기분(pending)은 100% 즉시 지급하고,
+            //    새 저장은 마지막 적립(최대 8시간) 이후 경과분을 오프라인 자동 적립한다.
+            try {
+                const nowProd = Date.now();
+                const migrated = { gold: 0, food: 0, iron: 0 };
+                if (!hadNewProdClock && legacyHarvestAt !== null) {
+                    const rates = sumOutputRates(s);
+                    const hours = Math.min(ECON.harvestCapHours, Math.max(0, nowProd - legacyHarvestAt) / 3600000);
+                    migrated.gold += Math.floor(rates.gold * hours);
+                    migrated.food += Math.floor(rates.food * hours);
+                    migrated.iron += Math.floor(rates.iron * hours);
+                }
+                if (!hadNewProdClock && legacyPendingObj) {
+                    ['gold', 'food', 'iron'].forEach(function (k) {
+                        const v = Number(legacyPendingObj[k]);
+                        if (isFinite(v) && v > 0) migrated[k] += Math.floor(v);
+                    });
+                }
+                if (migrated.gold || migrated.food || migrated.iron) {
+                    s.gold += migrated.gold; s.totalGold += migrated.gold;
+                    s.resources.food += migrated.food; s.resources.iron += migrated.iron;
+                }
+                let offlineGain = { gold: 0, food: 0, iron: 0 };
+                if (hadNewProdClock) {
+                    const elapsed = Math.min(PROD_CAP_MS, Math.max(0, nowProd - s.lastProdAt));
+                    if (elapsed > 0) offlineGain = creditAutoProduction(s, elapsed);
+                }
+                s.lastProdAt = nowProd;
+                const totalGain = { gold: migrated.gold + offlineGain.gold, food: migrated.food + offlineGain.food, iron: migrated.iron + offlineGain.iron };
+                if (totalGain.gold || totalGain.food || totalGain.iron) pendingProdReport = totalGain;
+                if (migrated.gold || migrated.food || migrated.iron) console.log('[legion-3d] auto-income migration credited gold=' + migrated.gold + ' food=' + migrated.food + ' iron=' + migrated.iron);
+                if (offlineGain.gold || offlineGain.food || offlineGain.iron) console.log('[legion-3d] offline auto-income credited gold=' + offlineGain.gold + ' food=' + offlineGain.food + ' iron=' + offlineGain.iron);
+            } catch (e) { /* 자동 적립 마이그레이션은 로드를 막지 않는다 */ }
+            try { delete s.lastHarvest; } catch (e) {}
             s.version = FQ4.saveVersion;
             if (saveRestoredFromBackup) {
                 console.log('[legion-3d] save restored from backup (guide=legion3d_save_v1_backup)');
@@ -3577,7 +3655,11 @@
                                 worldMap.state.offlineDone = false;
                                 worldMap.setSave(saveData);
                                 const rep = worldMap.applyOfflineProgress();
-                                if (rep && rep.totalExp > 0) worldToast(offlineReportText(rep));
+                                const gain = tickAutoProduction(Date.now());   // 💰 복귀 시 경과분 자동 적립 (최대 8시간)
+                                const parts = [];
+                                if (rep && rep.totalExp > 0) parts.push(offlineReportText(rep));
+                                if (prodGainTotal(gain) > 0) parts.push(prodGainText(gain));
+                                if (parts.length) worldToast(parts.join(' · '), '', 3800);
                             } catch (e) {}
                             try { worldMap.resize(); renderWorldUI(); } catch (e) {}
                         } else if (phase === 'map' && saveData) {
@@ -8518,53 +8600,92 @@
         }
 
         // ============================================================
-        //  v4: Resource production · harvest (24h cap) · instant battle bonus
+        //  v4: Resource production · 자동 적립 (real-time auto accumulation) · instant battle bonus
+        //  수동 '🌾 수확' 대신 점령 거점 산출(파견 +25% · NG+ 난이도 배율 포함)이 시간 경과에 따라
+        //  골드·식량·철에 바로 합산된다. 1 미만 소수점 나머지는 prodFrac 에 남겨 손실 없이 이어진다.
         // ============================================================
-        function sumOutputRates() {
+        const PROD_CAP_MS = FQ4.offlineCapHours * 3600000;   // 오프라인 자동 적립 상한 8시간 (파견 수련과 동일)
+        const PROD_PERSIST_MIN_MS = 4000;                    // 저장은 4초에 최대 한 번만 (매 프레임 localStorage 쓰기 금지)
+        let lastProdPersistAt = 0;
+        let pendingProdReport = null;                        // 로드/화면 복귀 때 한 번만 띄울 자동 적립 요약
+        let lastOfflineTrainReport = null;
+
+        function sumOutputRates(save) {
             const total = { gold: 0, food: 0, iron: 0 };
-            if (!saveData) return total;
-            // 🔥 NG+ 난이도 보상: 수확 산출 ×1.40(어려움) · ×1.80(악몽) · ×2.30(지옥) — 높은 위험에 대한 보상
-            const diffYieldMul = currentDifficulty().yieldMul;
+            const sv = save || saveData;
+            if (!sv) return total;
+            // 🔥 NG+ 난이도 보상: 자원 산출 ×1.40(어려움) · ×1.80(악몽) · ×2.30(지옥) — 높은 위험에 대한 보상
+            const diffYieldMul = difficultyInfo(sv.difficultyLevel || 0).yieldMul;
             for (let i = 0; i < TERRITORIES.length; i++) {
                 const n = TERRITORIES[i];
-                if (saveData.captured.indexOf(n.id) === -1) continue;
+                if (sv.captured.indexOf(n.id) === -1) continue;
                 const o = n.output || {};
                 // v4: 파견(주둔) 부대가 있는 거점은 산출 +25%
-                const boosted = (saveData.squads || []).some(function (q) { return q.dispatchTown === n.id && ROSTER.squadAlive(saveData, q.id).length > 0; });
+                const boosted = (sv.squads || []).some(function (q) { return q.dispatchTown === n.id && ROSTER.squadAlive(sv, q.id).length > 0; });
                 const mul = (boosted ? (1 + FQ4.garrisonOutputBonus) : 1) * diffYieldMul;
                 total.gold += Math.round((o.gold || 0) * mul); total.food += Math.round((o.food || 0) * mul); total.iron += Math.round((o.iron || 0) * mul);
             }
             return total;
         }
+        function productionFrac(save) {
+            const f = (save && save.prodFrac && typeof save.prodFrac === 'object') ? save.prodFrac : {};
+            const clean = function (v) { v = Number(v); return isFinite(v) ? Math.max(0, Math.min(0.999999, v)) : 0; };
+            return { gold: clean(f.gold), food: clean(f.food), iron: clean(f.iron) };
+        }
+        // 경과 시간(ms)만큼 산출을 즉시 합산하고, 1 미만의 나머지는 prodFrac 에 보관한다.
+        function creditAutoProduction(save, elapsedMs) {
+            const rates = sumOutputRates(save);
+            const out = { gold: 0, food: 0, iron: 0, rates: rates };
+            if (!save || !(elapsedMs > 0)) return out;
+            const hours = elapsedMs / 3600000;
+            const frac = productionFrac(save);
+            const accG = frac.gold + rates.gold * hours;
+            const accF = frac.food + rates.food * hours;
+            const accI = frac.iron + rates.iron * hours;
+            const wg = Math.floor(accG), wf = Math.floor(accF), wi = Math.floor(accI);
+            save.prodFrac = { gold: accG - wg, food: accF - wf, iron: accI - wi };
+            if (wg || wf || wi) {
+                save.gold = (save.gold || 0) + wg;
+                save.totalGold = (save.totalGold || 0) + wg;
+                if (!save.resources) save.resources = { food: 0, iron: 0 };
+                save.resources.food = (save.resources.food || 0) + wf;
+                save.resources.iron = (save.resources.iron || 0) + wi;
+            }
+            out.gold = wg; out.food = wf; out.iron = wi;
+            return out;
+        }
+        // 실시간 자동 적립 틱 — 지도가 보이는 동안 0.5초마다 호출. 마지막 적립 이후 경과분을 반영(상한 8시간).
+        function tickAutoProduction(now) {
+            if (!saveData) return { gold: 0, food: 0, iron: 0, rates: { gold: 0, food: 0, iron: 0 } };
+            now = now || Date.now();
+            const last = (typeof saveData.lastProdAt === 'number' && isFinite(saveData.lastProdAt)) ? saveData.lastProdAt : now;
+            const elapsed = Math.min(PROD_CAP_MS, Math.max(0, now - last));
+            saveData.lastProdAt = now;
+            if (elapsed <= 0) return { gold: 0, food: 0, iron: 0, rates: sumOutputRates() };
+            const gain = creditAutoProduction(saveData, elapsed);
+            if ((gain.gold || gain.food || gain.iron) && now - lastProdPersistAt >= PROD_PERSIST_MIN_MS) {
+                lastProdPersistAt = now;
+                persistSave();   // 정수 단위가 실제로 들어올 때만, 4초 스로틀
+            }
+            return gain;
+        }
+        function prodGainText(g) {
+            if (!g) return '';
+            return '💰+' + (g.gold || 0) + ' 🌾+' + (g.food || 0) + ' ⚙+' + (g.iron || 0) + ' 자동 적립';
+        }
+        function prodGainTotal(g) { return g ? ((g.gold || 0) + (g.food || 0) + (g.iron || 0)) : 0; }
+        function autoRateText() {
+            const r = sumOutputRates();
+            const perMin = function (v) {
+                const m = v / 60;
+                if (m >= 100) return String(Math.round(m));
+                if (m >= 10) return String(Math.round(m * 10) / 10);
+                return m.toFixed(1);
+            };
+            return '자동 적립 💰 +' + perMin(r.gold) + '/분 · 🌾 +' + perMin(r.food) + '/분 · ⚙ +' + perMin(r.iron) + '/분';
+        }
         function townBoosted(townId) {
             return !!(saveData && saveData.squads && saveData.squads.some(function (q) { return q.dispatchTown === townId && ROSTER.squadAlive(saveData, q.id).length > 0; }));
-        }
-        function computePending(now) {
-            now = now || Date.now();
-            const rates = sumOutputRates();
-            const elapsedMs = Math.max(0, now - (saveData.lastHarvest || now));
-            const hours = Math.min(ECON.harvestCapHours, elapsedMs / 3600000);
-            return {
-                gold: Math.floor(rates.gold * hours),
-                food: Math.floor(rates.food * hours),
-                iron: Math.floor(rates.iron * hours),
-                hours: hours,
-                capped: elapsedMs / 3600000 > ECON.harvestCapHours,
-                rates: rates
-            };
-        }
-        function harvestResources() {
-            if (!saveData) return null;
-            const p = computePending();
-            saveData.gold += p.gold;
-            saveData.totalGold += p.gold;
-            saveData.resources.food += p.food;
-            saveData.resources.iron += p.iron;
-            saveData.lastHarvest = Date.now();
-            persistSave();
-            if (p.gold + p.food + p.iron > 0) AUDIO.play('coin');
-            console.log('[legion-3d] harvest gold=' + p.gold + ' food=' + p.food + ' iron=' + p.iron);
-            return p;
         }
         function fmtTimeShort(ms) {
             const sec = Math.max(0, Math.round(ms / 1000));
@@ -8858,7 +8979,7 @@
         // ============================================================
         //  v4 FQ4: Real-time world map UI (pills · town drawer · toasts)
         // ============================================================
-        function worldToast(msg, tone) {
+        function worldToast(msg, tone, durationMs) {
             const el = document.getElementById('world-toast');
             if (!el) return;
             el.textContent = msg;
@@ -8868,7 +8989,7 @@
             worldToastTimer = setTimeout(function () {
                 el.classList.remove('show');
                 worldToastTimer = 0;
-            }, tone === 'rebellion' ? 3600 : 2800);
+            }, durationMs || (tone === 'rebellion' ? 3600 : 2800));
         }
 
         // 🛡 편성 버튼 배지 — 대기 영웅이 있으면 빨간 숫자 배지(놓치지 않게), 일반 대기 병력만 있으면 은은한 배지
@@ -8923,12 +9044,36 @@
             }
         }
 
-        function renderWorldUI() {
-            if (!saveData || !worldMap) return;
-            const set = function (id, v) { const e = document.getElementById(id); if (e) e.textContent = v; };
+        const _resBumpTimers = {};
+        function updateWorldResourceHud(pulseGain) {
+            if (!saveData) return;
+            const set = function (id, v) { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
             set('w-gold', saveData.gold);
             set('w-food', saveData.resources.food);
             set('w-iron', saveData.resources.iron);
+            if (pulseGain) {
+                const map = { gold: 'w-gold', food: 'w-food', iron: 'w-iron' };
+                Object.keys(map).forEach(function (k) {
+                    if (!(pulseGain[k] > 0)) return;
+                    const el = document.getElementById(map[k]);
+                    const chip = el ? el.closest('.wt-res') : null;
+                    if (!chip) return;
+                    chip.classList.remove('bump');
+                    void chip.offsetWidth;
+                    chip.classList.add('bump');
+                    if (_resBumpTimers[k]) clearTimeout(_resBumpTimers[k]);
+                    _resBumpTimers[k] = setTimeout(function () { chip.classList.remove('bump'); }, 520);
+                });
+            }
+            // 거점 팝업이 열려 있으면 자동 적립 속도 문구도 최신 산출 기준으로 맞춘다
+            const pr = document.getElementById('td-prod');
+            if (pr) pr.textContent = autoRateText();
+        }
+
+        function renderWorldUI() {
+            if (!saveData || !worldMap) return;
+            const set = function (id, v) { const e = document.getElementById(id); if (e) e.textContent = v; };
+            updateWorldResourceHud();
             set('w-count', (saveData.captured ? saveData.captured.length : 0) + '/' + TERRITORIES.length);
             const autoPaused = !!(worldMap.state && worldMap.state.autoPaused);
             const spd = autoPaused ? 0 : worldMap.speed;
@@ -8939,13 +9084,6 @@
             const spdBtn = document.getElementById('world-speed-btn');
             if (spdBtn) { spdBtn.textContent = (spd === 0 ? '⏸' : (spd === 2 ? '2×' : '1×')); spdBtn.classList.toggle('on', spd === 2); }
             updatePauseHints();
-            const p = computePending();
-            const hb = document.getElementById('world-harvest-btn');
-            if (hb) {
-                const total = p.gold + p.food + p.iron;
-                hb.disabled = total <= 0;
-                hb.textContent = total > 0 ? ('🌾 수확 +' + p.gold + '💰 +' + p.food + '🌾 +' + p.iron + '⚙') : ('🌾 수확 (대기 0 · 💰' + p.rates.gold + '/h)');
-            }
             const invs = worldMap.getEnemies().filter(function (e) { return !e.respawnAt && e.state === 'invade'; });
             const banner = document.getElementById('world-invasion-banner');
             if (banner) {
@@ -9103,6 +9241,8 @@
         // 지도가 보이는 동안 0.5초마다 상태 칩 · 가이드를 가볍게 갱신 (칩 DOM은 그대로)
         function refreshWorldStatus() {
             if (phase !== 'map' || !worldMap || !saveData) return;
+            const gain = tickAutoProduction(Date.now());   // 💰 실시간 자동 적립 — HUD 숫자도 바로 갱신
+            updateWorldResourceHud(gain);
             renderWorldGuide();
             updateReserveBadge();
             const box = document.getElementById('world-squad-pills');
@@ -9184,7 +9324,8 @@
                 (t.id === 'abyss' ? ('<img class="td-boss-prt" style="width:30px;height:30px;" src="' + DEMON_LORD_PORTRAIT + '" alt="심연의 마왕">') : ('<span class="tp-ico">' + t.icon + '</span>')) +
                 '<div class="tp-main"><div class="tp-name">' + t.name +
                 ' <span class="tp-fac" style="color:' + f.color + ';border-color:' + f.color + ';background:' + f.color + '22;">' + f.emblem + ' ' + f.name + '</span></div>' +
-                '<div class="tp-sub">' + sub + '</div></div>' +
+                '<div class="tp-sub">' + sub + '</div>' +
+                '<div class="tp-prod" id="td-prod">' + autoRateText() + '</div></div>' +
                 '<button class="tp-x" id="td-close" type="button" aria-label="닫기">✕</button></div>' +
                 '<div class="tp-btns">' + btns + '</div>';
             el.innerHTML = html;
@@ -9241,6 +9382,21 @@
                 worldMap.show();
                 window.requestAnimationFrame(function () { if (worldMap && phase === 'map') { worldMap.resize(); worldMap.draw(); } });
             }
+            // 💰 지도로 돌아올 때 경과분을 자동 적립하고, 로드 직후 누적분 · 파견 훈련과 함께 한 줄 토스트로 요약
+            try {
+                const gain = tickAutoProduction(Date.now());
+                const parts = [];
+                const tr = lastOfflineTrainReport; lastOfflineTrainReport = null;
+                if (tr && tr.totalExp > 0) parts.push(offlineReportText(tr));
+                const pg = {
+                    gold: (pendingProdReport ? pendingProdReport.gold : 0) + (gain.gold || 0),
+                    food: (pendingProdReport ? pendingProdReport.food : 0) + (gain.food || 0),
+                    iron: (pendingProdReport ? pendingProdReport.iron : 0) + (gain.iron || 0)
+                };
+                pendingProdReport = null;
+                if (prodGainTotal(pg) > 0) parts.push(prodGainText(pg));
+                if (parts.length) worldToast(parts.join(' · '), '', 3800);
+            } catch (e) {}
             renderWorldUI();
             clock.getDelta();
         }
@@ -10604,7 +10760,7 @@
             const vd = document.getElementById('vic-difficulty'); if (vd) vd.textContent = cur.icon + ' ' + cur.name + ' (Lv.' + cur.maxLv + ')';
             const vc = document.getElementById('vic-codex'); if (vc) vc.textContent = '영웅 ' + cx.heroesFound + '/' + HEROES.length + ' · 지휘 ' + cx.cmdFound + '/5 · 장비 ' + (cx.wFound + cx.aFound) + '/' + (WEAPON_LIST.length + ARMOR_LIST.length) + ' · 거점 ' + cx.tFound + '/' + cx.townsTotal;
             const note = document.getElementById('vic-ng-note');
-            if (note) note.innerHTML = '🔥 다음 난이도 <b>' + nxt.icon + ' ' + nxt.name + '</b> (Lv.최대 ' + nxt.maxLv + ' · 적 HP×' + nxt.hpMul + ' · ATK×' + nxt.atkMul + ' · 수확×' + nxt.yieldMul + ')<br>영웅·병사·장비·도감 그대로 + 골드 20% 이월 + 보너스 <b>+' + NGPLUS_BONUS.gold + '💰 +' + NGPLUS_BONUS.iron + '⚙ +' + NGPLUS_BONUS.food + '🌾</b>';
+            if (note) note.innerHTML = '🔥 다음 난이도 <b>' + nxt.icon + ' ' + nxt.name + '</b> (Lv.최대 ' + nxt.maxLv + ' · 적 HP×' + nxt.hpMul + ' · ATK×' + nxt.atkMul + ' · 자원 산출×' + nxt.yieldMul + ')<br>영웅·병사·장비·도감 그대로 + 골드 20% 이월 + 보너스 <b>+' + NGPLUS_BONUS.gold + '💰 +' + NGPLUS_BONUS.iron + '⚙ +' + NGPLUS_BONUS.food + '🌾</b>';
             const ngBtn = document.getElementById('victory-ng-btn');
             if (ngBtn) ngBtn.textContent = '🔥 다음 난이도 원정 시작 (' + DIFFICULTY_LADDER_TEXT + ')';
             const rb = document.getElementById('victory-restart-btn');
@@ -10638,7 +10794,7 @@
             saveData.victory = false;
             saveData.act2Unlocked = true;
             saveData.counterattack = defaultCounterattack();
-            saveData.lastHarvest = Date.now();
+            saveData.lastProdAt = Date.now(); saveData.prodFrac = { gold: 0, food: 0, iron: 0 };
             saveData.lastWorldTick = Date.now();
             // 🏃 부대를 본진으로 소집 + 생존 병사 완전 회복 (레벨·경험치·장비는 그대로)
             const home = TOWN_MAP.home || WORLD_TOWNS[0];
@@ -10689,12 +10845,6 @@
             if (cvAccept) cvAccept.addEventListener('click', function (e) { e.currentTarget.blur(); afterConvertDone(); });
             const wTitle = document.getElementById('world-title-btn');
             if (wTitle) wTitle.addEventListener('click', function (e) { e.currentTarget.blur(); showTitle(); });
-            const wHarvest = document.getElementById('world-harvest-btn');
-            if (wHarvest) wHarvest.addEventListener('click', function (e) {
-                e.currentTarget.blur();
-                const p = harvestResources();
-                if (p) { worldToast('🌾 수확 +' + p.gold + '💰 +' + p.food + '🌾 +' + p.iron + '⚙'); renderWorldUI(); }
-            });
             const wReset = document.getElementById('world-reset-btn');
             if (wReset) bindResetButton(wReset, function () { resetRun(); showMap(); }, '새로 시작');
             const wSquads = document.getElementById('w-squads-btn');
@@ -10960,6 +11110,8 @@
         // ============================================================
         const boot = function () {
             saveData = loadSave();
+            // 💰 로드 시 자동 적립/수확 대기분 마이그레이션 결과를 즉시 저장 — 새로고침해도 같은 대기분을 두 번 지급하지 않는다
+            try { persistSave(); } catch (e) {}
             autoBattle = !!saveData.autoBattle;
             AUDIO.init();
             try {
@@ -10986,7 +11138,7 @@
                         onSelectSquad: function () { if (phase === 'map') renderWorldUI(); },
                         onSelectTown: function () { if (phase === 'map') renderWorldUI(); },
                         onToast: function (msg) { worldToast(msg); },
-                        onOffline: function (rep) { worldToast(offlineReportText(rep)); },
+                        onOffline: function (rep) { lastOfflineTrainReport = rep; },
                         onEnterAllyTown: function (townId, squadId) {
                             const t = TOWN_MAP[townId] || {};
                             worldToast('🏰 ' + (t.icon || '') + ' ' + (t.name || townId) + ' 도착 — 체력 회복 · 🚩 파견 / 📯 징병 가능');
@@ -11136,11 +11288,13 @@
             },
             get resources() {
                 if (!saveData) return null;
-                const p = computePending();
+                const rates = sumOutputRates();
                 return {
                     gold: saveData.gold, food: saveData.resources.food, iron: saveData.resources.iron,
-                    rates: p.rates, pending: { gold: p.gold, food: p.food, iron: p.iron },
-                    lastHarvest: saveData.lastHarvest
+                    rates: rates,
+                    perMin: { gold: rates.gold / 60, food: rates.food / 60, iron: rates.iron / 60 },
+                    frac: productionFrac(saveData),
+                    lastProdAt: saveData.lastProdAt
                 };
             },
             get shop() {
@@ -11663,14 +11817,18 @@
                     Object.keys(saveData.promotions).forEach(function (k) { saveData.promotions[k] = Math.max(1, Math.min(3, star || 1)); });
                     persistSave(); return saveData.promotions;
                 },
-                backdateHarvest: function (hours) {
-                    saveData.lastHarvest = Date.now() - Math.round((hours || 1) * 3600000);
+                backdateProduction: function (hours) {
+                    saveData.lastProdAt = Date.now() - Math.round((hours || 1) * 3600000);
                     persistSave(); if (phase === 'map') renderMap();
-                    return computePending();
+                    return { lastProdAt: saveData.lastProdAt, rates: sumOutputRates() };
+                },
+                tickProduction: function () {
+                    const g = tickAutoProduction(Date.now());
+                    if (phase === 'map') renderWorldUI();
+                    return { gain: g, resources: { gold: saveData.gold, food: saveData.resources.food, iron: saveData.resources.iron }, frac: productionFrac(saveData) };
                 },
                 openShop: function (tab) { showShop(tab || 'hire'); return rosterTab; },
                 closeShop: function () { hideShop(); return 'closed'; },
-                harvest: function () { const p = harvestResources(); if (phase === 'map') renderWorldUI(); return p; },
                 setAudio: function (on) { AUDIO.setEnabled(!!on); updateAudioUI(); return AUDIO.isEnabled(); },
                 say: function (line) { queueDialogues([line]); return dialogueSnapshot(); },
                 dismissDialogue: function () { finishDialogue(); return dialogueSnapshot(); },
