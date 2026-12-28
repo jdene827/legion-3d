@@ -460,6 +460,11 @@ export function squadHasHero(save, squadId) {
     return false;
 }
 
+// 부대에 살아 있는 영웅 전원 (★ 특수 영웅 + ◆ 일반 영웅) — 편성 카드의 '외 영웅 +N' 표시용
+export function squadHeroes(save, squadId) {
+    return squadAlive(save, squadId).filter(isLeaderHero);
+}
+
 export function totalAliveHeroes(save) {
     let n = 0;
     (save && save.soldiers ? save.soldiers : []).forEach(function (s) { if (isLeaderHero(s)) n++; });
@@ -945,8 +950,12 @@ export function conscript(save, townId, squadId, count, now) {
     now = now || Date.now();
     const stock = refillConscript(save, townId, now);
     const pool = CONSCRIPT_POOLS[townId] || CONSCRIPT_POOLS.home;
-    const sq = getSquad(save, squadId) || leaderSquadOf(save);
-    const targetSid = sq ? sq.id : RESERVE_ID;   // 부대가 하나도 없으면 🏰 본진 대기 병력으로
+    // squadId 0 = 🏰 본진 대기 병력(명시 선택) · 부대가 하나도 없으면 🏰 본진 대기 병력으로
+    let targetSid = RESERVE_ID;
+    if (squadId !== RESERVE_ID) {
+        const sq = getSquad(save, squadId) || leaderSquadOf(save);
+        targetSid = sq ? sq.id : RESERVE_ID;
+    }
     let can = Math.min(count || 1, stock, 3);
     const out = [];
     for (let i = 0; i < can; i++) {
@@ -1022,12 +1031,18 @@ export function recruitTavern(save, candidateId, squadId) {
     if ((save.gold || 0) < c.cost) return null;
     if (save.soldiers.length >= FQ4.maxSoldiers) return null;
     save.gold -= c.cost;
-    let sq = getSquad(save, squadId) || leaderSquadOf(save);
-    if (!sq) sq = createSquad(save, '여명 기사단');   // 부대가 하나도 없으면 첫 영웅이 이끌 부대를 창설
+    // squadId 0 = 🏰 대기 병력(새 부대 편성용) 명시 선택 — 그대로 대기 병력으로 합류
+    // squadId 없음/미지정 = 기존 동작(첫 부대, 부대가 없으면 창설) 유지
+    let targetSid = RESERVE_ID;
+    if (squadId !== RESERVE_ID) {
+        let sq = getSquad(save, squadId) || leaderSquadOf(save);
+        if (!sq) sq = createSquad(save, '여명 기사단');   // 부대가 하나도 없으면 첫 영웅이 이끌 부대를 창설
+        targetSid = sq ? sq.id : RESERVE_ID;
+    }
     const s = addSoldier(save, {
         name: c.name, race: c.race, cls: c.cls, grade: c.grade, base: c.base, level: 1, origin: 'tavern',
         weapon: SOLDIER_CLASSES[c.cls].defWeapon, armor: SOLDIER_CLASSES[c.cls].defArmor
-    }, sq ? sq.id : RESERVE_ID);
+    }, targetSid);
     t.candidates.splice(idx, 1);
     return s;
 }
