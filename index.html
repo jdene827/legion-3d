@@ -1047,6 +1047,7 @@
         .wh-btn + .wh-btn { margin-left: 0; }
         .world-canvas-wrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #0d1a1c; }
         #world-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+        #world-labels { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 1; }
         /* v5.2 — 어떤 컨트롤도 지도 캔버스 위를 덮지 않는다: 속도·힌트·가이드·침공 배너는 캔버스 위 인라인 흐름 */
         .world-topbar {
             flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
@@ -2102,6 +2103,7 @@
         #world-overlay .world-canvas-wrap { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%; background: #071521; overflow: hidden; }
         #world-overlay #world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
         #world-overlay #world-canvas:active { cursor: grabbing; }
+        #world-overlay #world-labels { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 1; }
         .world-top-pill { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%);
             display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; box-sizing: border-box;
             background: linear-gradient(180deg, rgba(24, 18, 32, 0.86), rgba(8, 10, 18, 0.86)); border: 1.5px solid rgba(226, 184, 104, 0.62);
@@ -2385,6 +2387,7 @@
         <div class="world-wrap" id="world-wrap">
             <div class="world-canvas-wrap" id="world-canvas-wrap">
                 <canvas id="world-canvas"></canvas>
+                <canvas id="world-labels" aria-hidden="true"></canvas>
             </div>
             <div class="world-top-pill" id="world-top-pill">
                 <span class="wt-res gold">💰 <b id="w-gold">0</b></span>
@@ -11223,7 +11226,6 @@
 
         let debugPaused = false;
         function animate() {
-            if (glContextLost) return;
             const dt = Math.min(clock.getDelta(), 0.05);
             if (!debugPaused) {
                 updateGame(dt);
@@ -11237,7 +11239,9 @@
                     updatePreviewCamera(dt);
                 }
             }
-            renderer.render(scene, camera);
+            // 🗺 3D 대륙 지도가 떠 있는 동안에는 전투 씬 WebGL 렌더를 건너뛴다 — 두 WebGL 씬이 동시에 무겁게 돌지 않도록
+            const mapShowing = !!(worldMap && worldMap.state.visible);
+            if (!mapShowing && !glContextLost) renderer.render(scene, camera);
         }
 
         // ============================================================
@@ -11261,6 +11265,7 @@
             try {
                 worldMap = createWorldMap({
                     canvas: document.getElementById('world-canvas'),
+                    labels: document.getElementById('world-labels'),
                     minimap: document.getElementById('world-minimap'),
                     getSave: function () { return saveData; },
                     persist: persistSave,
