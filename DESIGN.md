@@ -1,4 +1,4 @@
-# LEGION 3D — Master Design Blueprint
+# LEGION — Master Design Blueprint
 
 > **부제:** 무너진 왕국의 마지막 기사단장
 > **장르:** 3D 로우폴리 부대 지휘·거점 정복 RPG (모바일 세로 우선, Three.js + GitHub Pages)
@@ -352,7 +352,7 @@
 
 **Capacitor Android 패키징 체크리스트**
 - [ ] `npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/android`
-- [ ] `npx cap init "Legion 3D" com.jdene827.legion3d --web-dir=.` (정적 파일은 `dist/`로 복사본 운영 권장)
+- [ ] `npx cap init "Legion" com.jdene827.legion3d --web-dir=.` (정적 파일은 `dist/`로 복사본 운영 권장)
 - [ ] `npx cap add android && npx cap sync android`
 - [ ] `AndroidManifest.xml`: INTERNET, `usesCleartextTraffic=false`, 세로 고정 `screenOrientation="portrait"`
 - [ ] `WebView` 하드웨어 가속, `safe-area` inset CSS 확인, 뒤로가기 = 종료 확인
