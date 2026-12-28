@@ -327,6 +327,7 @@ export function createWorldMap(opts) {
         if (!Array.isArray(sf.dynamic)) sf.dynamic = [];
         if (typeof sf.seq !== 'number') sf.seq = 0;
         if (!Array.isArray(save.captured)) save.captured = ['home'];
+        save.captured = Array.from(new Set(save.captured));   // 🛡 점령 목록 중복 제거
         WORLD_TOWNS.forEach(function (t) {
             const isPlayer = save.captured.indexOf(t.id) !== -1;
             if (isPlayer) sf.owner[t.id] = 'player';
@@ -361,10 +362,10 @@ export function createWorldMap(opts) {
         if (!save || !TOWN_MAP[townId]) return false;
         const sf = normalizeWorld();
         if (factionId === 'player') {
-            if (save.captured.indexOf(townId) === -1) save.captured.push(townId);
+            if (save.captured.indexOf(townId) === -1) save.captured = Array.from(new Set(save.captured.concat([townId])));
         } else {
             const idx = save.captured.indexOf(townId);
-            if (idx !== -1 && townId !== 'home') save.captured.splice(idx, 1);
+            if (idx !== -1 && townId !== 'home') save.captured = Array.from(new Set(save.captured.filter(function (id) { return id !== townId; })));
         }
         sf.owner[townId] = factionId;
         if (o && typeof o.order === 'number') sf.order[townId] = clamp(o.order, 0, 100);
