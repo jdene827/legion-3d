@@ -52,6 +52,8 @@ const ROAD_ZONES = (function () {
     ROAD_LIST.forEach(function (r) {
         const a = TOWN_MAP[r.a], b = TOWN_MAP[r.b];
         if (!a || !b) return;
+        // 너무 짧은 도로(예: 본진↔남쪽 나루터 43)는 중앙에 서면 거점 라벨과 겹치므로 제외
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 50) return;
         const ta = a.tier || 0, tb = b.tier || 0;
         const mx = Math.max(ta, tb);
         if (mx >= 4) zones.late.push(r);
@@ -494,7 +496,7 @@ export function createWorldMap(opts) {
         const kind = FIELD_PATROL_KINDS[Math.floor(Math.random() * FIELD_PATROL_KINDS.length)];
         const level = spec.lvMin + Math.floor(Math.random() * (spec.lvMax - spec.lvMin + 1));
         const size = clamp(7 + level - (spec.key === 'late' ? 1 : 0), 7, 16);
-        const t0 = 0.42 + Math.random() * 0.16;
+        const t0 = 0.46 + Math.random() * 0.08;
         const pt = roadPointOnCurve(road, t0);
         state.fieldSeq = (state.fieldSeq || 0) + 1;
         return {
@@ -538,7 +540,10 @@ export function createWorldMap(opts) {
         const p = fieldPatrolById(patrolId);
         if (!p || p.respawnAt || p.inBattle) return false;
         if (state.battleLockUntil > simNow()) return false;
-        if (nowMs() < p.immuneUntil) return false;
+        if (nowMs() < p.immuneUntil) {
+            if (hooks.onToast) hooks.onToast('⏳ 방금 교전한 야전 부대 — ' + Math.ceil((p.immuneUntil - nowMs()) / 1000) + '초 후 다시 도전');
+            return false;
+        }
         const ready = aliveSquads().filter(function (q) { return !q.dispatchTown; });
         const led = heroLed(ready);
         if (!led.length) {
@@ -1252,8 +1257,8 @@ export function createWorldMap(opts) {
             if (!ra || !rb) continue;
             const roadLen = dist(ra.x, ra.y, rb.x, rb.y) || 1;
             fp.t += fp.dir * (fp.speed * simDt) / roadLen;
-            if (fp.t >= 0.64) { fp.t = 0.64; fp.dir = -1; }
-            if (fp.t <= 0.36) { fp.t = 0.36; fp.dir = 1; }
+            if (fp.t >= 0.60) { fp.t = 0.60; fp.dir = -1; }
+            if (fp.t <= 0.40) { fp.t = 0.40; fp.dir = 1; }
             const rp = roadPointOnCurve(fp.road, fp.t);
             const mdx = rp.x - fp.pos.x, mdy = rp.y - fp.pos.y;
             if (Math.hypot(mdx, mdy) > 0.001) fp.facing = Math.atan2(mdy, mdx);
